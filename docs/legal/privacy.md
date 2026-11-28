@@ -31,7 +31,7 @@ configure; that traffic goes directly from your machine to those services under
 their own terms, and never through us.
 
 The optional **flow assistant** works the same way. It is off until you add your
-own API key for an AI provider (OpenAI, Anthropic, DeepSeek or OpenCode). Once it
+own API key for an AI provider (OpenAI, Anthropic, DeepSeek, OpenCode Console, Google Gemini or AWS Bedrock). Once it
 is on, the text of each request and a limited description of the flow go from
 your machine straight to that provider under the provider's own terms and
 billing, never through us. Rows, files and connection details are not sent. The

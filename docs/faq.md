@@ -42,7 +42,7 @@ format-specific outputs, forecasting models or plugin nodes, and it cannot chang
 data connections, credentials or file paths. A request that needs any of those ends
 with an explanation instead of a proposal; add those nodes in the editor.
 Complete proposals need a model with tool calling, which covers the listed
-OpenAI, Anthropic and DeepSeek models.
+OpenAI, Anthropic, DeepSeek, Google Gemini and AWS Bedrock models.
 
 ### What does the assistant send to the provider?
 

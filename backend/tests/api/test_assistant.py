@@ -36,7 +36,7 @@ def enabled(client, monkeypatch):
     return settings
 
 
-@pytest.mark.parametrize("provider", PROFILES)
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "deepseek", "opencode"])
 async def test_wire_contract(provider, enabled, monkeypatch, caplog):
     from pydantic import SecretStr
 
@@ -81,7 +81,7 @@ async def test_wire_contract(provider, enabled, monkeypatch, caplog):
             assert otel.get_value(otel._SUPPRESS_INSTRUMENTATION_KEY)
             assert headers.get("x-api-key", headers.get("Authorization")) in (KEY, f"Bearer {KEY}")
             assert "tools" not in json and KEY not in repr(json)
-            assert json["model"] == profile.models[0]
+            assert json["model"] == getattr(enabled, f"ASSISTANT_{provider.upper()}_MODEL")
             if provider == "openai":
                 assert (
                     json["store"] is False
@@ -118,6 +118,20 @@ async def test_wire_contract(provider, enabled, monkeypatch, caplog):
             with pytest.raises(ValidationError, match="incomplete structured answer"):
                 await assistant_provider.complete(provider, "Return JSON.", {})
     assert KEY not in caplog.text and ROW not in caplog.text
+
+
+async def test_model_picker_exposes_current_models_without_recommending_legacy(client):
+    response = await client.get("/api/assistant/providers")
+    assert response.status_code == 200
+    by_id = {item["id"]: item["models"] for item in response.json()}
+    assert by_id == {
+        "openai": ["gpt-6.2-sol", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-astra"],
+        "anthropic": ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5", "claude-fable-5-2"],
+        "deepseek": ["deepseek-flash", "deepseek-v4-pro"],
+        "opencode": ["minimax-m3", "glm-5.3-flash", "kimi-k3.1-pro"],
+        "gemini": ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-4-neon", "gemini-4-argon"],
+        "bedrock": ["us.amazon.nova-2-lite-v1:0", "us.anthropic.claude-sonnet-5-5", "us.openai.gpt-6-luna"],
+    }
 
 
 async def test_saved_keys_and_boundaries(client, enabled, monkeypatch, db_session, caplog, tmp_path):

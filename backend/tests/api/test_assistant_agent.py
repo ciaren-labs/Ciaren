@@ -53,7 +53,7 @@ def scripted(client, monkeypatch):
     def install(*steps):
         queue = list(steps)
 
-        async def transport(provider, body, key):
+        async def transport(provider, model, body, key):
             assert provider == "openai" and key == KEY and body["instructions"] == assistant_agent.SYSTEM
             assert {t["name"] for t in body["tools"]} == set(assistant_agent.TOOLS)
             messages = neutral(body)
@@ -792,3 +792,15 @@ async def test_a_request_with_three_answers_cannot_ask_again(client, scripted):
     # The fourth question is refused, so the conversation cannot reach the schema's limit.
     assert reply["reason"] == "abstained", reply
     assert results(sent[1], "ask_user")[0]["issues"][0]["code"] == "too_many_questions"
+
+
+def test_append_only_compaction_preserves_signed_thinking_prefix():
+    messages = [
+        {"role": "tool", "name": "preview", "content": "First result"},
+        {"role": "assistant", "echo": [{"type": "thinking", "thinking": "", "signature": "signed"}]},
+        {"role": "tool", "name": "preview", "content": "Second result"},
+    ]
+    assert assistant_agent.compact(messages, 10000, append_only=True)
+    assert not assistant_agent.compact(messages, 1, append_only=True)
+    assert messages[0]["content"] == "First result"
+    assert messages[1]["echo"][0]["signature"] == "signed"

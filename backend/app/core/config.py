@@ -18,17 +18,22 @@ class Settings(BaseSettings):
     )
 
     ASSISTANT_ENABLED: bool = True
-    ASSISTANT_PROVIDER: Literal["off", "openai", "anthropic", "deepseek", "opencode"] = "off"
+    ASSISTANT_PROVIDER: Literal["off", "openai", "anthropic", "deepseek", "opencode", "gemini", "bedrock"] = "off"
     ASSISTANT_SECRET_DIR: str = "/run/ciaren-assistant-secrets"
     # Provider calls per rolling hour and process; one tool-calling turn uses up to 14.
     ASSISTANT_TURNS_PER_HOUR: int = 60
     # Optional cap on provider input + output tokens per rolling hour.
     ASSISTANT_TOKENS_PER_HOUR: int | None = None
-    ASSISTANT_OPENAI_MODEL: Literal["gpt-5-mini", "gpt-5"] = "gpt-5-mini"
+    # Preserve existing server defaults; the Connections picker recommends newer models.
+    ASSISTANT_OPENAI_MODEL: Literal[
+        "gpt-6.2-sol", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-5-mini", "gpt-5"
+    ] = "gpt-5-mini"
     ASSISTANT_OPENAI_EFFORT: Literal["default", "low", "medium", "high"] = "default"
     ASSISTANT_OPENAI_API_KEY: SecretStr | None = None
     ASSISTANT_OPENAI_KEY_SOURCE: Literal["env", "file"] = "env"
-    ASSISTANT_ANTHROPIC_MODEL: Literal["claude-sonnet-4-6"] = "claude-sonnet-4-6"
+    ASSISTANT_ANTHROPIC_MODEL: Literal[
+        "claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-4-6"
+    ] = "claude-sonnet-4-6"
     ASSISTANT_ANTHROPIC_EFFORT: Literal["default", "low", "medium", "high"] = "default"
     ASSISTANT_ANTHROPIC_API_KEY: SecretStr | None = None
     ASSISTANT_ANTHROPIC_KEY_SOURCE: Literal["env", "file"] = "env"
@@ -36,9 +41,23 @@ class Settings(BaseSettings):
     ASSISTANT_DEEPSEEK_EFFORT: Literal["default", "low", "high", "max", "none"] = "default"
     ASSISTANT_DEEPSEEK_API_KEY: SecretStr | None = None
     ASSISTANT_DEEPSEEK_KEY_SOURCE: Literal["env", "file"] = "env"
-    ASSISTANT_OPENCODE_MODEL: Literal["minimax-m2.7", "kimi-k2.6"] = "minimax-m2.7"
+    ASSISTANT_OPENCODE_MODEL: Literal[
+        "minimax-m3", "glm-5.3-flash", "kimi-k3.1-pro", "minimax-m2.7", "kimi-k2.6"
+    ] = "minimax-m2.7"
     ASSISTANT_OPENCODE_API_KEY: SecretStr | None = None
     ASSISTANT_OPENCODE_KEY_SOURCE: Literal["env", "file"] = "env"
+
+    ASSISTANT_GEMINI_MODEL: Literal[
+        "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-4-neon", "gemini-4-argon"
+    ] = "gemini-4-hydrogen"
+    ASSISTANT_GEMINI_EFFORT: Literal["default", "low", "medium", "high"] = "default"
+    ASSISTANT_GEMINI_API_KEY: SecretStr | None = None
+    ASSISTANT_GEMINI_KEY_SOURCE: Literal["env", "file"] = "env"
+    ASSISTANT_BEDROCK_MODEL: Literal[
+        "us.amazon.nova-2-lite-v1:0", "us.anthropic.claude-sonnet-5-5", "us.openai.gpt-6-luna"
+    ] = "us.amazon.nova-2-lite-v1:0"
+    ASSISTANT_BEDROCK_API_KEY: SecretStr | None = None
+    ASSISTANT_BEDROCK_KEY_SOURCE: Literal["env", "file"] = "env"
 
     ENVIRONMENT: str = "development"
     DEBUG: bool = False
