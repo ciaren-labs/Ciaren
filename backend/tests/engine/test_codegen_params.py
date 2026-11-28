@@ -160,3 +160,34 @@ def test_parameter_named_warnings_with_warn_mode_assert_is_refused():
         code = gen.generate(graph, {"d": "in.csv"})
         assert "import warnings\n" in code
         assert "import warnings; warnings.warn" not in code
+
+
+def test_embedded_reference_in_output_name_writes_the_resolved_file(tmp_path, monkeypatch):
+    """A File Output name such as ``sales_{{ date }}`` exports as a runnable path
+    expression, never as a string that contains the code."""
+    import pandas as pd
+
+    from app.engine.codegen import CodeGenerator
+    from app.engine.polars_codegen import PolarsCodeGenerator
+
+    graph = {
+        "parameters": [{"name": "date", "type": "string", "default": "2026-06"}],
+        "nodes": [
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d", "format": "csv"}}},
+            {
+                "id": "out",
+                "type": "fileOutput",
+                "data": {"config": {"format": "csv", "dataset_name": "sales_{{ date }}"}},
+            },
+        ],
+        "edges": [{"id": "e1", "source": "in", "target": "out"}],
+    }
+    pd.DataFrame({"a": [1]}).to_csv(tmp_path / "in.csv", index=False)
+    monkeypatch.chdir(tmp_path)
+    substituted = substitute_for_codegen(graph)
+    for gen in (CodeGenerator(), PolarsCodeGenerator()):
+        code = gen.generate(substituted, {"d": "in.csv"}, parameter_lines=parameter_block_lines(graph))
+        exec(compile(code, "<export>", "exec"), {})  # noqa: S102 - exercising exported code
+        written = tmp_path / "sales_2026-06.csv"
+        assert written.exists(), code
+        written.unlink()

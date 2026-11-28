@@ -27,7 +27,7 @@ run the latest saved version.
 ```bash
 curl -X POST http://localhost:8055/api/flows/{flow_id}/runs \
   -H "Content-Type: application/json" \
-  -d '{ "engine": "polars", "parameters": { "input_path": "data/2026-06.csv", "keep": 100 } }'
+  -d '{ "engine": "polars", "parameters": { "run_date": "2026-07", "keep": 100 } }'
 ```
 
 | Method | Path | Description |

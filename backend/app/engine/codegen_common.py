@@ -408,6 +408,14 @@ _PLACEHOLDER_EXT = {
 }
 
 
+def file_output_path(config: dict[str, Any], suffix: str) -> Any:
+    """The path a File Output export writes: its ``path``, else ``<dataset_name><suffix>``.
+
+    Uses ``+`` rather than an f-string so a parameterized name (a ``CodeRef``)
+    stays an expression: ``'sales_{}'.format(date) + '.csv'``."""
+    return config.get("path") or (config.get("dataset_name") or "output") + suffix
+
+
 def placeholder_input_path(source_type: str) -> str:
     """Fallback filename for an input node whose dataset id isn't in the caller's
     ``dataset_paths`` map, matching the node's format — pd.read_excel('input.xlsx'),
