@@ -1,6 +1,6 @@
 ---
 layout: home
-title: Ciaren: AI-native visual ETL with pandas and Polars export
+title: "Ciaren: AI-native visual ETL with pandas and Polars export"
 titleTemplate: false
 description: Describe a data or ML pipeline in plain language, review the flow Ciaren proposes, edit it on the canvas, run locally and export pandas or Polars code.
 search: ciaren data engineering machine learning etl plugin platform visual polars pandas duckdb mlflow python code export local-first open source workflow builder

@@ -1,5 +1,5 @@
 ---
-title: Quick Start Without AI: Build an ETL Flow by Hand
+title: "Quick Start Without AI: Build an ETL Flow by Hand"
 description: "Use the visual pipeline builder without an API key: connect nodes manually, clean a CSV, run locally and export a Python script in five minutes."
 search: quick start tutorial first flow editor api
 ---
