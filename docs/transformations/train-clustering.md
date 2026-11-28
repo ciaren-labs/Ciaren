@@ -1,6 +1,7 @@
 ---
 title: "Train and Save Clustering Models"
 description: "Fit clustering models in Ciaren and save them to MLflow. Learn model wires, K-Means predictions, training metrics, and runnable pandas or Polars exports."
+search: train clustering kmeans k-means cluster model mlflow unsupervised
 ---
 
 # Train Clustering — `mlTrainClustering`

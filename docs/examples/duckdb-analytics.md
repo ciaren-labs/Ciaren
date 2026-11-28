@@ -1,7 +1,7 @@
 ---
 title: DuckDB Analytics
-description: "Ciaren example: read from and write to a local DuckDB file in a visual flow. Push a filter down with SQL Input, finish the summary on the canvas and write it back with SQL Output."
-search: example duckdb sql analytics connection query local database olap pushdown
+description: "Read from and write to a local DuckDB file in a Ciaren flow: push a filter down with SQL Input, summarize on the canvas and write back with SQL Output."
+search: example duckdb sql analytics connection query local database olap pushdown ai assistant prompt
 ---
 
 # DuckDB Analytics

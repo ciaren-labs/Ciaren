@@ -1,7 +1,7 @@
 ---
 title: Feature Engineering
-description: "Ciaren example: prepare ML features visually. Fill a missing income, one-hot encode a region, scale numeric columns, keep the most relevant features and compress two of them with PCA."
-search: example feature engineering scale encode one-hot select features kbest pca dimensionality reduction sklearn
+description: "Prepare machine learning features without code in Ciaren: fill missing values, one-hot encode, scale, select features and compress two of them with PCA."
+search: example feature engineering scale encode one-hot select features kbest pca dimensionality reduction sklearn ai assistant prompt
 ---
 
 # Feature Engineering
@@ -68,7 +68,7 @@ export it. You can also connect the last feature node to a **Train Classifier**
 node instead.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "fill nulls, one-hot encode the region, scale the numbers and reduce age and score to one component." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "Fill missing income with the median, one-hot encode region, scale age, income and score, and reduce age and score to one component." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## What one-hot encoding does

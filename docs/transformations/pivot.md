@@ -2,9 +2,7 @@
 title: Pivot Data from Long to Wide
 search:
   pivot wide long reshape pivot_table index columns values aggfunc crosstab
-description:
-  Pivot Ciaren data from long to wide with shared aggregation rules for repeated
-  keys. Understand output ordering and compare pandas and eager Polars exports.
+description: "Pivot data from long to wide in Ciaren with aggregation for repeated keys. Understand output column order and compare pandas and eager Polars exports."
 ---
 
 # Pivot — `pivot`

@@ -1,6 +1,6 @@
 ---
 title: Machine Learning Nodes
-description: Choose among Ciaren's 16 ML nodes for preparation, training, predictions and evaluation. Find configuration, model-wire guidance and pandas or Polars examples.
+description: "Choose among Ciaren's 16 machine learning nodes for preparation, training, prediction and evaluation, with model wires and pandas or Polars examples."
 search: ml machine learning train predict evaluate split scale encode pca feature importance
 layout: doc
 ---

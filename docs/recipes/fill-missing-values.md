@@ -1,7 +1,7 @@
 ---
 title: Fill Missing Values
-description: "Replace missing values in Ciaren with the Fill Nulls node: a median for a numeric column, a constant for a text column, and forward or backward fill for ordered data."
-search: recipe fill missing values nulls nan impute mean median mode constant forward fill backward fill
+description: "Fill missing values with the Fill Nulls node: a median for numbers, a constant for text, and forward or backward fill for ordered data in pandas or Polars."
+search: recipe fill missing values nulls nan impute mean median mode constant forward fill backward fill pandas polars ai assistant prompt
 ---
 
 # Fill Missing Values
@@ -50,7 +50,7 @@ respondent_id,age,region
    `survey_filled`. Connect the nodes in order and click **Run**.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "fill missing numbers with the column median and missing text with Unknown." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "fill missing numbers with the column median and missing text with Unknown." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## Result

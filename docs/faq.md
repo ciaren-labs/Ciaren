@@ -1,6 +1,6 @@
 ---
 title: Frequently Asked Questions
-description: "Answers to common Ciaren questions: the AI flow assistant, cost and AGPL licensing, system requirements, Windows support, dataset size limits, data privacy, and code export."
+description: "Answers to common Ciaren questions: the AI flow assistant, cost and AGPL license, system requirements, Windows, dataset size, privacy and code export."
 search: faq help questions answers ai assistant api key prompt
 ---
 

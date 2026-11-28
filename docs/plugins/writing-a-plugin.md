@@ -1,6 +1,7 @@
 ---
 title: Writing a Plugin
 description: "How to write a Ciaren plugin: implement Plugin and NodeRuntime, add a config_schema form, use NodeContext, react to events, and add a manifest."
+search: write plugin custom node noderuntime config_schema nodecontext events manifest
 ---
 
 # Writing a Ciaren plugin

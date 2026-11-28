@@ -1,7 +1,7 @@
 ---
 title: Sales Data Analysis
-description: "Ciaren example: clean a messy sales CSV and summarize revenue by region with Drop Nulls, Filter Rows, Replace Values and Group By Aggregate, then export Python."
-search: example sales analysis group by aggregate clean revenue region refunds
+description: "Clean a messy sales CSV and total revenue by region in Ciaren with Drop Nulls, Filter Rows, Replace Values and Group By Aggregate, then export Python."
+search: example sales analysis group by aggregate clean revenue region refunds ai assistant prompt
 ---
 
 # Sales Data Analysis
@@ -82,7 +82,7 @@ Five things need fixing before the numbers are trustworthy:
 Select a node to see the live preview of its output, then click **Run**.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "clean this sales file, drop refunds and total revenue and orders per region." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "Drop internal_note, remove rows with no amount and refunds (amount of 0 or less), lowercase region and fill a missing region with Unknown, then total amount and count order_id per region, largest total first." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## What Group By Aggregate does

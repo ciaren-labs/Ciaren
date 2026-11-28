@@ -1,7 +1,7 @@
 ---
 title: Clean Messy Text in a CSV
-description: Trim spaces and lowercase an email column in Ciaren with two String Transform nodes, so the same address matches in a join or deduplication. Includes the pandas and Polars export.
-search: recipe clean messy text csv trim whitespace strip lowercase email normalize pandas polars
+description: "Trim spaces and lowercase a CSV email column with String Transform so the same address matches in a join, then export the pandas or Polars code."
+search: recipe clean messy text csv trim whitespace strip lowercase email normalize pandas polars ai assistant prompt
 ---
 
 # Clean Messy Text in a CSV
@@ -50,7 +50,7 @@ customer_id,email
    `customers_clean`. Connect the nodes in order and click **Run**.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "trim the spaces in the email column and lowercase it, then write a CSV." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "trim the spaces in the email column and lowercase it, then write a CSV." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## Result

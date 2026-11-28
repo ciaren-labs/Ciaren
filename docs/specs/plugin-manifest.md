@@ -1,6 +1,7 @@
 ---
 title: Plugin Manifest
 description: "The Ciaren plugin manifest: required fields, declared permissions, version compatibility checks, and contract versioning, validated before code loads."
+search: plugin manifest permissions compatibility version contract
 ---
 
 # The plugin manifest

@@ -125,6 +125,7 @@ does not write Python Transform nodes, SQL or cloud-storage connectors, or plugi
 nodes. It works with OpenAI, Anthropic, DeepSeek or OpenCode Console keys saved
 under **Connections → Assistant API keys**, and dataset rows are never sent to
 the provider. [Set up the assistant →](/guide/flow-assistant-quick-start) ·
+[20 tested prompts →](/guide/flow-assistant-examples) ·
 [What it can build, and what leaves your machine →](/guide/flow-assistant)
 
 ## Or Build It by Hand: Two Sources to a Model on One Canvas

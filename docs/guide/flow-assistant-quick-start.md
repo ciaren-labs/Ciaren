@@ -12,7 +12,7 @@ Use a four-row CSV to try the full cycle. You will describe a change in plain la
 
 Yes. Describe the result you want, and the assistant proposes real nodes, settings and connections for the whole flow: cleaning, joins, aggregations, date handling, data-quality checks, charts and, with the ML extension, features and models. You review the proposal and choose **Apply and save**, you choose when to run, and you can keep editing the flow by hand. The assistant works with your own API key from OpenAI, Anthropic or DeepSeek, and a model without tool calling gets a smaller set of guided plans.
 
-[Flow assistant](flow-assistant.md#what-you-can-ask-for) lists example requests and what the assistant can and cannot create. Prefer to draw the workflow yourself? Follow the [manual quick start](quick-start.md).
+[Prompt examples](flow-assistant-examples.md) shows 20 tested prompts and the flows they built, and [Flow assistant](flow-assistant.md#what-you-can-ask-for) lists what the assistant can and cannot create. Prefer to draw the workflow yourself? Follow the [manual quick start](quick-start.md).
 
 ## Open an editor with Assistant
 

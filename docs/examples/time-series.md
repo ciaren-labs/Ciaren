@@ -1,7 +1,7 @@
 ---
 title: Time Series Analysis
-description: "Ciaren example: turn time-stamped events into a monthly summary with Change Types, Extract Date Parts and Group By Aggregate, then add a moving average with Rolling Aggregate."
-search: example time series date parts monthly aggregate rolling moving average window temporal
+description: "Turn time-stamped events into a monthly summary in Ciaren with Extract Date Parts and Group By Aggregate, then add a moving average with Rolling Aggregate."
+search: example time series date parts monthly aggregate rolling moving average window temporal ai assistant prompt
 ---
 
 # Time Series Analysis
@@ -66,7 +66,7 @@ Six events, two in each of January, February and March 2024.
 8. **File Output**: **File type** CSV, **Dataset name** `monthly_summary`.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "total the value per month from the events and add a rolling average of the monthly totals." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "Parse occurred_at as a date, total value and count event_id per month, then add a 2-month rolling average of the monthly totals." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## How the rolling window moves

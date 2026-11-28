@@ -49,6 +49,7 @@ const guideSidebar = [
     text: 'AI Flow Assistant',
     items: [
       { text: 'AI Quick Start', link: '/guide/flow-assistant-quick-start' },
+      { text: 'Prompt Examples', link: '/guide/flow-assistant-examples' },
       { text: 'What It Can Build, Providers & Privacy', link: '/guide/flow-assistant' },
       { text: 'Connect Your Own Agent', link: '/guide/external-agent' },
     ],

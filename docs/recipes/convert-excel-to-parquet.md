@@ -1,7 +1,7 @@
 ---
 title: Convert Excel to Parquet
-description: Convert one sheet of an Excel (.xlsx) workbook to a Parquet file in Ciaren with File Input and File Output, choose the sheet at upload, and check the column types. Includes the pandas and Polars export.
-search: recipe convert excel xlsx to parquet columnar file format sheet workbook types
+description: "Convert one sheet of an Excel (.xlsx) workbook to Parquet with File Input and File Output, check the column types, and export pandas or Polars code."
+search: recipe convert excel xlsx to parquet columnar file format sheet workbook types pandas polars ai assistant prompt
 ---
 
 # Convert Excel to Parquet
@@ -45,7 +45,7 @@ stored as a number with the cell format `00000`, so Excel shows `02134`:
 ![A workbook with a Summary sheet and an Orders sheet: only the named sheet becomes the dataset, and the Parquet file stores one type per column, with the zip that Excel shows as 02134 stored as the number 2134](/illustrations/recipes/excel-one-sheet.svg)
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "write this dataset as a Parquet file." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. Pick the worksheet in **Import options** when you upload, as in step 1. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the workbook with the `Orders` sheet selected as in step 1, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "write this dataset as a Parquet file." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. Pick the worksheet in **Import options** when you upload, as in step 1. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## Result

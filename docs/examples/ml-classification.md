@@ -1,7 +1,7 @@
 ---
 title: Customer Churn Classification
-description: "Ciaren example: split customer data, train a Random Forest churn classifier, score the held-out test rows and read the metrics with Train / Test Split, Train Classifier, Predict and Evaluate."
-search: example machine learning classification churn train test split random forest evaluate predict sklearn mlflow leakage
+description: "Train a Random Forest churn classifier in Ciaren: split customer data, score held-out rows and read the metrics, built on the canvas or from an AI prompt."
+search: example machine learning classification churn train test split random forest evaluate predict sklearn mlflow leakage ai assistant prompt
 ---
 
 # Customer Churn Classification
@@ -93,7 +93,7 @@ with **Cross-Validate** when you want fold scores before you train a final
 model.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "train a classifier on the churn column with a train/test split and evaluate it on the test rows." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "train a classifier on the churn column with a train/test split and evaluate it on the test rows." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## What the split protects against

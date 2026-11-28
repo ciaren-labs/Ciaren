@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="docs/guide/flow-assistant-quick-start.md">AI quick start</a>
+  · <a href="docs/guide/flow-assistant-examples.md">Prompt examples</a>
   · <a href="https://ciaren.com/docs/latest/guide/quick-start">Manual quick start</a>
   · <a href="docs/guide/flow-assistant.md">Assistant guide</a>
   · <a href="https://ciaren.com/docs/latest">Docs</a>
@@ -57,7 +58,7 @@ The recording joins 80 synthetic orders to customers and products, learns shippi
 
 **Your key, your provider.** Add an API key under **Connections → Assistant API keys** for OpenAI, Anthropic, DeepSeek or OpenCode Console. Ciaren stores it in the OS keychain (`ciaren[keyring]`). By default the provider receives your request text, node types, wiring, column types and profile counts (rows, nulls, distinct values). Dataset rows are never sent, and column names are shared only when you opt in for a request. The provider can bill you for calls. Details are in the [assistant guide](docs/guide/flow-assistant.md).
 
-Start with the [AI quick start](docs/guide/flow-assistant-quick-start.md), or read an assistant-built [Join diagnosis and reversal](docs/guide/flow-assistant.md#walkthrough-recover-a-missing-order). To drive Ciaren from your own agent, try the [read-only SDK example](docs/guide/external-agent.md).
+Start with the [AI quick start](docs/guide/flow-assistant-quick-start.md), browse [20 tested prompts and the flows they built](docs/guide/flow-assistant-examples.md), or read an assistant-built [Join diagnosis and reversal](docs/guide/flow-assistant.md#walkthrough-recover-a-missing-order). To drive Ciaren from your own agent, try the [read-only SDK example](docs/guide/external-agent.md).
 
 ## Or build it by hand
 

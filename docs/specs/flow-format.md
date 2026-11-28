@@ -1,6 +1,7 @@
 ---
 title: The .flow Document Format
 description: "The .flow document format: a versioned, environment-independent JSON description of a Ciaren flow and its node graph, with validation and migrations."
+search: flow format json document graph version validation migrations
 ---
 
 # The `.flow` document format

@@ -1,7 +1,7 @@
 ---
 title: Remove Duplicate Rows
-description: "Remove duplicate rows in Ciaren with the Remove Duplicates node: drop exact copies or keep one row per key column, and sort first to choose which row survives."
-search: recipe remove duplicates deduplicate distinct unique rows keep first last subset sort newest
+description: "Remove duplicate rows with the Remove Duplicates node: drop exact copies or keep one row per key column, and sort first to choose which row survives."
+search: recipe remove duplicates deduplicate distinct unique rows keep first last subset sort newest pandas polars ai assistant prompt
 ---
 
 # Remove Duplicate Rows
@@ -48,7 +48,7 @@ Lin,lin@x.io,2024-02-11
    `contacts_unique`. Connect the nodes in order and click **Run**.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "keep one row per email, the one with the latest updated_at." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "keep one row per email, the one with the latest updated_at." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## Result

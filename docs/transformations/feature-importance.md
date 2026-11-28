@@ -1,6 +1,7 @@
 ---
 title: Rank ML Features with Feature Importance
-description: Rank trained-model features in Ciaren using tree importances or linear coefficients. Learn model wires, top-N output, and runnable pandas or Polars exports.
+description: "Rank a trained model's features in Ciaren by tree importances or linear coefficients, keep the top N, and export runnable pandas or Polars code."
+search: feature importance coefficients ranking top n trained model machine learning
 ---
 
 # Feature Importance — `featureImportance`

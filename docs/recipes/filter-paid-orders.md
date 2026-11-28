@@ -1,7 +1,7 @@
 ---
 title: Filter Paid Orders with Two Conditions
-description: Keep only paid orders of 100 or more in Ciaren by combining two conditions in one Filter by Expression node, including the boundary value. Includes the pandas and Polars export.
-search: recipe filter paid orders two conditions and amount status expression boundary pandas polars
+description: "Keep paid orders of 100 or more by combining two conditions in one Filter by Expression node, boundary included, and export the pandas or Polars code."
+search: recipe filter paid orders two conditions and amount status expression boundary pandas polars ai assistant prompt
 ---
 
 # Filter Paid Orders with Two Conditions
@@ -52,7 +52,7 @@ ORD-1004,180.50,paid
    `paid_orders`. Connect the nodes in order and click **Run**.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "keep orders where amount is at least 100 and status is paid." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "keep orders where amount is at least 100 and status is paid." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## Result

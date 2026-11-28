@@ -1,7 +1,7 @@
 ---
 title: Extract Date Parts with pandas and Polars
 search: extract date parts year quarter month week day day_of_year weekday hour minute datetime components
-description: Extract calendar and time-part columns from a date or datetime column in Ciaren. Compare runnable pandas and Polars exports, ISO weeks, null dates and weekday numbering.
+description: "Extract year, quarter, month, ISO week, weekday and time parts from a date or datetime column in Ciaren, with null handling and pandas and Polars exports."
 ---
 
 # Extract date parts — `extractDateParts`

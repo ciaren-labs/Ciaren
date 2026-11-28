@@ -1,7 +1,7 @@
 ---
 title: Getting Started
-description: "What Ciaren is, who it is for, and how to start: build visual ETL flows on a canvas, preview real data, run locally, and export pandas or Polars code."
-search: getting started introduction what is ciaren beginner technical overview
+description: "What Ciaren is and how to start: build visual ETL flows on a canvas or describe them to the AI assistant, run locally and export pandas or Polars code."
+search: getting started introduction what is ciaren beginner technical overview ai assistant natural language no-code
 ---
 
 # Getting Started with Ciaren

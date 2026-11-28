@@ -1,6 +1,7 @@
 ---
 title: Evaluate ML Predictions and Model Metrics
-description: Evaluate held-out predictions in Ciaren. Learn classification, regression and clustering metrics, output tables, and complete pandas or Polars export examples.
+description: "Evaluate held-out predictions in Ciaren with classification, regression and clustering metrics, output tables and runnable pandas or Polars exports."
+search: evaluate metrics model evaluation classification regression clustering predictions machine learning
 ---
 
 # Evaluate — `mlEvaluate`
