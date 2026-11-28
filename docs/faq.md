@@ -113,11 +113,12 @@ something you need to build one, open an SDK issue or start a design discussion.
 
 ### Is Ciaren production-ready?
 
-Not yet — Ciaren is **alpha software** (0.x). It's well suited for
-exploration, prototyping, and controlled internal workflows, but flow formats,
-APIs, and plugin interfaces may still change before 1.0.0, and there is no
-backward-compatibility guarantee yet. Always test flows thoroughly before
-running them on data you care about, and keep backups.
+Ciaren runs real pipelines on your own machine or server, schedules them and
+exports the same logic as ordinary Python. Before you rely on it for important
+jobs, check the deployment basics: it has no authentication by default (set
+`CIAREN_API_TOKEN` beyond localhost), stores data unencrypted at rest, and has
+not had an independent third-party security audit. Pin a version, read the
+changelog before upgrading, test flows on representative data and keep backups.
 
 ### Can I use Ciaren at work?
 
@@ -225,8 +226,7 @@ requests to that provider (it does not send dataset rows; see
 [What leaves the server](/guide/flow-assistant#what-leaves-the-server)).
 All of these use credentials you control.
 
-Two honest caveats: Ciaren is alpha software, it stores data unencrypted at
-rest, and it assumes a trusted local environment (no authentication by
+Two honest caveats: Ciaren stores data unencrypted at rest, and it assumes a trusted local environment (no authentication by
 default). Read the [security policy](https://github.com/ciaren-labs/Ciaren/blob/main/SECURITY.md)
 and the [local-first trust model](/security/local-first-trust-model) before
 using it with sensitive data.

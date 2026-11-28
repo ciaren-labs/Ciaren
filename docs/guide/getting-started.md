@@ -34,13 +34,6 @@ To use the assistant, run a source checkout or the Docker build; the
 shows how.
 :::
 
-:::warning Alpha software
-Ciaren is in early development. APIs, generated code, workflow files, and plugin
-contracts may change between releases. Use it for learning, experimentation,
-prototypes, and controlled internal workflows before relying on it for critical
-production jobs.
-:::
-
 ## The Short Version
 
 Ciaren sits between three familiar tools:

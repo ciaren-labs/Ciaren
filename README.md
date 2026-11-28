@@ -30,7 +30,6 @@
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg"></a>
   <a href="backend/app/plugin_api/"><img alt="Plugin API: Apache-2.0" src="https://img.shields.io/badge/Plugin%20API-Apache--2.0-green.svg"></a>
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-blue">
-  <img alt="Status: Alpha" src="https://img.shields.io/badge/Status-Alpha-orange">
   <a href="https://github.com/ciaren-labs/Ciaren/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22"><img alt="Good first issues" src="https://img.shields.io/github/issues/ciaren-labs/Ciaren/good%20first%20issue?label=good%20first%20issues&color=7c3aed"></a>
   <a href="https://github.com/ciaren-labs/Ciaren"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ciaren-labs/Ciaren?style=social"></a>
 </p>
@@ -39,11 +38,6 @@
 
 The recording joins 80 synthetic orders to customers and products, learns shipping cost from distance and weight, and evaluates 16 held-out orders. The provider response is simulated. The joins, model fit and metrics run in the packaged application. [Try the shipping cost example](examples/shipping-regression/README.md).
 
-> **Alpha software.** APIs, workflow formats, generated code, plugin interfaces and
-> internal data models may change before `1.0.0`. Use Ciaren for learning,
-> prototypes and controlled internal workflows before relying on it for critical
-> production jobs.
->
 > **The assistant is not in the published 0.3.1 release.** `pip install ciaren`
 > and the Codespaces demo currently give you 0.3.1, which has the full manual
 > editor but no **Assistant** button. To try the assistant, run a source checkout or
@@ -370,11 +364,9 @@ file):
 
 ## Project Status
 
-- Current stage: **Alpha** (pre-1.0) — the API and data model may change
-  before `1.0.0`. Pin a version for production use.
 - Latest release: `0.3.1` (first public release was `0.1.0`) — see the
   [CHANGELOG](CHANGELOG.md) for what's included and for breaking changes.
-- Breaking changes are expected before `1.0.0`
+- Pin a version in production and read the changelog before upgrading.
 
 Made for data practitioners who value local workflows, transparent execution,
 and Python they can actually read.

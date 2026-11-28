@@ -38,7 +38,7 @@ to every copy of Ciaren you download, build, or run.
 
 ## No security or reliability promises
 
-Ciaren is **alpha software** and makes **no promises about security,
+Ciaren is provided as is and makes **no promises about security,
 availability, data integrity, or fitness for production use**. In particular:
 
 - Ciaren has **not** undergone an independent third-party security audit.

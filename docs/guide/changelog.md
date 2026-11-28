@@ -32,6 +32,23 @@ breaking changes may still happen between `0.x` releases.
 - **Flow revision checks**: `PUT /api/flows/{id}` and `POST /api/flows/{id}/runs`
   accept `expected_revision` and return `409` when the saved flow has changed.
 
+### Changed
+
+- **Ciaren is no longer labelled alpha.** The packages declare
+  `Development Status :: 4 - Beta`, and the README and docs drop the alpha
+  notices. Versioning is unchanged: pin a version and read this changelog before
+  upgrading.
+
+### Fixed
+
+- **Filter by Expression keeps running when a value is missing.** A comparison
+  against a null, such as `age >= 0` on a row whose age could not be converted,
+  drops that row on pandas as it already did on Polars, instead of failing the
+  run. The pandas export uses the same rule.
+- **The flow assistant reads Excel and other non-CSV datasets.** A File Input it
+  adds takes the file type from the dataset, so a request on an `.xlsx` upload no
+  longer ends with "the input dataset is unavailable".
+
 ## [0.3.1] - 2026-10-12
 
 This release improves Python export parity and the documentation for both
