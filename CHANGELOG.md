@@ -35,9 +35,10 @@ breaking changes may still happen between `0.x` releases.
 
 ### Fixed
 
-- **`ciaren-plugin enable` and `disable` reject an unknown plugin id.** A typo
-  printed a success message and recorded approval for an id that no installed
-  plugin provides; the command now exits with an error, as the API returns 404.
+- **`ciaren-plugin enable` rejects an unknown plugin id.** A typo printed a
+  success message and recorded approval for an id that no installed plugin
+  provides; the command now exits with an error, as the API returns 404.
+  `disable` still accepts any id, so it can switch off a plugin that fails to load.
 - **Importing a versioned `.flow` document keeps its name.** The flow takes
   `project.name` and `project.description` from the document instead of
   becoming "Imported flow".

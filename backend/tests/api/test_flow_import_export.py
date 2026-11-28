@@ -358,3 +358,6 @@ async def test_import_versioned_document_takes_its_project_name(client: AsyncCli
     assert (r.json()["name"], r.json()["description"]) == ("My Flow", "d")
     r = await client.post("/api/flows/import", json={**doc, "name": "Override"})
     assert r.json()["name"] == "Override"
+    r = await client.post("/api/flows/import", json={**doc, "project": {"name": "x" * 300}})
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "x" * 255

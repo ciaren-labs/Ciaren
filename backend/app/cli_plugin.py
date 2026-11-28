@@ -234,11 +234,14 @@ def _plugin_verify(args: argparse.Namespace) -> None:
 def _plugin_toggle(args: argparse.Namespace, *, enable: bool) -> None:
     from app.plugins import get_load_result, get_plugin_state
 
-    # Match the API's 404: never record (or pre-approve) an id nothing provides.
-    result = get_load_result()
-    known = {p.metadata.id for p in result.loaded} | {g.plugin_id for g in result.gated}
-    if args.plugin_id not in known:
-        raise SystemExit(f"{args.plugin_id} is not installed. Run `ciaren-plugin list` to see plugin ids.")
+    if enable:
+        # Enabling pre-approves code, so refuse an id nothing provides. Disabling
+        # stays unchecked: it is the way out for a plugin that fails to load, and
+        # such a plugin has no id in the load result.
+        result = get_load_result()
+        known = {p.metadata.id for p in result.loaded} | {g.plugin_id for g in result.gated}
+        if args.plugin_id not in known:
+            raise SystemExit(f"{args.plugin_id} is not installed. Run `ciaren-plugin list` to see plugin ids.")
     state = get_plugin_state()
     state.set_enabled(args.plugin_id, enable)
     if enable:

@@ -36,9 +36,10 @@ class FlowDocument(BaseModel):
 
 
 class FlowDocumentProject(BaseModel):
-    """The ``project`` block of a versioned ``.flow`` document: the flow's identity."""
+    """The ``project`` block of a versioned ``.flow`` document: the flow's identity.
+    No length limit here: the import trims the name to 255 characters, as before."""
 
-    name: str | None = Field(None, max_length=255)
+    name: str | None = None
     description: str | None = None
 
 
