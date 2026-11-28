@@ -129,8 +129,8 @@ What to expect from it:
   feature importance.
 - **It does not write** Python Transform nodes, SQL or cloud-storage connectors,
   or plugin nodes. Add those by hand.
-- **It uses your key.** OpenAI, Anthropic, DeepSeek or OpenCode Console keys,
-  saved under **Connections → Assistant API keys**.
+- **It uses your key.** OpenAI, Anthropic, DeepSeek, OpenCode Console, Google
+  Gemini or AWS Bedrock keys, saved under **Connections → Assistant API keys**.
 - **Your rows stay local.** Dataset rows are never sent to the provider.
 
 [Set up the assistant →](/guide/flow-assistant-quick-start) ·

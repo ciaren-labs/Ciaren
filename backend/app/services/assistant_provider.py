@@ -21,6 +21,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any, Protocol, TypeVar
+from urllib.parse import quote
 
 import aiohttp
 from opentelemetry import context as otel_context
@@ -29,6 +30,8 @@ from app.core.assistant_keys import credential, selection
 from app.core.assistant_profiles import PROFILES, Provider, supports_tools, valid_model
 from app.core.config import get_settings
 from app.core.exceptions import ValidationError
+from app.services.assistant_bedrock import BedrockConverse
+from app.services.assistant_gemini import GeminiGenerateContent
 
 MAX_OUTPUT = 2048
 MAX_STEP_OUTPUT = 4096
@@ -423,6 +426,8 @@ CODECS: dict[str, Codec] = {
     "anthropic": AnthropicMessages(),
     "deepseek": ChatCompletions("deepseek"),
     "opencode": ChatCompletions("opencode"),
+    "gemini": GeminiGenerateContent(),
+    "bedrock": BedrockConverse(),
 }
 
 
@@ -439,17 +444,29 @@ async def _credential(provider: Provider) -> str:
     return secret.get_secret_value()
 
 
-async def _transport(provider: Provider, body: dict[str, Any], key: str) -> dict[str, Any]:
+def _destination(provider: Provider, model: str) -> str:
+    base = PROFILES[provider].url
+    if provider not in ("gemini", "bedrock"):
+        return base
+    if not valid_model(provider, model):
+        raise ValidationError("Unsupported assistant model. Check Connections.")
+    segment = quote(model, safe="")
+    return f"{base}/{segment}:generateContent" if provider == "gemini" else f"{base}/{segment}/converse"
+
+
+async def _transport(provider: Provider, model: str, body: dict[str, Any], key: str) -> dict[str, Any]:
     """POST one request body and return the decoded envelope.
 
     Raises ValidationError for HTTP failures; ``ValueError``-family errors for an
     oversized, malformed or credential-bearing reply; aiohttp/timeout errors as is.
     """
-    headers = (
-        {"x-api-key": key, "anthropic-version": "2023-06-01"}
-        if provider == "anthropic"
-        else {"Authorization": f"Bearer {key}"}
-    )
+    if provider == "anthropic":
+        headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
+    elif provider == "gemini":
+        headers = {"x-goog-api-key": key}
+    else:
+        headers = {"Authorization": f"Bearer {key}"}
+    url = _destination(provider, model)
     # Outbound assistant traffic must not inherit trace propagation or capture headers.
     ctx = otel_context.set_value(otel_context._SUPPRESS_INSTRUMENTATION_KEY, True)
     token = otel_context.attach(otel_context.set_value(otel_context._SUPPRESS_HTTP_INSTRUMENTATION_KEY, True, ctx))
@@ -457,9 +474,7 @@ async def _transport(provider: Provider, body: dict[str, Any], key: str) -> dict
         async with aiohttp.ClientSession(
             trust_env=False, timeout=aiohttp.ClientTimeout(total=35), cookie_jar=aiohttp.DummyCookieJar()
         ) as client:
-            async with client.post(
-                PROFILES[provider].url, json=body, headers=headers, allow_redirects=False
-            ) as response:
+            async with client.post(url, json=body, headers=headers, allow_redirects=False) as response:
                 if response.status != 200:
                     raise ValidationError(
                         f"Provider returned HTTP {response.status}. Check credentials, model and quota."
@@ -506,7 +521,7 @@ async def complete(provider: Provider, instruction: str, data: dict[str, Any]) -
     if len(context.encode()) > 16000:
         raise ValidationError("Assistant context exceeds the 16 KB limit.")
     key = await _credential(provider)
-    if key in context:
+    if key in context or key in instruction or key in model:
         raise ValidationError("Remove the configured credential from the request.")
     try:
         _reserve(1, 1)
@@ -516,7 +531,7 @@ async def complete(provider: Provider, instruction: str, data: dict[str, Any]) -
     body = codec.build(model, effort, instruction, [{"role": "user", "content": context}], None, MAX_OUTPUT)
 
     async def call() -> dict[str, Any]:
-        result = codec.parse(await _transport(provider, body, key))
+        result = codec.parse(await _transport(provider, model, body, key))
         if result.text is None or result.tool_calls:
             raise ValueError("Incomplete completion")
         decoded = json.loads(result.text)
@@ -541,12 +556,12 @@ async def step(
     if len(encoded.encode()) > MAX_CALL_BYTES:
         raise ValidationError("Assistant context exceeds the 48 KB call limit.")
     key = await _credential(provider)
-    if key in encoded:
+    if key in encoded or key in model:
         raise ValidationError("Remove the configured credential from the request.")
     reservation.take()
 
     async def call() -> Step:
-        parsed = codec.parse(await _transport(provider, body, key))
+        parsed = codec.parse(await _transport(provider, model, body, key))
         for tool_call in parsed.tool_calls:
             _refuse_echo(key, tool_call.arguments)
         return parsed

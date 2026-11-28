@@ -10,7 +10,7 @@ This tutorial takes the Ciaren Flow assistant through a full cycle on a four-row
 
 ## Can Ciaren build a pipeline from a prompt?
 
-Yes. Describe the result you want, and the assistant proposes real nodes, settings and connections for the whole flow: cleaning, joins, aggregations, date handling, data-quality checks, charts and, with the ML extension, features and models. You review the proposal and choose **Apply and save**, you choose when to run, and you can keep editing the flow by hand. The assistant works with your own API key from OpenAI, Anthropic or DeepSeek, and a model without tool calling gets a smaller set of guided plans.
+Yes. Describe the result you want, and the assistant proposes real nodes, settings and connections for the whole flow: cleaning, joins, aggregations, date handling, data-quality checks, charts and, with the ML extension, features and models. You review the proposal and choose **Apply and save**, you choose when to run, and you can keep editing the flow by hand. The assistant works with your own API key from OpenAI, Anthropic, DeepSeek, OpenCode Console, Google Gemini or AWS Bedrock. A model without tool calling gets a smaller set of guided plans.
 
 [Prompt examples](flow-assistant-examples.md) shows 20 tested prompts and the flows they built, and [Flow assistant](flow-assistant.md#what-you-can-ask-for) lists what the assistant can and cannot create. Prefer to draw the workflow yourself? Follow the [manual quick start](quick-start.md).
 
@@ -27,11 +27,11 @@ Visit `http://127.0.0.1:8055`, open a flow and look for **Assistant** in the too
 
 ## How do I add a provider API key?
 
-Create a key in the console for the provider you intend to use. [OpenAI API keys](https://platform.openai.com/api-keys) · [Claude Console keys](https://platform.claude.com/settings/keys) · [DeepSeek API setup](https://api-docs.deepseek.com/) · [OpenCode Console authentication](https://opencode.ai/docs/console/api/inference#authentication).
+Create a key in the console for the provider you intend to use. [OpenAI API keys](https://platform.openai.com/api-keys) · [Claude Console keys](https://platform.claude.com/settings/keys) · [DeepSeek API setup](https://api-docs.deepseek.com/) · [OpenCode Console authentication](https://opencode.ai/docs/console/api/inference#authentication) · [Gemini API keys](https://aistudio.google.com/api-keys) · [AWS Bedrock API keys](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html).
 
 Until a key is in use, the assistant panel shows **Connect a provider** with an **Open connections** button. You can also open **Connections** and choose **Add API key** under **Assistant API keys**. Name the key, choose the provider and a model, or pick **Other model…** to type a model ID that is not listed. Paste the key, confirm the storage notice and choose **Save key**. Ciaren keeps the key in this computer's OS keychain, and the first key you add is the one the assistant uses. With several keys, select the one to use; only one is in use at a time.
 
-Use an API key issued for the selected service. A ChatGPT or Claude chat subscription does not supply an API key. For a direct DeepSeek key, choose **DeepSeek** and `deepseek-flash`. Provider calls may incur charges, so prefer a key with a spending limit. On a server without an OS keychain, such as a container, **Add API key** is disabled and an administrator configures a key with an environment variable or a mounted secret file. The [configuration reference](flow-assistant.md#deployment-and-credentials) covers exact names, precedence, rotation and disabling the assistant.
+Use an API key issued for the selected service. For Google Gemini, use an AI Studio API key. For AWS Bedrock (US), use a Bedrock bearer API key for the US inference profiles, not an IAM access-key pair. A ChatGPT or Claude chat subscription does not supply an API key. For a direct DeepSeek key, choose **DeepSeek** and `deepseek-flash`. Provider calls may incur charges, so prefer a key with a spending limit. On a server without an OS keychain, such as a container, **Add API key** is disabled and an administrator configures a key with an environment variable or a mounted secret file. The [configuration reference](flow-assistant.md#deployment-and-credentials) covers exact names, precedence, rotation and disabling the assistant.
 
 ## Build a flow with a synthetic CSV
 

@@ -204,12 +204,16 @@ def _size(messages: list[Message]) -> int:
     return len(json.dumps(messages, ensure_ascii=False, default=str).encode())
 
 
-def compact(messages: list[Message], budget: int) -> bool:
+def compact(messages: list[Message], budget: int, *, append_only: bool = False) -> bool:
     """Shrink the transcript in place; False when it still exceeds ``budget``.
 
-    Superseded validate and preview results are always replaced by a stub. Beyond that,
-    the oldest tool results go first; results of the latest step are kept.
+    Superseded validate and preview results are replaced by a stub unless earlier
+    messages must be preserved. Beyond that, the oldest tool results go first.
     """
+    # Some providers bind signed thinking blocks to the earlier messages.
+    # Stop at the same budget instead of editing that prefix and losing the turn.
+    if append_only:
+        return _size(messages) <= budget
     last: dict[str, int] = {}
     for i, m in enumerate(messages):
         if m["role"] == "tool" and m["name"] in ("validate", "preview"):
@@ -380,7 +384,11 @@ async def run(
         remaining = WALL_SECONDS - (monotonic() - started)
         if remaining <= 0:
             return await limited("timeout")
-        if calls >= MAX_CALLS or tool_calls >= MAX_TOOL_CALLS or not compact(messages, budget):
+        if (
+            calls >= MAX_CALLS
+            or tool_calls >= MAX_TOOL_CALLS
+            or not compact(messages, budget, append_only=provider in ("anthropic", "gemini", "bedrock"))
+        ):
             return await limited("step_limit")
         try:
             step = await asyncio.wait_for(

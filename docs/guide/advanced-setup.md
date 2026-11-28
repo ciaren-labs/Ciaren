@@ -107,11 +107,11 @@ All settings use the `CIAREN_` prefix.
 | `CIAREN_PLUGINS_DIR` | — | Extra plugin directories to scan (`os.pathsep`-separated), on top of `~/.ciaren/plugins`; see [Writing a plugin](/plugins/writing-a-plugin) |
 | `CIAREN_PLUGIN_PERMISSION_ENFORCEMENT` | `off` | Runtime enforcement of plugin permissions: `off` / `warn` (log ungranted actions) / `enforce` (block them). Not a sandbox — see [Plugin Security](/security/plugin-security#opt-in-runtime-enforcement) |
 | `CIAREN_ASSISTANT_ENABLED` | `true` | Set `false` and restart to turn the [flow assistant](/guide/flow-assistant) off on the server |
-| `CIAREN_ASSISTANT_PROVIDER` | `off` | Server-managed provider: `openai` \| `anthropic` \| `deepseek` \| `opencode` \| `off`. A key selected on **Connections → Assistant API keys** takes precedence |
-| `CIAREN_ASSISTANT_<PROVIDER>_MODEL` | provider default | Model for that provider (`OPENAI`, `ANTHROPIC`, `DEEPSEEK`, `OPENCODE`); the listed models are in [Flow assistant](/guide/flow-assistant#provider-contracts) |
-| `CIAREN_ASSISTANT_<PROVIDER>_EFFORT` | `default` | Reasoning effort; only OpenAI, Anthropic and DeepSeek have one |
+| `CIAREN_ASSISTANT_PROVIDER` | `off` | Server-managed provider: `openai` \| `anthropic` \| `deepseek` \| `opencode` \| `gemini` \| `bedrock` \| `off`. A key selected on **Connections → Assistant API keys** takes precedence |
+| `CIAREN_ASSISTANT_<PROVIDER>_MODEL` | provider default | Model for that provider (`OPENAI`, `ANTHROPIC`, `DEEPSEEK`, `OPENCODE`, `GEMINI`, `BEDROCK`); the listed models are in [Flow assistant](/guide/flow-assistant#provider-contracts) |
+| `CIAREN_ASSISTANT_<PROVIDER>_EFFORT` | `default` | Reasoning effort; OpenAI, Anthropic, DeepSeek and Gemini have one |
 | `CIAREN_ASSISTANT_<PROVIDER>_KEY_SOURCE` | `env` | Where the server reads that provider's key: `env` (`CIAREN_ASSISTANT_<PROVIDER>_API_KEY`) or `file` (a file in `CIAREN_ASSISTANT_SECRET_DIR`) |
-| `CIAREN_ASSISTANT_SECRET_DIR` | `/run/ciaren-assistant-secrets` | Folder of read-only key files named after the provider (`openai`, `anthropic`, `deepseek`, `opencode`) |
+| `CIAREN_ASSISTANT_SECRET_DIR` | `/run/ciaren-assistant-secrets` | Folder of read-only key files named after the provider (`openai`, `anthropic`, `deepseek`, `opencode`, `gemini`, `bedrock`) |
 | `CIAREN_ASSISTANT_TURNS_PER_HOUR` | `60` | Provider calls per rolling hour and process |
 | `CIAREN_ASSISTANT_TOKENS_PER_HOUR` | unset | Optional cap on provider input and output tokens per rolling hour |
 

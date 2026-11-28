@@ -8,6 +8,18 @@ breaking changes may still happen between `0.x` releases.
 
 ## [Unreleased]
 
+### Added
+
+- Google Gemini and AWS Bedrock (US) are available as BYOK providers for the Flow assistant.
+  Use an AI Studio API key or a Bedrock bearer API key. The Bedrock adapter uses US inference
+  profiles from N. Virginia.
+
+### Changed
+
+- Refresh the Flow assistant picker with GPT-6 and Claude 5 models and newer OpenCode Console options.
+  Existing keys and environment defaults are not migrated. Claude, Gemini and Bedrock tool calls preserve signed conversation
+  history and stop at the existing transcript limit instead of rewriting earlier tool results.
+
 ## [0.4.0] - 2026-11-28
 
 This release adds the Flow assistant, which builds and repairs flows from a

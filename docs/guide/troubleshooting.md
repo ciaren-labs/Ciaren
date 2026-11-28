@@ -111,8 +111,8 @@ local work first.
 ## "This model cannot edit flows" or a request is declined
 
 Charts, machine learning and most multi-step flows need a model with tool
-calling. OpenAI, Anthropic and DeepSeek models in the list qualify. The OpenCode
-models in the list do not, and use a smaller set of guided plans. Choose another
+calling. The listed OpenAI, Anthropic, DeepSeek, Google Gemini and AWS Bedrock
+models qualify. The listed OpenCode Console models use guided plans in Ciaren. Choose another
 key in **Connections**. Other replies are explanations, not errors: **The
 assistant was not confident** asks for a more specific request, **The proposal
 did not pass checks** means a draft failed validation and nothing was proposed,

@@ -1,6 +1,6 @@
 ---
 title: "AI flow assistant for visual ETL"
-description: "Build a Ciaren flow from a plain-language prompt with your own OpenAI, Anthropic or DeepSeek key, review the proposed nodes, and see limits and privacy."
+description: "Build a Ciaren flow from a plain-language prompt with your own OpenAI, Claude, Gemini, Bedrock, DeepSeek or OpenCode API key, review the proposed nodes, and see limits and privacy."
 search: flow assistant AI natural language build flow BYOK API key privacy limits diagnose guides activity history revert openai anthropic deepseek prompt no-code
 ---
 
@@ -14,7 +14,7 @@ Follow [Set up the AI assistant and build a CSV flow](flow-assistant-quick-start
 
 ## What you can ask for
 
-With OpenAI, Anthropic, DeepSeek or a model you type that supports tool calling, Build works step by step. The assistant looks up node settings in the installed catalog, reads the column types of your datasets, drafts edits, checks the flow and corrects its own mistakes before it shows you one proposal. You can describe a whole pipeline in a single request, in any language, up to 1,500 characters.
+With a model that supports tool calling in Ciaren, Build works step by step. The assistant looks up node settings in the installed catalog, reads the column types of your datasets, drafts edits, checks the flow and corrects its own mistakes before it shows you one proposal. You can describe a whole pipeline in a single request, in any language, up to 1,500 characters.
 
 These requests use only nodes the assistant can create. Replace the column names with your own.
 
@@ -85,7 +85,7 @@ Columns named after values, such as one-hot or pivot columns, have generated nam
 
 ### Models without tool calling
 
-The OpenCode models in the list below have no tool calling. With them, Build uses guided plans instead: up to six basic cleaning steps (limit, sort, drop nulls, remove duplicates, select or drop columns and filter), the two-input Join and the shipping regression below. A request for charts, models or other nodes is declined with a suggestion to choose a model with tool calling or to edit the canvas, or it returns no change. A model you type is assumed to support tool calling.
+Ciaren does not enable tool calling for the prelisted OpenCode Console models. With them, Build uses guided plans instead: up to six basic cleaning steps (limit, sort, drop nulls, remove duplicates, select or drop columns and filter), the two-input Join and the shipping regression below. A request for charts, models or other nodes is declined with a suggestion to choose a model with tool calling or to edit the canvas, or it returns no change. A model you type is assumed to support tool calling.
 
 ## Join two datasets
 
@@ -178,14 +178,14 @@ Anyone who can use this Ciaren server can run the assistant with the key in use,
 
 ### Server-managed keys
 
-Without a selected key, an operator can configure the assistant in the server environment. Set `CIAREN_ASSISTANT_PROVIDER` to `openai`, `anthropic`, `deepseek`, `opencode` or `off`. Set provider-specific variables such as `CIAREN_ASSISTANT_OPENAI_MODEL` and `CIAREN_ASSISTANT_OPENAI_EFFORT`. Use the provider name in capitals. The model must be one of the listed models. Only OpenAI, Anthropic and DeepSeek expose an `_EFFORT` variable. For a direct DeepSeek API key, use `deepseek` and `deepseek-flash`. An OpenCode Go credential belongs to OpenCode. This version’s OpenCode adapter has no DeepSeek model. A key selected on the Connections page takes precedence. Set `CIAREN_ASSISTANT_ENABLED=false` and restart to turn the assistant off on the server, including saved keys.
+Without a selected key, an operator can configure the assistant in the server environment. Set `CIAREN_ASSISTANT_PROVIDER` to `openai`, `anthropic`, `deepseek`, `opencode`, `gemini`, `bedrock` or `off`. Set provider-specific variables such as `CIAREN_ASSISTANT_OPENAI_MODEL` and `CIAREN_ASSISTANT_OPENAI_EFFORT`. Use the provider name in capitals. The model must be one of the listed models or a legacy ID documented below. OpenAI, Anthropic, DeepSeek and Gemini expose an `_EFFORT` variable. For a direct DeepSeek API key, use `deepseek` and `deepseek-flash`. An OpenCode Go credential belongs to OpenCode. This version’s OpenCode adapter has no DeepSeek model. A key selected on the Connections page takes precedence. Set `CIAREN_ASSISTANT_ENABLED=false` and restart to turn the assistant off on the server, including saved keys.
 
 Select the credential source per provider with `CIAREN_ASSISTANT_<PROVIDER>_KEY_SOURCE`.
 
 | Source | Set, rotate or revoke |
 | --- | --- |
 | `env` (default) | Inject `CIAREN_ASSISTANT_<PROVIDER>_API_KEY` into the server process using a deployment secret. Restart after replacing or removing it. |
-| `file` | Mount a read-only file named `openai`, `anthropic`, `deepseek` or `opencode` inside `CIAREN_ASSISTANT_SECRET_DIR` (default `/run/ciaren-assistant-secrets`). Files are read per request. Use a regular file, readable only by the service account. |
+| `file` | Mount a read-only file named `openai`, `anthropic`, `deepseek`, `opencode`, `gemini` or `bedrock` inside `CIAREN_ASSISTANT_SECRET_DIR` (default `/run/ciaren-assistant-secrets`). Files are read per request. Use a regular file, readable only by the service account. |
 
 For Docker or a headless install, set the non-secret variables below and mount the selected secret file. Keep the source file outside the repository, build context, data directory and connector roots. Set `CIAREN_STORAGE_ALLOWED_ROOTS` to dedicated dataset folders on shared installations.
 
@@ -194,7 +194,7 @@ services:
   ciaren:
     environment:
       CIAREN_ASSISTANT_PROVIDER: openai
-      CIAREN_ASSISTANT_OPENAI_MODEL: gpt-5-mini
+      CIAREN_ASSISTANT_OPENAI_MODEL: gpt-6.2-sol
       CIAREN_ASSISTANT_OPENAI_EFFORT: low
       CIAREN_ASSISTANT_OPENAI_KEY_SOURCE: file
     volumes:
@@ -207,20 +207,45 @@ Revoke compromised keys in the provider console as well. Status checks do not co
 
 The server removes `CIAREN_ASSISTANT_*_API_KEY` variables from its environment at startup and from run worker processes, so flow code cannot read them from the environment. This does not protect a key from a Python Transform node. That node runs with the server's privileges and can read the key wherever it is stored: from server memory, a mounted secret file or the OS keychain. Setting `CIAREN_EXECUTION_MODE=process` keeps the keys out of the run worker's environment and settings, but it does not stop code from reading the keychain or a mounted file. On a shared installation allow only trusted users to edit flows, and use a provider key with a spending limit. See [Advanced setup](advanced-setup.md).
 
+### Google Gemini and AWS Bedrock setup
+
+- **Google Gemini:** create a [Gemini API key in Google AI Studio](https://aistudio.google.com/api-keys).
+  Select **Google Gemini** and start with `gemini-4-hydrogen` or `gemini-3.5-flash-lite` for lower-cost tests.
+  On a server, use `CIAREN_ASSISTANT_PROVIDER=gemini` with
+  `CIAREN_ASSISTANT_GEMINI_MODEL` and `CIAREN_ASSISTANT_GEMINI_API_KEY`, or mount a `gemini` file.
+  This integration uses the Gemini Developer API, not Vertex AI or service-account credentials.
+  Check [Google's API terms](https://ai.google.dev/gemini-api/terms) before using real workflows,
+  especially with unpaid quota.
+- **AWS Bedrock (US):** create an [Amazon Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html).
+  Select **AWS Bedrock (US)** and start with `us.amazon.nova-2-lite-v1:0`.
+  On a server, use `CIAREN_ASSISTANT_PROVIDER=bedrock` with
+  `CIAREN_ASSISTANT_BEDROCK_MODEL` and `CIAREN_ASSISTANT_BEDROCK_API_KEY`, or mount a `bedrock` file.
+  Ciaren accepts the Bedrock bearer key, not an IAM access-key pair. It does not refresh expired keys.
+  Allow model invocation from N. Virginia (`us-east-1`) and in the US destinations permitted by your chosen
+  [inference profile](https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html).
+  This adapter does not support region selection, IAM-role authentication, or ARN-based profiles.
+  Review your AWS model access, invocation logging and processing-region requirements before enabling it.
+
 ## Provider contracts
 
 | Provider | Listed models | Effort in Ciaren | API family | Build mode |
 | --- | --- | --- | --- | --- |
-| OpenAI | `gpt-5-mini`, `gpt-5` | default, low, medium, high | Responses with storage disabled | Tool calling |
-| Anthropic | `claude-sonnet-4-6` | default, low, medium, high | Messages, adaptive thinking for explicit efforts | Tool calling |
+| OpenAI | `gpt-6.2-sol`, `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.2-astra` | default, low, medium, high | Responses with storage disabled | Tool calling |
+| Anthropic | `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-opus-5-5`, `claude-fable-5-2` | default, low, medium, high | Messages, adaptive thinking for explicit efforts | Tool calling |
 | DeepSeek | `deepseek-flash`, `deepseek-v4-pro` | default, none, low, high, max | Chat Completions | Tool calling |
-| OpenCode Console | `minimax-m2.7`, `kimi-k2.6` | provider default | Paid OpenAI-compatible Chat Completions | Guided plans only |
+| OpenCode Console | `minimax-m3`, `glm-5.3-flash`, `kimi-k3.1-pro` | provider default | Paid OpenAI-compatible Chat Completions | Guided plans only |
+| Google Gemini | `gemini-4-hydrogen`, `gemini-3.5-flash-lite`, `gemini-4-neon`, `gemini-4-argon` | default, low, medium, high | Gemini Developer API GenerateContent | Tool calling |
+| AWS Bedrock (US) | `us.amazon.nova-2-lite-v1:0`, `us.anthropic.claude-sonnet-5-5`, `us.openai.gpt-6-luna` | provider default | Converse from `us-east-1` | Tool calling |
 
-Default omits the effort field. A typed model can be any provider model ID; it never changes the destination. Each provider has its own fixed HTTPS destination, model and credential. OpenCode's Console API routes vary by family and its free-tier chat models are restricted to OpenCode clients. Use an OpenCode Console API key for this adapter. Model availability, provider retention and charges depend on the selected provider and account. See [OpenAI reasoning](https://developers.openai.com/api/docs/guides/reasoning), [Anthropic thinking](https://platform.claude.com/docs/en/build-with-claude/extended-thinking), [DeepSeek thinking](https://api-docs.deepseek.com/guides/thinking_mode/) and [OpenCode Console inference](https://opencode.ai/docs/console/api/inference).
+The new-key picker starts with GPT-6.2 Sol or Claude Sonnet 5.5 for their respective providers. GPT-6 Luna and Claude Haiku 5.5 are lower-cost options. Claude Mythos is not prelisted because access is restricted. Availability depends on your account; Claude Fable 5.2 has additional data-retention requirements.
+
+Existing keys and environment configurations keep working with `gpt-5-mini`, `gpt-5`, `claude-sonnet-4-6`, `minimax-m2.7` and `kimi-k2.6` as long as the provider still serves them. These IDs are no longer suggested for new keys. Existing server defaults have not changed. Set the corresponding `CIAREN_ASSISTANT_*_MODEL` variable to switch an environment-configured install explicitly.
+
+Default follows the model's normal reasoning setting. Typed Gemini and Bedrock models use a plain ID (not a URL, resource path or ARN) on the same fixed host. Model choice never overrides the provider's host. Each provider has its own fixed HTTPS destination, model and credential. OpenCode's Console API routes vary by family and its free-tier chat models are restricted to OpenCode clients. Use an OpenCode Console API key for this adapter. Model availability, provider retention and charges depend on the selected provider and account. See [OpenAI reasoning](https://developers.openai.com/api/docs/guides/reasoning), [Anthropic thinking](https://platform.claude.com/docs/en/build-with-claude/extended-thinking), [DeepSeek thinking](https://api-docs.deepseek.com/guides/thinking_mode/) and [OpenCode Console inference](https://opencode.ai/docs/console/api/inference).
 
 ## Bounds and implementation
 
-Input is limited to 1,500 request characters, 80 canvas nodes, 160 edges and 64 columns per source. One Build turn makes at most 14 provider calls and 40 tool calls within 120 seconds. Each provider call has a 35-second timeout, 4,096 output tokens and a 48 KB request limit, and each tool call 15 seconds. The opening request is at most 12 KB, and older tool results are compacted to keep each call within its limit. One edit applies up to 24 operations. Each check previews at most 50,000 rows and 2 million cells per node within 15 seconds; a single slow node step can overrun that deadline. Up to eight turns may be active per process. Up to 64 proposals live in memory for three minutes. Use a single process or sticky routing for proposal confirmation.
+Input is limited to 1,500 request characters, 80 canvas nodes, 160 edges and 64 columns per source. One Build turn makes at most 14 provider calls and 40 tool calls within 120 seconds. Each provider call has a 35-second timeout, 4,096 output tokens and a 48 KB request limit, and each tool call 15 seconds. The opening request is at most 12 KB, and older tool results can be compacted to keep each call within its limit. Anthropic, Gemini and Bedrock preserve earlier messages instead of compacting signed history and stop at the same size limit. One edit applies up to 24 operations. Each check previews at most 50,000 rows and 2 million cells per node within 15 seconds; a single slow node step can overrun that deadline. Up to eight turns may be active per process. Up to 64 proposals live in memory for three minutes. Use a single process or sticky routing for proposal confirmation.
 
 Each application process allows 60 provider calls per rolling hour by default (`CIAREN_ASSISTANT_TURNS_PER_HOUR`). The limit counts calls, not turns: a turn reserves its calls when it starts and returns the unused ones when it ends. A complex Build can use all 14, so the default allows about four of them an hour; raise the limit if you need more. Set `CIAREN_ASSISTANT_TOKENS_PER_HOUR` to also cap tokens. Configure provider-side spend limits for a currency-denominated cap. Requests use zero automatic retries. If a turn reaches its call limit, the assistant validates the latest draft and returns it when it passes, or returns it flagged as unchecked. The UI renders a change only after the server has validated its operations; review an unchecked draft before applying it. Cancelling a turn does not return its reserved calls.
 
