@@ -41,6 +41,9 @@ breaking changes may still happen between `0.x` releases.
 
 ### Fixed
 
+- **Importing a versioned `.flow` document keeps its name.** The flow takes
+  `project.name` and `project.description` from the document instead of
+  becoming "Imported flow".
 - **A parameter in a File Output name exports as working code.** A name such as
   `sales_{{ run_date }}` exported as a quoted string that contained the code, so
   the script wrote a file with that literal name. It now writes

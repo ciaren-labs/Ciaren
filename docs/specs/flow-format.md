@@ -49,6 +49,11 @@ and migrated across versions.
 }
 ```
 
+`POST /api/flows/import` accepts this document and names the flow from
+`project.name` (a top-level `name` overrides it). The example shows the shape
+only: it imports and validates, but its File Input has no dataset, so choose one
+in the editor before you run, preview or export the flow.
+
 ### Fields
 
 | Field | Required | Notes |

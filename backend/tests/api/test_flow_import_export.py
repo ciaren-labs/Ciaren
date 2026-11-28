@@ -346,3 +346,15 @@ async def test_unconfigured_import_export_fails_gracefully_then_works_after_rewi
     r2 = await client.post(f"/api/flows/{imported['id']}/export/python")
     assert r2.status_code == 200, r2.text
     assert "import pandas as pd" in r2.json()["code"]
+
+
+async def test_import_versioned_document_takes_its_project_name(client: AsyncClient) -> None:
+    """A spec-shaped .flow document names the flow through ``project``; a
+    top-level ``name`` still wins when both are sent."""
+    graph = {"nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}], "edges": []}
+    doc = {"schemaVersion": CURRENT_SCHEMA_VERSION, "project": {"name": "My Flow", "description": "d"}, "graph": graph}
+    r = await client.post("/api/flows/import", json=doc)
+    assert r.status_code == 201, r.text
+    assert (r.json()["name"], r.json()["description"]) == ("My Flow", "d")
+    r = await client.post("/api/flows/import", json={**doc, "name": "Override"})
+    assert r.json()["name"] == "Override"

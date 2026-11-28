@@ -2416,6 +2416,13 @@
         "name"
       ]
     },
+    "FlowDocumentProject": {
+      "properties": {
+        "description": "anyOf(null|string)",
+        "name": "anyOf(null|string)"
+      },
+      "required": []
+    },
     "FlowImport": {
       "properties": {
         "description": "anyOf(null|string)",
@@ -2423,6 +2430,7 @@
         "graph": "anyOf(null|object)",
         "graph_json": "anyOf(null|object)",
         "name": "anyOf(null|string)",
+        "project": "anyOf(#FlowDocumentProject|null)",
         "project_id": "anyOf(null|string)",
         "schemaVersion": "anyOf(null|string)"
       },
