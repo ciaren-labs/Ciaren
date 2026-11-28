@@ -43,6 +43,8 @@ def _read(row: AssistantKey) -> AssistantKeyRead:
 
 def _check(provider: str, model: str, effort: str) -> None:
     if not valid_model(provider, model):
+        if provider in ("gemini", "bedrock"):
+            raise ValidationError("Enter a plain model or inference profile ID, not a URL or resource path.")
         raise ValidationError("Enter a model name of letters, digits and . _ : / - characters.")
     if effort not in ("default", *PROFILES[provider].efforts):
         raise ValidationError("This provider does not offer that reasoning effort.")
