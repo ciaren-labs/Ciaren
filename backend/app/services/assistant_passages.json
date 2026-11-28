@@ -2,47 +2,47 @@
   {
     "title": "quick-start · Manual quick start (5 minutes)",
     "text": "In Ciaren, a saved pipeline is called a **flow** — you'll see that word everywhere in the editor and the API. This walkthrough uses the visual editor; an API-only version is at the bottom for developers who want to inspect the REST surface.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/f82ec5eea763cf4fece3c2630af019bd7a814805/docs/guide/quick-start.md#L12"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/quick-start.md#L12"
   },
   {
     "title": "quick-start · Do I need an API key to use Ciaren?",
     "text": "No. Use the visual pipeline builder without an API key for a model provider. You can upload a CSV, connect nodes yourself, validate and run the flow locally, and export pandas or Polars code. A remote data service may require separate credentials if you choose its connector.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/f82ec5eea763cf4fece3c2630af019bd7a814805/docs/guide/quick-start.md#L26"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/quick-start.md#L26"
   },
   {
     "title": "quick-start · What you'll build",
     "text": "By the end of this walkthrough you will have a running pipeline that cleans, aggregates, and outputs a summary CSV — plus the equivalent Python script.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/f82ec5eea763cf4fece3c2630af019bd7a814805/docs/guide/quick-start.md#L54"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/quick-start.md#L54"
   },
   {
     "title": "quick-start · 1. Pick or Upload a Dataset",
     "text": "If you are using the Demo project, you can skip the upload and use an existing sample dataset.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/f82ec5eea763cf4fece3c2630af019bd7a814805/docs/guide/quick-start.md#L67"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/quick-start.md#L67"
   },
   {
     "title": "quick-start · 1. Pick or Upload a Dataset",
     "text": "Ciaren infers the column schema and stores a sample. Datasets are **versioned** — re-uploading a file with the same name adds a new version rather than overwriting the old one, so existing flows stay reproducible.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/f82ec5eea763cf4fece3c2630af019bd7a814805/docs/guide/quick-start.md#L78"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/quick-start.md#L78"
   },
   {
     "title": "quick-start · 3. Run the flow",
     "text": "With the sample `sales.csv`, the output has two rows: `North` with 120.5, and an empty region with 80, because rows with a missing key form their own group.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/f82ec5eea763cf4fece3c2630af019bd7a814805/docs/guide/quick-start.md#L110"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/quick-start.md#L110"
   },
   {
     "title": "quick-start · 3. Run the flow",
     "text": "Open the run from the **Runs** page to inspect each node and download the output.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/f82ec5eea763cf4fece3c2630af019bd7a814805/docs/guide/quick-start.md#L113"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/quick-start.md#L113"
   },
   {
     "title": "quick-start · 4. Export Python",
     "text": "Click **Export**. Ciaren returns standalone, readable code for your flow, including **polars**, **pandas**, and **lazy polars** variants where available. Paste it into a script or a Jupyter notebook and it runs on its own, no Ciaren required.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/f82ec5eea763cf4fece3c2630af019bd7a814805/docs/guide/quick-start.md#L117"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/quick-start.md#L117"
   },
   {
     "title": "quick-start · Prefer the API?",
     "text": "Everything above is also available over REST. The fastest way to explore it is the interactive docs at `http://localhost:8055/docs`.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/f82ec5eea763cf4fece3c2630af019bd7a814805/docs/guide/quick-start.md#L130"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/quick-start.md#L130"
   },
   {
     "title": "engines · Engines: polars & pandas",
@@ -312,82 +312,82 @@
   {
     "title": "docker · Docker",
     "text": "Ciaren ships a multi-stage Docker image that bundles the React frontend and the FastAPI backend into a single container. You get one port, one volume for data persistence, and zero Node.js or Python tooling required on the host.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L10"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L10"
   },
   {
     "title": "docker · Image layout",
     "text": "The `/data` volume is the only path that changes at runtime. Mount it as a named volume (default) or a bind-mount to control where data lives on the host.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L47"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L47"
   },
   {
     "title": "docker · Configuration",
     "text": "Every `CIAREN_*` setting can be passed as an environment variable. The `docker-compose.yml` already wires the most common ones through shell variables with sensible defaults, so you can override without editing the file:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L61"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L61"
   },
   {
     "title": "docker · Configuration",
     "text": "Or create a `.env` file next to `docker-compose.yml`:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L72"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L72"
   },
   {
     "title": "docker · Optional feature extras",
     "text": "Extras are installed at **build time** via the `EXTRAS` build argument. Pass a comma-separated list:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L112"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L112"
   },
   {
     "title": "docker · Optional feature extras",
     "text": "scikit-learn, MLflow, and joblib ship in every image — the ML nodes work with no extra. `EXTRAS` only adds:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L115"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L115"
   },
   {
     "title": "docker · Data persistence",
     "text": "By default `docker-compose.yml` uses a named Docker volume (`ciaren-data`). All uploads, run outputs, the SQLite database, and MLflow run data live there.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L174"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L174"
   },
   {
     "title": "docker · Data persistence",
     "text": "To use a **bind mount** instead (easier to inspect/backup):",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L177"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L177"
   },
   {
     "title": "docker · Image size notes",
     "text": "The image is built in two stages so no Node.js, npm, or build tooling ends up in the final layer:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L269"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L269"
   },
   {
     "title": "docker · Image size notes",
     "text": "To further reduce size, avoid installing extras you don't need. The `ml` extra now only adds XGBoost and LightGBM, so its footprint is smaller than before — the base image itself is correspondingly larger since core ML libraries moved into it.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L276"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L276"
   },
   {
     "title": "docker · Container exits immediately",
     "text": "Common causes: the `/data` directory isn't writable, or `DATABASE_URL` uses a sync driver. Check with `ciaren check` before starting.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L289"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L289"
   },
   {
     "title": "docker · Health check fails",
     "text": "The container health check polls `/health` (liveness) every 30 seconds with a 60-second start period. If the server takes longer to start (e.g. due to a large migration), increase `start_period` in `docker-compose.yml`.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L294"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L294"
   },
   {
     "title": "docker · Health check fails",
     "text": "For orchestrators (Kubernetes, a load balancer) use `/ready` as the **readiness** probe: it returns `503` until the database is reachable, so traffic is only routed once the instance can actually serve it. Keep `/health` as the liveness probe so a hung process is restarted without being masked by a transient DB blip.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L298"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L298"
   },
   {
     "title": "docker · ML nodes not visible",
     "text": "The base image already includes scikit-learn, MLflow, and joblib, so the ML nodes only go missing if `CIAREN_ML_ENABLED=false` — or the image is somehow broken/stripped-down. XGBoost/LightGBM model *choices* specifically need the `ml` extra baked in at build time. Verify with:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L305"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L305"
   },
   {
     "title": "docker · ML nodes not visible",
     "text": "A `[warn] ml: ...` line means either `CIAREN_ML_ENABLED` is off, or the image wasn't built normally — rebuild without a custom `--no-deps`-style override. Missing XGBoost/LightGBM specifically means rebuild with `EXTRAS=ml`.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L314"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L314"
   },
   {
     "title": "docker · SQL Server connection fails with \"no default driver specified\"",
     "text": "The image only ships the `msodbcsql18` driver when built with `EXTRAS=mssql` (or `all-connectors`/`all`) — `unixodbc` alone is just the driver manager, with nothing registered in it. Rebuild with the extra:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/ad489f3e5694e289fcf04236b63295390cf36a43/docs/guide/docker.md#L329"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/docker.md#L329"
   },
   {
     "title": "connections · Assistant API keys",
@@ -587,57 +587,57 @@
   {
     "title": "flow-assistant-quick-start · Set up the Ciaren AI flow assistant and build a CSV flow",
     "text": "Use a four-row CSV to try the full cycle. You will describe a change in plain language, inspect the proposed nodes, save the flow, run it yourself and use its activity history to reverse the change.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/efa6e3fa4db7552f0a35009b242ef44c66974cdd/docs/guide/flow-assistant-quick-start.md#L9"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/flow-assistant-quick-start.md#L9"
   },
   {
     "title": "flow-assistant-quick-start · Can Ciaren build a pipeline from a prompt?",
     "text": "Yes. Describe the result you want, and the assistant proposes real nodes, settings and connections for the whole flow: cleaning, joins, aggregations, date handling, data-quality checks, charts and, with the ML extension, features and models. You review the proposal and choose **Apply and save**, you choose when to run, and you can keep editing the flow by hand. The assistant works with your own API key from OpenAI, Anthropic or DeepSeek, and a model without tool calling gets a smaller set of guided plans.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/efa6e3fa4db7552f0a35009b242ef44c66974cdd/docs/guide/flow-assistant-quick-start.md#L13"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/flow-assistant-quick-start.md#L13"
   },
   {
     "title": "flow-assistant-quick-start · Open an editor with Assistant",
-    "text": "Open a flow and look for **Assistant** in the toolbar. The published 0.3.1 release predates this feature. If the button is missing, build from a source revision that includes the assistant. With Git, Python 3.12+, an activated virtual environment and Node 24.15 or later in the 24.x series, build the editor and install the local package:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/efa6e3fa4db7552f0a35009b242ef44c66974cdd/docs/guide/flow-assistant-quick-start.md#L19"
+    "text": "The assistant ships from release 0.4.0. In an activated Python 3.12+ virtual environment, install Ciaren with the `keyring` extra, which lets it keep your provider key in the OS keychain:",
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/flow-assistant-quick-start.md#L19"
   },
   {
     "title": "flow-assistant-quick-start · Open an editor with Assistant",
-    "text": "Visit `http://127.0.0.1:8055`. The commands assume a new installation. For an existing database, back it up and run `ciaren db upgrade` before starting the upgraded server.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/efa6e3fa4db7552f0a35009b242ef44c66974cdd/docs/guide/flow-assistant-quick-start.md#L30"
+    "text": "Visit `http://127.0.0.1:8055`, open a flow and look for **Assistant** in the toolbar. If you upgrade an existing installation, back up its database and run `ciaren db upgrade` before starting the new version.",
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/flow-assistant-quick-start.md#L26"
   },
   {
     "title": "flow-assistant-quick-start · How do I add a provider API key?",
     "text": "Until a key is in use, the assistant panel shows **Connect a provider** with an **Open connections** button. You can also open **Connections** and choose **Add API key** under **Assistant API keys**. Name the key, choose the provider and a model, or pick **Other model…** to type a model ID that is not listed. Paste the key, confirm the storage notice and choose **Save key**. Ciaren keeps the key in this computer's OS keychain, and the first key you add is the one the assistant uses. With several keys, select the one to use; only one is in use at a time.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/efa6e3fa4db7552f0a35009b242ef44c66974cdd/docs/guide/flow-assistant-quick-start.md#L36"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/flow-assistant-quick-start.md#L32"
   },
   {
     "title": "flow-assistant-quick-start · Build a flow with a synthetic CSV",
     "text": "To build a flow, choose a project dataset on an empty canvas, describe the transformations and select **Create proposal**. The assistant generates the nodes and connections together. Review them before choosing **Apply and save**. **Run** executes the saved flow separately.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/efa6e3fa4db7552f0a35009b242ef44c66974cdd/docs/guide/flow-assistant-quick-start.md#L42"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/flow-assistant-quick-start.md#L38"
   },
   {
     "title": "flow-assistant-quick-start · Build a flow with a synthetic CSV",
     "text": "The checks the assistant runs before you see a proposal use placeholder rows, so they confirm types and wiring, not your data. The run is where your real values are used.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/efa6e3fa4db7552f0a35009b242ef44c66974cdd/docs/guide/flow-assistant-quick-start.md#L60"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/flow-assistant-quick-start.md#L56"
   },
   {
     "title": "flow-assistant-quick-start · Check the canvas and explain a node",
     "text": "Reload the editor page so the assistant panel returns to its opening screen. Open **Assistant**. The opening screen ends with a section marked **On device**. Choose **Check canvas** there to validate the wiring locally. Select a node on the canvas and choose **Explain selected node** to read its summary. Neither tool contacts a provider.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/efa6e3fa4db7552f0a35009b242ef44c66974cdd/docs/guide/flow-assistant-quick-start.md#L66"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/flow-assistant-quick-start.md#L62"
   },
   {
     "title": "flow-assistant-quick-start · How do I revert a saved change in activity history?",
     "text": "To revert a saved assistant change, open the flow’s **Assistant → Activity** history, choose **Show details** on the entry if you want to read it, and choose **Preview reversal**. Review the inverse, then choose **Confirm reversal**. Reload the flow to see both the original save and the reversal. On this example’s otherwise unchanged canvas the four added nodes disappear.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/efa6e3fa4db7552f0a35009b242ef44c66974cdd/docs/guide/flow-assistant-quick-start.md#L74"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/flow-assistant-quick-start.md#L70"
   },
   {
     "title": "flow-assistant-quick-start · How do I revert a saved change in activity history?",
     "text": "A reversal creates a new saved revision. The **Undo** button in the editor toolbar changes your local canvas instead. Save or discard pending edits before previewing a reversal. If another editor changes a setting involved in the reversal, keep your local work, compare the saved version and review a fresh preview. Reversing a flow does not run it or remove earlier run results.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/efa6e3fa4db7552f0a35009b242ef44c66974cdd/docs/guide/flow-assistant-quick-start.md#L76"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/flow-assistant-quick-start.md#L72"
   },
   {
     "title": "flow-assistant-quick-start · Change a flow you already have",
     "text": "On a flow that already has nodes, keep **Build** selected and describe the change, for example “Sort the amounts from high to low before the output.” The assistant sees the node types and connections of the canvas but not their current settings, so say what should change. The proposal lists the nodes it adds or updates and the connections it changes. The assistant can add nodes and change settings and connections, but it does not delete nodes that were already on the canvas. Remove those yourself.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/efa6e3fa4db7552f0a35009b242ef44c66974cdd/docs/guide/flow-assistant-quick-start.md#L80"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/b8d80b90560ad5792f0a9d2f3c7b02c00291f7cb/docs/guide/flow-assistant-quick-start.md#L76"
   },
   {
     "title": "flow-assistant · Flow assistant for visual ETL",
