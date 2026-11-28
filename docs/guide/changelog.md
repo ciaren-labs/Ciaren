@@ -12,20 +12,6 @@ Ciaren follows the spirit of [Keep a Changelog](https://keepachangelog.com/)
 and uses semantic versioning. Until the first stable release (`1.0.0`),
 breaking changes may still happen between `0.x` releases.
 
-## [Unreleased]
-
-### Added
-
-- Google Gemini and AWS Bedrock (US) are available as BYOK providers for the Flow assistant.
-  Use an AI Studio API key or a Bedrock bearer API key. The Bedrock adapter uses US inference
-  profiles from N. Virginia.
-
-### Changed
-
-- Refresh the Flow assistant picker with GPT-6 and Claude 5 models and newer OpenCode Console options.
-  Existing keys and environment defaults are not migrated. Claude, Gemini and Bedrock tool calls preserve signed conversation
-  history and stop at the existing transcript limit instead of rewriting earlier tool results.
-
 ## [0.4.0] - 2026-11-28
 
 This release adds the Flow assistant, which builds and repairs flows from a
@@ -43,8 +29,10 @@ installation.
   is saved until you choose **Apply and save**, and it never runs a flow. See
   the Flow assistant guide.
 - **Assistant API keys** are managed on **Connections**, stored in the OS keychain
-  with OpenAI, Anthropic, DeepSeek and OpenCode providers.
-  Server operators can instead use `CIAREN_ASSISTANT_*` environment variables or a
+  with OpenAI, Anthropic, DeepSeek, OpenCode Console, Google Gemini and AWS
+  Bedrock (US) providers. Gemini takes an AI Studio API key; Bedrock takes a
+  Bedrock bearer API key and uses US inference profiles from N. Virginia. The
+  model picker offers GPT-6 and Claude 5 models. Server operators can instead use `CIAREN_ASSISTANT_*` environment variables or a
   secret file, and turn the assistant off with `CIAREN_ASSISTANT_ENABLED=false`.
 - **Assistant Activity** lists confirmed assistant changes per flow and can
   preview and confirm a reversal that keeps unrelated later edits. Run
