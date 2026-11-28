@@ -11,7 +11,7 @@ with a friendly interface. It installs independently from the full Ciaren
 application, ships both a synchronous (`Ciaren`) and an async (`AsyncCiaren`)
 client, and depends only on `httpx`.
 
-Current version: `0.4.0`. Breaking changes are listed in the changelog.
+Current version: `0.4.1`. Breaking changes are listed in the changelog.
 The package is typed and ships
 `py.typed` for editors and type checkers. The SDK is licensed under
 Apache-2.0.

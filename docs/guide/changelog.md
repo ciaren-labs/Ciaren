@@ -14,6 +14,12 @@ breaking changes may still happen between `0.x` releases.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-28
+
+This release shows what each Flow assistant reply spends, lowers what a turn
+costs, and fixes reversing assistant changes after an editor save. No
+database upgrade is needed.
+
 ### Added
 
 - **Assistant usage shows cached and reasoning tokens.** Every reply, including

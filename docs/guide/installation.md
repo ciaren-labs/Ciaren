@@ -59,7 +59,7 @@ For repeatable tutorials, CI jobs, or controlled internal evaluation, pin the
 exact version:
 
 ```bash
-python -m pip install "ciaren==0.4.0"
+python -m pip install "ciaren==0.4.1"
 ```
 
 :::
@@ -118,7 +118,7 @@ Use Codespaces to try Ciaren in your browser without installing anything. Open
 codespace.
 
 The repository's `.devcontainer/` setup installs the released Ciaren package
-from PyPI (currently 0.4.0), starts `ciaren serve` on port 8055 in the codespace terminal, and
+from PyPI (currently 0.4.1), starts `ciaren serve` on port 8055 in the codespace terminal, and
 opens the editor in a new browser tab with the **Demo project** loaded. The
 first start takes about two minutes; restarting a stopped codespace is faster.
 If your browser blocks the new tab, click the link printed in the terminal, or

@@ -87,8 +87,8 @@ editor, so there is no separate frontend package.
 
 | Route | Gets you | Assistant key |
 | --- | --- | --- |
-| `pip install ciaren` | Release 0.4.0 | Saved on the Connections page |
-| GitHub Codespaces | Release 0.4.0 from PyPI | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
+| `pip install ciaren` | Release 0.4.1 | Saved on the Connections page |
+| GitHub Codespaces | Release 0.4.1 from PyPI | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Docker from a checkout | The checked-out source | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Source checkout (below) | The current source | Saved on the Connections page |
 
@@ -107,7 +107,7 @@ export something real before uploading your own data.
 For repeatable evaluation, pin the release version:
 
 ```bash
-python -m pip install "ciaren==0.4.0"
+python -m pip install "ciaren==0.4.1"
 ```
 
 ### Try Ciaren in your browser
@@ -353,14 +353,14 @@ file):
   title   = {Ciaren},
   url     = {https://github.com/ciaren-labs/Ciaren},
   license = {AGPL-3.0-only},
-  version = {0.4.0},
+  version = {0.4.1},
   date    = {2026-11-28}
 }
 ```
 
 ## Project Status
 
-- Latest release: `0.4.0` (first public release was `0.1.0`) — see the
+- Latest release: `0.4.1` (first public release was `0.1.0`) — see the
   [CHANGELOG](CHANGELOG.md) for what's included and for breaking changes.
 - Pin a version in production and read the changelog before upgrading.
 
