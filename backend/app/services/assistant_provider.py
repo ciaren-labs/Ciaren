@@ -558,7 +558,22 @@ async def _guarded(call: Awaitable[T], incomplete: str) -> T:
         raise ValidationError(incomplete) from None
 
 
-async def complete(provider: Provider, instruction: str, data: dict[str, Any]) -> dict[str, Any]:
+def usage_of(usages: list[Usage]) -> dict[str, int]:
+    """What a list of provider calls spent, in the shape replies report."""
+    return {
+        "calls": len(usages),
+        "input_tokens": sum(u.input_tokens for u in usages),
+        "output_tokens": sum(u.output_tokens for u in usages),
+        "cached_input_tokens": sum(u.cached_input_tokens for u in usages),
+        "reasoning_tokens": sum(u.reasoning_tokens for u in usages),
+    }
+
+
+async def complete(
+    provider: Provider, instruction: str, data: dict[str, Any], spent: list[Usage] | None = None
+) -> dict[str, Any]:
+    """One structured call. Its usage counts toward the hourly token budget and, when
+    ``spent`` is given, is appended to it so the reply can report it."""
     model, effort = profile(provider)
     context = json.dumps(data, ensure_ascii=False, allow_nan=False)
     if len(context.encode()) > 16000:
@@ -575,6 +590,9 @@ async def complete(provider: Provider, instruction: str, data: dict[str, Any]) -
 
     async def call() -> dict[str, Any]:
         result = codec.parse(await _transport(provider, model, body, key))
+        _tokens.append((monotonic(), result.usage.input_tokens + result.usage.output_tokens))
+        if spent is not None:
+            spent.append(result.usage)
         if result.text is None or result.tool_calls:
             raise ValueError("Incomplete completion")
         decoded = json.loads(result.text)

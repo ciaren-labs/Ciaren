@@ -233,6 +233,24 @@ async def test_token_budget_refuses_new_turns(settings, monkeypatch):
     assert provider_mod.reserve().calls == provider_mod.MAX_CALLS
 
 
+async def test_structured_answers_report_usage_and_spend_the_token_budget(settings, monkeypatch):
+    _use(settings, monkeypatch, "deepseek")
+    usage = {"prompt_tokens": 300, "completion_tokens": 20, "prompt_cache_hit_tokens": 250}
+    _wire(monkeypatch, {"choices": [{"finish_reason": "stop", "message": {"content": "{}"}}], "usage": usage})
+    monkeypatch.setattr(settings, "ASSISTANT_TOKENS_PER_HOUR", 300)
+    spent: list[provider_mod.Usage] = []
+    assert await provider_mod.complete("deepseek", "Return JSON.", {}, spent) == {}
+    assert provider_mod.usage_of(spent) == {
+        "calls": 1,
+        "input_tokens": 300,
+        "output_tokens": 20,
+        "cached_input_tokens": 250,
+        "reasoning_tokens": 0,
+    }
+    with pytest.raises(BudgetExhausted):
+        provider_mod.reserve()
+
+
 # The key spelled with JSON escapes survives the envelope check and only
 # appears once the nested JSON is decoded.
 ESCAPED = "".join(f"\\u{ord(c):04x}" for c in KEY)

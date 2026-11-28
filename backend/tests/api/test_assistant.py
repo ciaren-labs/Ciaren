@@ -264,7 +264,7 @@ async def test_review_apply_replay_export_and_diagnosis(client, enabled, db_sess
     r = await client.post(url + "/turn", json=body)
     assert r.status_code == 200, r.text
     confirmation = {"proposal": r.json()["proposal"]}
-    context = repr(completion.await_args.args[-1])
+    context = repr(completion.await_args.args[2])
     assert not any(s in context for s in (dataset["id"], "hidden.csv", ROW, "private_column"))
     assert (await client.get(f"/api/flows/{flow['id']}")).json()["graph_json"] == empty
     assert (await client.post(f"/api/assistant/flows/{other['id']}/apply", json=confirmation)).status_code == 409
@@ -286,7 +286,7 @@ async def test_review_apply_replay_export_and_diagnosis(client, enabled, db_sess
     completion.return_value = {"replace": 1, "steps": [{"kind": "limitRows", "count": 2}]}
     r = await client.post(url + "/turn", json=body)
     assert r.status_code == 200 and "column" in r.json()["message"]
-    assert ROW not in repr(completion.await_args.args[-1])
+    assert ROW not in repr(completion.await_args.args[2])
     assert r.json()["delta"]["changed"][0]["data"]["config"]["n"] == 2
     await client.put(f"/api/flows/{flow['id']}", json={"name": "Concurrent rename"})
     assert (await client.post(url + "/apply", json={"proposal": r.json()["proposal"]})).status_code == 409
@@ -437,11 +437,23 @@ async def test_docs_citation_abstention(client, enabled, monkeypatch):
     flow = (await client.post("/api/flows", json={"name": "Guide"})).json()
     url = f"/api/assistant/flows/{flow['id']}/turn"
     body = dict(mode="docs", provider="openai", question="How do I export Polars code?", revision=flow["updated_at"])
-    completion = AsyncMock(return_value={"passage": 0, "url": "https://untrusted.invalid"})
+
+    def cite(_provider, _instruction, _data, spent):
+        spent.append(assistant_provider.Usage(input_tokens=900, output_tokens=8, cached_input_tokens=700))
+        return {"passage": 0, "url": "https://untrusted.invalid"}
+
+    completion = AsyncMock(side_effect=cite)
     monkeypatch.setattr(assistant_provider, "complete", completion)
     r = (await client.post(url, json=body)).json()
     assert "github.com/ciaren-labs/Ciaren/blob/" in r["citation"]["url"]
-    assert r["message"] in completion.await_args.args[-1]["passages"]
+    assert r["usage"] == {
+        "calls": 1,
+        "input_tokens": 900,
+        "output_tokens": 8,
+        "cached_input_tokens": 700,
+        "reasoning_tokens": 0,
+    }
+    assert r["message"] in completion.await_args.args[2]["passages"]
     body["question"] = "¿Cómo conecto las dos entradas de Join?"
     join = (await client.post(url, json=body)).json()
     assert "/docs/transformations/join.md#L" in join["citation"]["url"]
@@ -469,7 +481,7 @@ async def test_docs_citation_abstention(client, enabled, monkeypatch):
 async def test_guides_retrieve_onboarding_passages(client, enabled, monkeypatch, question, excerpt, source):
     from re import fullmatch
 
-    def choose(_provider, _instruction, context):
+    def choose(_provider, _instruction, context, *_):
         assert set(context) == {"question", "passages"}
         return {"passage": next((i for i, passage in enumerate(context["passages"]) if excerpt in passage), None)}
 
@@ -605,7 +617,7 @@ async def join_case(client, enabled):
     return flow, url, body, datasets
 
 
-def join_answer(provider, instruction, ctx):
+def join_answer(provider, instruction, ctx, *_):
     left, right = ctx["inputs"]
     a, b = ctx["shared_keys"][0]
     assert set(ctx) == {"question", "inputs", "shared_keys"}
@@ -625,7 +637,7 @@ async def test_join_latest_conflict_on_either_input(client, join_case, monkeypat
     monkeypatch.setattr(assistant_provider, "complete", complete)
     r = await client.post(url + "/turn", json=body)
     assert r.status_code == 200, r.text
-    sent = repr(complete.await_args.args[-1])
+    sent = repr(complete.await_args.args[2])
     for private in ("left-hidden", "right-hidden", "private_key", "never-share-this-row", *(d["id"] for d in datasets)):
         assert private not in sent
     r2 = await client.post("/api/datasets/upload", files={"file": (datasets[side]["name"], "private_key\nnew\n")})
@@ -762,7 +774,7 @@ async def test_join_repair_preserves_graph_and_checks_pinned_versions(client, jo
     await failed_run(db_session, flow["id"])
     body.update(mode="diagnose", graph=graph, revision=current["updated_at"], second_dataset_id=None)
 
-    def repair(provider, instruction, context):
+    def repair(provider, instruction, context, *_):
         assert set(context) == {"question", "join", "how", "failure"} and context["how"] == "inner"
         permitted = {"join": context["join"], "how": "left"}
         assert json.loads(instruction.splitlines()[-1]) == permitted
