@@ -22,11 +22,24 @@ breaking changes may still happen between `0.x` releases.
   part spent on reasoning, when the provider reports them. The panel also shows
   the total for the conversation.
 
+### Changed
+
+- **Assistant turns cost less.** A successful edit is validated on the spot, so
+  a turn can finish without a separate validation call; a wrong column is
+  refused with the columns the step can use; and the node catalog leads the
+  first message so prompt caches reuse it across turns. Anthropic tool turns
+  now request prompt caching. On a DeepSeek build, change and guide session the
+  assistant made 7 to 9 provider calls with 41k to 55k input tokens, down from
+  18 calls and 121k.
+
 ### Fixed
 
 - **Assistant changes stay reversible after an editor save.** The editor writes
   the pandas engine into a flow that had none on its next save, which made every
   earlier assistant change in **Assistant Activity** impossible to reverse.
+- **Guide answers, structural diagnoses and single-call plans report their
+  usage** and count toward the hourly token budget
+  (`CIAREN_ASSISTANT_TOKENS_PER_HOUR`), like agent turns.
 
 ## [0.4.0] - 2026-11-28
 

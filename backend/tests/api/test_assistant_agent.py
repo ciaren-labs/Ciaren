@@ -682,6 +682,8 @@ async def test_catalog_in_the_first_message_and_legacy_inputs_hidden(client, scr
     types = {entry[0] for entry in first["catalog"]}
     assert {"fileInput", "join", "mlCrossValidate", "chartBar"} <= types and not types & {"csvInput", "parquetInput"}
     assert len(sent[0][0]["content"].encode()) <= assistant_agent.FIRST_MESSAGE_BYTES
+    # The unchanging catalog leads, so a prefix cache covers it on every turn.
+    assert sent[0][0]["content"].startswith('{"catalog": ')
     refused, schema = results(sent[1], "propose_edit")[0], results(sent[1], "get_node_schema")[0]
     assert refused["issues"][0]["code"] == "policy" and schema["csvInput"] == {"error": "policy"}
     # A successful edit reports the columns of the nodes it touched, so no preview call is needed.

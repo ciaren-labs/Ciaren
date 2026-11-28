@@ -181,12 +181,14 @@ def first_message(
         [ids[e["source"]], e.get("sourceHandle") or "out", ids[e["target"]], e.get("targetHandle") or "in"]
         for e in work.graph["edges"]
     ]
+    # The catalog comes first: it is the same on every turn, so providers that cache by
+    # prefix reuse it across turns, not only across the calls of one turn.
     request: dict[str, Any] = {
+        "catalog": catalog.compact_catalog(),
         "question": question,
         "mode": mode,
         "canvas": {"nodes": nodes, "edges": edges},
         "datasets": sorted(ctx.datasets),
-        "catalog": catalog.compact_catalog(),
         "names_shared": ctx.share_names,
         "last_failure": failure or None,
     }

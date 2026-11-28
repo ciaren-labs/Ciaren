@@ -136,6 +136,7 @@ async def test_tool_step_round_trip(provider, model, settings, monkeypatch):
         assert [i["call_id"] for i in follow_up["input"] if i.get("type") == "function_call_output"] == ids
     elif provider == "anthropic":
         assert tool_body["tools"][0]["input_schema"] == TOOLS[0]["parameters"] and tool_body["system"] == "system rules"
+        assert tool_body["cache_control"] == follow_up["cache_control"] == {"type": "ephemeral"}
         assistant, results = follow_up["messages"][1:]
         assert assistant["content"][0] == {
             "type": "thinking",

@@ -374,6 +374,10 @@ class AnthropicMessages:
             body["tools"] = [
                 {"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in tools
             ]
+            # A tool turn resends the same tools, system and transcript on every call; the
+            # automatic breakpoint lets each call read the previous prefix from the cache.
+            # One-shot structured calls have nothing to reuse and would pay the write premium.
+            body["cache_control"] = {"type": "ephemeral"}
         return body
 
     def parse(self, envelope: dict[str, Any]) -> Step:
