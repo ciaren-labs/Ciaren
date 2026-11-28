@@ -2,47 +2,47 @@
   {
     "title": "quick-start · Manual quick start (5 minutes)",
     "text": "In Ciaren, a saved pipeline is called a **flow**; you'll see that word everywhere in the editor and the API. This walkthrough uses the visual editor; an API-only version is at the bottom for developers who want to inspect the REST surface.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/quick-start.md#L12"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/4e37647ae9ad51ec94c6b7748a3f4fdc4e786a03/docs/guide/quick-start.md#L12"
   },
   {
     "title": "quick-start · Do I need an API key to use Ciaren?",
     "text": "No. Use the visual pipeline builder without an API key for a model provider. You can upload a CSV, connect nodes yourself, validate and run the flow locally, and export pandas or Polars code. A remote data service may require separate credentials if you choose its connector.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/quick-start.md#L26"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/4e37647ae9ad51ec94c6b7748a3f4fdc4e786a03/docs/guide/quick-start.md#L26"
   },
   {
     "title": "quick-start · What you'll build",
     "text": "By the end of this walkthrough you will have a running pipeline that cleans, aggregates, and outputs a summary CSV, plus the equivalent Python script.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/quick-start.md#L54"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/4e37647ae9ad51ec94c6b7748a3f4fdc4e786a03/docs/guide/quick-start.md#L54"
   },
   {
     "title": "quick-start · 1. Pick or Upload a Dataset",
     "text": "If you are using the Demo project, you can skip the upload and use an existing sample dataset.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/quick-start.md#L67"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/4e37647ae9ad51ec94c6b7748a3f4fdc4e786a03/docs/guide/quick-start.md#L67"
   },
   {
     "title": "quick-start · 1. Pick or Upload a Dataset",
     "text": "Ciaren infers the column schema and stores a sample. Datasets are **versioned**: re-uploading a file with the same name adds a new version rather than overwriting the old one, so existing flows stay reproducible.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/quick-start.md#L78"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/4e37647ae9ad51ec94c6b7748a3f4fdc4e786a03/docs/guide/quick-start.md#L78"
   },
   {
     "title": "quick-start · 3. Run the flow",
     "text": "With the sample `sales.csv`, the output has two rows: `North` with 120.5, and an empty region with 80, because rows with a missing key form their own group.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/quick-start.md#L110"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/4e37647ae9ad51ec94c6b7748a3f4fdc4e786a03/docs/guide/quick-start.md#L110"
   },
   {
     "title": "quick-start · 3. Run the flow",
     "text": "Open the run from the **Runs** page to inspect each node and download the output.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/quick-start.md#L113"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/4e37647ae9ad51ec94c6b7748a3f4fdc4e786a03/docs/guide/quick-start.md#L113"
   },
   {
     "title": "quick-start · 4. Export Python",
     "text": "Click **Export**. Ciaren returns standalone, readable code for your flow, including **polars**, **pandas**, and **lazy polars** variants where available. Paste it into a script or a Jupyter notebook and it runs on its own, no Ciaren required.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/quick-start.md#L117"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/4e37647ae9ad51ec94c6b7748a3f4fdc4e786a03/docs/guide/quick-start.md#L117"
   },
   {
     "title": "quick-start · Prefer the API?",
     "text": "Everything above is also available over REST. The fastest way to explore it is the interactive docs at `http://localhost:8055/docs`.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/quick-start.md#L130"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/4e37647ae9ad51ec94c6b7748a3f4fdc4e786a03/docs/guide/quick-start.md#L130"
   },
   {
     "title": "engines · Engines: polars & pandas",
@@ -167,72 +167,72 @@
   {
     "title": "troubleshooting · Database connection fails",
     "text": "Ciaren uses async SQLAlchemy. A plain `sqlite://`, `postgresql://`, or `mysql://` URL will not connect. Use the async variant in `CIAREN_DATABASE_URL`:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L19"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L19"
   },
   {
     "title": "troubleshooting · Frontend can't reach the backend",
     "text": "The dev server proxies `/api` to `http://localhost:8055` by default. If your backend runs elsewhere, point the proxy at it:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L43"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L43"
   },
   {
     "title": "troubleshooting · Frontend can't reach the backend",
     "text": "If the frontend port `5173` is taken, change it with `VITE_PORT=3000 npm run dev`. Remember to add the new origin to `CIAREN_CORS_ORIGINS`.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L50"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L50"
   },
   {
     "title": "troubleshooting · CORS errors",
     "text": "Add the calling origin to `CIAREN_CORS_ORIGINS` (a JSON list) in `backend/.env`:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L61"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L61"
   },
   {
     "title": "troubleshooting · The assistant asks me to connect a provider",
     "text": "The flow assistant needs one enabled API key marked **In use**. Open **Connections → Assistant API keys**, add a key or select an existing one, and check that **Enabled** is on. Disabling or removing the key in use leaves none selected, and Ciaren does not pick another for you. If the server is configured through the environment instead, the key must be present and `CIAREN_ASSISTANT_ENABLED` must not be `false`. The status check never contacts the provider, so a configured key can still be rejected later.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L74"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L74"
   },
   {
     "title": "troubleshooting · \"Save your changes first\" or \"Proposal expired\"",
     "text": "The assistant reads the saved flow, never the unsaved canvas. Choose **Save and send**, or save the canvas and send the request again. A proposal expires three minutes after it appears and cannot be applied if the flow, one of its input versions changed or the assistant was turned off in the meantime. Generate a new proposal. If another tab saved the flow, reload the editor and keep your local work first.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L104"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L104"
   },
   {
     "title": "troubleshooting · \"This model cannot edit flows\" or a request is declined",
     "text": "Charts, machine learning and most multi-step flows need a model with tool calling. The listed OpenAI, Anthropic, DeepSeek, Google Gemini and AWS Bedrock models qualify. The listed OpenCode Console models use guided plans in Ciaren. Choose another key in **Connections**. Other replies are explanations, not errors: **The assistant was not confident** asks for a more specific request, **The proposal did not pass checks** means a draft failed validation and nothing was proposed, and **Too many steps for one request** means you should split the request into smaller changes. A draft marked **this draft was not checked** ran out of steps, time or provider connection, so review it with extra care.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L113"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L113"
   },
   {
     "title": "troubleshooting · \"Request budget used up\"",
     "text": "Each application process allows 60 provider calls per rolling hour by default, and one complex Build can use up to 14. Wait for the window to pass, or raise `CIAREN_ASSISTANT_TURNS_PER_HOUR` and restart. \"Another assistant turn is active\" appears when eight requests are already running in the process, or the same request is repeated; wait a moment and send it again.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L125"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L125"
   },
   {
     "title": "troubleshooting · Diagnose says there is no failed run",
     "text": "Diagnose explains the latest failed run of the flow. When a run succeeded but the result is wrong, such as rows missing after a Join, describe the change you want in **Build** instead. Diagnose proposes a fix only for an inner Join that drops left rows and for simple cleaning flows. For other failures it gives advice and asks for a manual edit.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L133"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L133"
   },
   {
     "title": "troubleshooting · Upload rejected as too large",
     "text": "The default upload limit is 100 MB. Raise it with `CIAREN_MAX_UPLOAD_SIZE_MB` in `backend/.env`.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L141"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L141"
   },
   {
     "title": "troubleshooting · Module not found errors",
     "text": "Activate the environment you use to run Ciaren, then check whether the package is installed in that interpreter:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L146"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L146"
   },
   {
     "title": "troubleshooting · Module not found errors",
     "text": "For a PyPI installation, run `python -m pip install ciaren` in that environment. For a source checkout, run `python -m pip install -e .` from the `backend/` directory instead. Using `python -m pip` keeps installation tied to the selected interpreter; a bare `pip` command can belong to a different environment.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L153"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L153"
   },
   {
     "title": "troubleshooting · Install fails on Windows with a long-path error",
     "text": "A `pip install` can fail on Windows with an error like `OSError: [Errno 2] No such file or directory: '...\\mlflow\\store\\db_migrations\\versions\\...'` and a hint about enabling *long-path support*. Ciaren bundles MLflow, whose internal file paths are long, so installing into a deeply nested folder can push the full path past Windows' legacy 260-character limit.",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L199"
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L199"
   },
   {
-    "title": "troubleshooting · ML training succeeds but the model isn't tracked (Windows)",
-    "text": "A training run finishes **green**, its metrics show up, but the node's **model URI** and **MLflow run id** are blank, and a downstream **Predict** or **Feature Importance** node then fails because there's no model to load. The server log shows a warning like:",
-    "url": "https://github.com/ciaren-labs/Ciaren/blob/aa0edbb27f00af470cf4e82cf09c23c05b68fd72/docs/guide/troubleshooting.md#L221"
+    "title": "troubleshooting · ML training fails because the model could not be saved (Windows)",
+    "text": "A training node fails even though the model trained, with an error like:",
+    "url": "https://github.com/ciaren-labs/Ciaren/blob/10025363d62a90a2711349fa66a879113fa66699/docs/guide/troubleshooting.md#L221"
   },
   {
     "title": "projects-and-runs · Projects & Runs",
