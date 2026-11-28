@@ -6,7 +6,7 @@ search: flow assistant AI natural language build flow BYOK API key privacy limit
 
 # Flow assistant for visual ETL
 
-Describe the data flow you want in plain language. The assistant proposes the nodes, settings and connections for the canvas, checks the result and shows it to you for review. Nothing is saved until you choose **Apply and save**, nothing runs until you choose **Run**, and you can keep editing the flow by hand at any point.
+The Ciaren Flow assistant builds a data flow from a plain-language request. Describe the flow you want, and the assistant proposes the nodes, settings and connections for the canvas, checks the result and shows it to you for review. Nothing is saved until you choose **Apply and save**, nothing runs until you choose **Run**, and you can keep editing the flow by hand at any point.
 
 The assistant is bring-your-own-key and starts off. Add a provider API key under **Connections → Assistant API keys** to turn it on. ChatGPT and Claude consumer subscriptions have separate billing from their APIs. Review every proposal, because the assistant's own checks confirm types and wiring, not that your data produces the result you want.
 

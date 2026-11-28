@@ -6,7 +6,7 @@ search: AI flow assistant setup add API key BYOK natural language build flow CSV
 
 # Set up the Ciaren AI flow assistant and build a CSV flow
 
-Use a four-row CSV to try the full cycle. You will describe a change in plain language, inspect the proposed nodes, save the flow, run it yourself and use its activity history to reverse the change.
+This tutorial takes the Ciaren Flow assistant through a full cycle on a four-row CSV. You will describe a change in plain language, inspect the proposed nodes, save the flow, run it yourself and use its activity history to reverse the change.
 
 ## Can Ciaren build a pipeline from a prompt?
 
