@@ -103,6 +103,9 @@ class BedrockConverse:
         if (stop == "tool_use") != bool(calls) or (not calls and not "".join(text).strip()):
             raise ValueError("Incomplete completion")
         usage = _tokens_of(
-            envelope.get("usage"), ("inputTokens", "cacheReadInputTokens", "cacheWriteInputTokens"), "outputTokens"
+            envelope.get("usage"),
+            ("inputTokens", "cacheReadInputTokens", "cacheWriteInputTokens"),
+            "outputTokens",
+            ("cacheReadInputTokens",),
         )
         return Step(None if calls else "".join(text), calls, usage, content)

@@ -12,6 +12,22 @@ Ciaren follows the spirit of [Keep a Changelog](https://keepachangelog.com/)
 and uses semantic versioning. Until the first stable release (`1.0.0`),
 breaking changes may still happen between `0.x` releases.
 
+## [Unreleased]
+
+### Added
+
+- **Assistant usage shows cached and reasoning tokens.** Every reply, including
+  one that ends without a change, lists its provider calls, input tokens with
+  the part read from the provider's prompt cache, and output tokens with the
+  part spent on reasoning, when the provider reports them. The panel also shows
+  the total for the conversation.
+
+### Fixed
+
+- **Assistant changes stay reversible after an editor save.** The editor writes
+  the pandas engine into a flow that had none on its next save, which made every
+  earlier assistant change in **Assistant Activity** impossible to reverse.
+
 ## [0.4.0] - 2026-11-28
 
 This release adds the Flow assistant, which builds and repairs flows from a

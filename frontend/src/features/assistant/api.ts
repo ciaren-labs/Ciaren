@@ -78,12 +78,41 @@ export interface Suggestion {
     | "retry";
   target?: string;
 }
+/** Provider calls and tokens one turn spent; cached and reasoning tokens are parts of the totals. */
+export interface Usage {
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cached_input_tokens?: number;
+  reasoning_tokens?: number;
+}
+
+/** Sums usage across turns, e.g. for a conversation total. */
+export function totalUsage(usages: (Usage | undefined)[]): Usage {
+  const total: Required<Usage> = {
+    calls: 0,
+    input_tokens: 0,
+    output_tokens: 0,
+    cached_input_tokens: 0,
+    reasoning_tokens: 0,
+  };
+  for (const u of usages) {
+    if (!u) continue;
+    total.calls += u.calls;
+    total.input_tokens += u.input_tokens;
+    total.output_tokens += u.output_tokens;
+    total.cached_input_tokens += u.cached_input_tokens ?? 0;
+    total.reasoning_tokens += u.reasoning_tokens ?? 0;
+  }
+  return total;
+}
+
 export interface Reply {
   message: string;
   citation?: { title: string; url: string };
   proposal?: string;
   delta?: Delta;
-  usage?: { calls: number; input_tokens: number; output_tokens: number };
+  usage?: Usage;
   steps?: { tool: string; ok: boolean }[];
   /** Seconds until the server forgets the proposal token. */
   expires_in?: number;

@@ -34,6 +34,7 @@ import {
   sameInstant,
   sendTurn,
   status,
+  totalUsage,
   type ActivityPage,
   type ApplyResult,
   type Inputs,
@@ -58,6 +59,7 @@ import {
   ProposalCard,
   StatusCard,
   Thinking,
+  UsageLine,
 } from "./ReplyCards";
 
 interface Props {
@@ -157,6 +159,8 @@ export function AssistantPanel({
     latestRevision.current = revision;
   }, [revision]);
   const pending = turns.some((t) => t.state === "pending");
+  // Turns that reached the provider; the total covers failed and abstained turns too.
+  const spent = turns.map((t) => t.reply?.usage).filter((u) => !!u?.calls);
   const busy = pending || applying || reversing || saving;
   const service = useQuery({
     queryKey: ["assistant-status", flowId],
@@ -816,6 +820,11 @@ export function AssistantPanel({
                   </li>,
                 ])}
               </ol>
+            )}
+            {spent.length > 1 && (
+              <div className="mt-3 border-t border-border pt-2">
+                <UsageLine usage={totalUsage(spent)} label="This conversation" />
+              </div>
             )}
           </div>
           {ready && (

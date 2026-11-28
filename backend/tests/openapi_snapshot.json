@@ -3223,9 +3223,11 @@
     },
     "Usage": {
       "properties": {
+        "cached_input_tokens": "integer",
         "calls": "integer",
         "input_tokens": "integer",
-        "output_tokens": "integer"
+        "output_tokens": "integer",
+        "reasoning_tokens": "integer"
       },
       "required": []
     },

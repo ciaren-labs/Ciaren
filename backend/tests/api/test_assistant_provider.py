@@ -114,7 +114,16 @@ async def test_tool_step_round_trip(provider, model, settings, monkeypatch):
         final = await provider_mod.step(provider, "system rules", messages, TOOLS, budget)
 
     assert final.text == "Added a limit step." and final.tool_calls == []
-    assert first.usage == Usage(120, 30) and budget.usage == {"calls": 2, "input_tokens": 320, "output_tokens": 42}
+    # Cache reads and reasoning are reported as parts of the input and output totals.
+    cached, reasoning = {"openai": (40, 10), "anthropic": (20, 0), "deepseek": (64, 8)}[provider]
+    assert first.usage == Usage(120, 30, cached, reasoning)
+    assert budget.usage == {
+        "calls": 2,
+        "input_tokens": 320,
+        "output_tokens": 42,
+        "cached_input_tokens": cached,
+        "reasoning_tokens": reasoning,
+    }
     tool_body, follow_up = wire.bodies
     assert tool_body["model"] == follow_up["model"] == model
     assert "response_format" not in tool_body and KEY not in json.dumps(wire.bodies)

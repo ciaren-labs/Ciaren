@@ -167,7 +167,13 @@ async def test_rf_cv_and_charts_from_an_empty_canvas(client, scripted):
         client, "Random forest with cross-validation and importance chart", dataset_id=dataset["id"]
     )
     assert "proposal" in reply and "reason" not in reply, reply
-    assert reply["usage"] == {"calls": 6, "input_tokens": 600, "output_tokens": 120}
+    assert reply["usage"] == {
+        "calls": 6,
+        "input_tokens": 600,
+        "output_tokens": 120,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0,
+    }
     # The real provider step charged the hourly budget per call; unused reservations returned.
     assert len(assistant_provider._turns) == 6
     assert [s["tool"] for s in reply["steps"]][-2:] == ["validate", "finish"]

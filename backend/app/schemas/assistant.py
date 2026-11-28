@@ -196,6 +196,10 @@ class Usage(ClosedModel):
     calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+    #: Part of ``input_tokens`` read from the provider's prompt cache, when reported.
+    cached_input_tokens: int = 0
+    #: Part of ``output_tokens`` spent on reasoning, when reported.
+    reasoning_tokens: int = 0
 
 
 class ToolStep(ClosedModel):

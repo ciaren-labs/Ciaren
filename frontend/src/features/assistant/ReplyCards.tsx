@@ -12,6 +12,7 @@ import {
   type Reason,
   type Suggestion,
   type Turn,
+  type Usage,
 } from "./api";
 import { ProposalReview } from "./ProposalReview";
 import { docsPage } from "@/lib/links";
@@ -20,6 +21,29 @@ const count = (n: number, word: string) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
 const plain = (text: string) =>
   text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1");
+
+/** What a turn or a conversation cost in provider calls and tokens. */
+export function UsageLine({ usage, label }: { usage: Usage; label?: string }) {
+  const cached = usage.cached_input_tokens ?? 0;
+  const reasoning = usage.reasoning_tokens ?? 0;
+  const parts = [
+    count(usage.calls, "call"),
+    count(usage.input_tokens, "input token") +
+      (cached ? `, ${cached.toLocaleString("en-US")} cached` : ""),
+    count(usage.output_tokens, "output token") +
+      (reasoning ? `, ${reasoning.toLocaleString("en-US")} reasoning` : ""),
+  ];
+  return (
+    <p
+      data-testid="assistant-usage"
+      className="text-xs text-muted-foreground"
+      title="Your provider bills these tokens. Cached input is usually billed at a lower rate."
+    >
+      {label && <span className="font-medium">{label}: </span>}
+      {parts.join(" · ")}
+    </p>
+  );
+}
 
 function Card({
   turn,
@@ -48,6 +72,7 @@ function Card({
         {title}
       </h3>
       {children}
+      {!!turn.reply?.usage?.calls && <UsageLine usage={turn.reply.usage} />}
     </article>
   );
 }
@@ -227,15 +252,7 @@ export function ProposalCard({
           </ol>
         </details>
       )}
-      {reply.usage && (
-        <p className="text-xs text-muted-foreground">
-          {[
-            count(reply.usage.calls, "call"),
-            count(reply.usage.input_tokens, "input token"),
-            count(reply.usage.output_tokens, "output token"),
-          ].join(" · ")}
-        </p>
-      )}
+      {!!reply.usage?.calls && <UsageLine usage={reply.usage} />}
       <p
         className={cn(
           "flex items-center gap-1.5 text-xs font-medium",

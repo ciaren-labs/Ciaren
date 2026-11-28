@@ -560,6 +560,31 @@ describe("proposal trace, removals and server graph (F4, F5)", () => {
     expect(screen.getByText("3 calls · 1,200 input tokens · 340 output tokens")).toBeInTheDocument();
   });
 
+  it("shows what every turn spent, abstained ones too, and a conversation total", async () => {
+    let n = 0;
+    routes["POST /api/assistant/flows/f1/turn"] = () =>
+      ++n === 1
+        ? {
+            message: "Not sure.",
+            reason: "abstained",
+            usage: { calls: 4, input_tokens: 9000, output_tokens: 500, cached_input_tokens: 6000 },
+          }
+        : proposal({ usage: { calls: 2, input_tokens: 3000, output_tokens: 200, reasoning_tokens: 120 } });
+    setup();
+    await ask("Pivot by month");
+    const heading = await screen.findByRole("heading", { name: "The assistant was not confident" });
+    expect(within(heading.closest("article")!).getByTestId("assistant-usage")).toHaveTextContent(
+      "4 calls · 9,000 input tokens, 6,000 cached · 500 output tokens",
+    );
+    expect(screen.queryByText(/This conversation/)).not.toBeInTheDocument();
+    await ask("Keep 100 rows");
+    await screen.findByRole("heading", { name: "Proposed changes" });
+    expect(screen.getByText(/200 output tokens, 120 reasoning/)).toBeInTheDocument();
+    expect(screen.getByText(/This conversation/).closest("p")).toHaveTextContent(
+      "This conversation: 6 calls · 12,000 input tokens, 6,000 cached · 700 output tokens, 120 reasoning",
+    );
+  });
+
   it("omits trace and usage when the server sends neither", async () => {
     routes["POST /api/assistant/flows/f1/turn"] = () => proposal();
     setup();
