@@ -41,15 +41,15 @@ class Settings(BaseSettings):
     ASSISTANT_DEEPSEEK_EFFORT: Literal["default", "low", "high", "max", "none"] = "default"
     ASSISTANT_DEEPSEEK_API_KEY: SecretStr | None = None
     ASSISTANT_DEEPSEEK_KEY_SOURCE: Literal["env", "file"] = "env"
-    ASSISTANT_OPENCODE_MODEL: Literal[
-        "minimax-m3", "glm-5.3-flash", "kimi-k3.1-pro", "minimax-m2.7", "kimi-k2.6"
-    ] = "minimax-m2.7"
+    ASSISTANT_OPENCODE_MODEL: Literal["minimax-m3", "glm-5.3-flash", "kimi-k3.1-pro", "minimax-m2.7", "kimi-k2.6"] = (
+        "minimax-m2.7"
+    )
     ASSISTANT_OPENCODE_API_KEY: SecretStr | None = None
     ASSISTANT_OPENCODE_KEY_SOURCE: Literal["env", "file"] = "env"
 
-    ASSISTANT_GEMINI_MODEL: Literal[
-        "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-4-neon", "gemini-4-argon"
-    ] = "gemini-4-hydrogen"
+    ASSISTANT_GEMINI_MODEL: Literal["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-4-neon", "gemini-4-argon"] = (
+        "gemini-4-hydrogen"
+    )
     ASSISTANT_GEMINI_EFFORT: Literal["default", "low", "medium", "high"] = "default"
     ASSISTANT_GEMINI_API_KEY: SecretStr | None = None
     ASSISTANT_GEMINI_KEY_SOURCE: Literal["env", "file"] = "env"
