@@ -1,330 +1,279 @@
 <script setup lang="ts">
-// No props — this is a static wireframe of the Ciaren editor UI.
+import AccentBadge from './diagram/AccentBadge.vue'
+import DiagramFrame from './diagram/DiagramFrame.vue'
+import DiagramIcon from './diagram/DiagramIcon.vue'
+import NodeCard from './diagram/NodeCard.vue'
+import { CATEGORY_ACCENT, accentText, categoryAccent, type PipelineNode } from './diagram/accents'
+import type { IconName } from './diagram/icons'
+
+/**
+ * Static wireframe of the Ciaren editor: node palette, canvas, and
+ * config/preview panel (website: diagrams/editor-layout.tsx). The three
+ * panels sit side by side only in a wide frame; the config panel drops
+ * below first, then the palette.
+ */
+
+const PALETTE: { type: string; items: string[] }[] = [
+  { type: 'input', items: ['CSV / Excel / Parquet', 'SQL'] },
+  { type: 'clean', items: ['Drop Columns', 'Filter Rows', 'Fill Nulls', '…'] },
+  { type: 'transform', items: ['Group By', 'Join', 'Pivot', '…'] },
+  { type: 'output', items: ['CSV / Excel', 'SQL'] },
+]
+
+const CANVAS_NODES: PipelineNode[] = [
+  { label: 'CSV Input', type: 'input' },
+  { label: 'Drop Nulls', type: 'clean' },
+  { label: 'Group By', type: 'transform' },
+  { label: 'CSV Output', type: 'output' },
+]
+
+const ACTIONS: { label: string; icon: IconName; primary?: boolean }[] = [
+  { label: 'Run', icon: 'play', primary: true },
+  { label: 'Export', icon: 'download' },
+  { label: 'Schedule', icon: 'clock' },
+]
+
+const CONFIG = [
+  ['Group by', 'region'],
+  ['Aggregate', 'sum(amount)'],
+]
+
+const PREVIEW_ROWS = [
+  ['North', '330.50'],
+  ['South', '89.00'],
+  ['Unknown', '42.25'],
+]
+
+const PRIMARY = CATEGORY_ACCENT.transform.color
 </script>
 
 <template>
-  <div class="el-wrapper">
-    <div class="el-caption">Ciaren Editor Layout</div>
-
+  <DiagramFrame caption="Ciaren editor layout" flush>
     <div class="el-editor">
-      <!-- Left: Node Palette -->
       <aside class="el-palette">
-        <div class="el-panel-label">Node Palette</div>
-        <div class="el-palette-section">
-          <div class="el-palette-group el-color-input">📥 Input</div>
-          <div class="el-palette-item">CSV / Excel / Parquet</div>
-          <div class="el-palette-item">SQL</div>
-        </div>
-        <div class="el-palette-section">
-          <div class="el-palette-group el-color-clean">🧹 Clean</div>
-          <div class="el-palette-item">Drop Columns</div>
-          <div class="el-palette-item">Filter Rows</div>
-          <div class="el-palette-item">Fill Nulls</div>
-          <div class="el-palette-item">…</div>
-        </div>
-        <div class="el-palette-section">
-          <div class="el-palette-group el-color-transform">⚡ Transform</div>
-          <div class="el-palette-item">Group By</div>
-          <div class="el-palette-item">Join</div>
-          <div class="el-palette-item">Pivot</div>
-          <div class="el-palette-item">…</div>
-        </div>
-        <div class="el-palette-section">
-          <div class="el-palette-group el-color-output">📤 Output</div>
-          <div class="el-palette-item">CSV / Excel</div>
-          <div class="el-palette-item">SQL</div>
+        <div class="cd-group-label">Node palette</div>
+        <div v-for="section in PALETTE" :key="section.type" class="el-palette__section">
+          <div>
+            <AccentBadge :color="categoryAccent(section.type).color" :icon="categoryAccent(section.type).icon">
+              {{ categoryAccent(section.type).label }}
+            </AccentBadge>
+          </div>
+          <ul class="el-palette__items">
+            <li v-for="item in section.items" :key="item">{{ item }}</li>
+          </ul>
         </div>
       </aside>
 
-      <!-- Center: Canvas -->
-      <main class="el-canvas">
-        <div class="el-panel-label">Canvas (drag &amp; drop)</div>
-        <div class="el-flow">
-          <div class="el-node el-color-input">📥 CSV Input</div>
-          <div class="el-edge-h">──→</div>
-          <div class="el-node el-color-clean">🧹 Drop Nulls</div>
-          <div class="el-edge-h">──→</div>
-          <div class="el-node el-color-transform">⚡ Group By</div>
-          <div class="el-edge-h">──→</div>
-          <div class="el-node el-color-output">📤 CSV Output</div>
+      <div class="el-canvas">
+        <div class="cd-group-label">Canvas (drag and drop)</div>
+        <ol class="el-canvas__nodes">
+          <li v-for="(node, i) in CANVAS_NODES" :key="node.label">
+            <NodeCard class="el-canvas__card" :accent="categoryAccent(node.type)" :step="i + 1" :title="node.label" />
+          </li>
+        </ol>
+        <div class="el-actions">
+          <span
+            v-for="action in ACTIONS"
+            :key="action.label"
+            class="cd-card el-action"
+            :style="action.primary ? { color: accentText(PRIMARY) } : undefined"
+          >
+            <DiagramIcon :name="action.icon" />
+            {{ action.label }}
+          </span>
         </div>
-        <div class="el-toolbar">
-          <button class="el-btn el-btn-run">▶ Run</button>
-          <button class="el-btn el-btn-export">⬇ Export</button>
-          <button class="el-btn el-btn-schedule">⏰ Schedule</button>
-        </div>
-      </main>
+      </div>
 
-      <!-- Right: Config + Preview -->
-      <aside class="el-right">
-        <div class="el-config">
-          <div class="el-panel-label">Config Panel</div>
-          <div class="el-config-row">
-            <span class="el-config-key">Group by</span>
-            <span class="el-config-val">region</span>
-          </div>
-          <div class="el-config-row">
-            <span class="el-config-key">Aggregate</span>
-            <span class="el-config-val">sum(amount)</span>
-          </div>
+      <aside class="el-side">
+        <div class="el-side__config">
+          <div class="cd-group-label">Config panel</div>
+          <dl class="el-config">
+            <div v-for="[term, value] in CONFIG" :key="term" class="el-config__row">
+              <dt>{{ term }}</dt>
+              <dd>{{ value }}</dd>
+            </div>
+          </dl>
         </div>
-        <div class="el-preview">
-          <div class="el-panel-label">Live Preview</div>
-          <table class="el-preview-table">
+        <div class="el-side__preview">
+          <div class="cd-group-label">Live preview</div>
+          <table class="cd-table el-preview">
             <thead>
               <tr><th>region</th><th>amount</th></tr>
             </thead>
             <tbody>
-              <tr><td>North</td><td>330.50</td></tr>
-              <tr><td>South</td><td>89.00</td></tr>
-              <tr><td>Unknown</td><td>42.25</td></tr>
+              <tr v-for="[region, amount] in PREVIEW_ROWS" :key="region">
+                <td>{{ region }}</td>
+                <td>{{ amount }}</td>
+              </tr>
             </tbody>
           </table>
-          <div class="el-preview-meta">3 rows · 2 cols · updated live</div>
+          <div class="el-meta">3 rows · 2 cols · updated live</div>
         </div>
       </aside>
     </div>
-
-    <div class="el-legend">
-      <span class="el-legend-dot el-color-input"></span> Input
-      <span class="el-legend-dot el-color-clean" style="margin-left:12px"></span> Clean
-      <span class="el-legend-dot el-color-transform" style="margin-left:12px"></span> Transform
-      <span class="el-legend-dot el-color-output" style="margin-left:12px"></span> Output
-    </div>
-  </div>
+  </DiagramFrame>
 </template>
 
 <style scoped>
-/* ── Outer wrapper ───────────────────────────────────── */
-.el-wrapper {
-  margin: 28px 0;
-  border: 1px solid var(--vp-c-border);
-  border-radius: 12px;
-  overflow: hidden;
-  font-family: var(--vp-font-family-base);
-}
-
-.el-caption {
-  background: var(--vp-c-bg-mute);
-  border-bottom: 1px solid var(--vp-c-border);
-  padding: 6px 16px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--vp-c-text-2);
-}
-
-/* ── 3-column editor layout ──────────────────────────── */
 .el-editor {
   display: grid;
-  grid-template-columns: 170px 1fr 200px;
-  min-height: 280px;
-  background: var(--vp-c-bg);
 }
 
-@media (max-width: 720px) {
-  .el-editor {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ── Shared panel label ──────────────────────────────── */
-.el-panel-label {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--vp-c-text-3);
-  margin-bottom: 10px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--vp-c-border-light);
-}
-
-/* ── Palette ─────────────────────────────────────────── */
 .el-palette {
-  border-right: 1px solid var(--vp-c-border);
-  padding: 14px 12px;
-  background: var(--vp-c-bg-soft);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.el-palette-section {
-  margin-bottom: 4px;
-}
-
-.el-palette-group {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 4px;
-  margin-bottom: 3px;
-}
-
-.el-palette-item {
-  font-size: 11px;
-  color: var(--vp-c-text-2);
-  padding: 2px 8px 2px 16px;
-  cursor: default;
-}
-
-/* ── Canvas ──────────────────────────────────────────── */
-.el-canvas {
-  padding: 14px 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  border-bottom: 1px solid var(--vp-c-border);
+  padding: 16px;
 }
 
-.el-flow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  flex: 1;
-  padding: 14px;
-  background: var(--vp-c-bg-mute);
-  border: 1px dashed var(--vp-c-border);
-  border-radius: 8px;
+.el-palette .cd-group-label,
+.el-canvas .cd-group-label {
+  margin-bottom: 0;
 }
 
-.el-node {
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  border-left: 3px solid transparent;
-  background: var(--vp-c-bg);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-  white-space: nowrap;
-}
-
-.el-edge-h {
-  font-size: 13px;
-  color: var(--vp-c-text-3);
-  white-space: nowrap;
-}
-
-.el-toolbar {
-  display: flex;
-  gap: 8px;
-}
-
-.el-btn {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 4px 12px;
-  border-radius: 5px;
-  border: 1px solid var(--vp-c-border);
-  background: var(--vp-c-bg-soft);
-  color: var(--vp-c-text-1);
-  cursor: default;
-}
-
-.el-btn-run {
-  background: #7c3aed;
-  color: #fff;
-  border-color: #7c3aed;
-}
-
-/* ── Right panel ─────────────────────────────────────── */
-.el-right {
-  border-left: 1px solid var(--vp-c-border);
+.el-palette__section {
   display: flex;
   flex-direction: column;
-}
-
-.el-config {
-  padding: 14px 14px 10px;
-  border-bottom: 1px solid var(--vp-c-border);
-  background: var(--vp-c-bg-soft);
-}
-
-.el-config-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--vp-c-border-light);
-}
-
-.el-config-key {
-  color: var(--vp-c-text-2);
-}
-
-.el-config-val {
-  font-weight: 600;
-  color: var(--vp-c-brand-1);
-  font-family: var(--vp-font-family-mono);
-  font-size: 11px;
-}
-
-.el-preview {
-  padding: 14px 14px 12px;
-  flex: 1;
-}
-
-.el-preview-table {
-  width: 100%;
-  font-size: 11px;
-  border-collapse: collapse;
-  margin: 6px 0 6px;
-}
-
-.el-preview-table th,
-.el-preview-table td {
-  border: 1px solid var(--vp-c-border);
-  padding: 4px 8px;
-  text-align: left;
-}
-
-.el-preview-table th {
-  background: var(--vp-c-bg-mute);
-  font-weight: 700;
-  color: var(--vp-c-text-2);
-}
-
-.el-preview-meta {
-  font-size: 10px;
-  color: var(--vp-c-text-3);
-  margin-top: 4px;
-}
-
-/* ── Category colours ────────────────────────────────── */
-.el-color-input    { border-left-color: #059669 !important; color: #059669; }
-.el-color-clean    { border-left-color: #0284c7 !important; color: #0284c7; }
-.el-color-transform { border-left-color: #7c3aed !important; color: #7c3aed; }
-.el-color-output   { border-left-color: #d97706 !important; color: #d97706; }
-
-.el-palette-group.el-color-input    { background: rgba(5,150,105,0.1); }
-.el-palette-group.el-color-clean    { background: rgba(2,132,199,0.1); }
-.el-palette-group.el-color-transform { background: rgba(124,58,237,0.1); }
-.el-palette-group.el-color-output   { background: rgba(217,119,6,0.1); }
-
-/* ── Legend ──────────────────────────────────────────── */
-.el-legend {
-  padding: 8px 16px;
-  font-size: 11px;
-  color: var(--vp-c-text-2);
-  background: var(--vp-c-bg-soft);
-  border-top: 1px solid var(--vp-c-border);
-  display: flex;
-  align-items: center;
   gap: 4px;
 }
 
-.el-legend-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
+/* .cd-frame prefixes outrank the .vp-doc list resets. */
+.cd-frame .el-palette__items {
+  padding-left: 4px;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
 }
 
-.el-legend-dot.el-color-input    { background: #059669; }
-.el-legend-dot.el-color-clean    { background: #0284c7; }
-.el-legend-dot.el-color-transform { background: #7c3aed; }
-.el-legend-dot.el-color-output   { background: #d97706; }
+.el-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.cd-frame .el-canvas__nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 8px;
+  border: 1px dashed var(--vp-c-border);
+  border-radius: var(--ciaren-radius);
+  padding: 12px;
+}
+
+.el-canvas__nodes > li {
+  display: flex;
+}
+
+.el-canvas__card {
+  flex: 1;
+}
+
+.el-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.el-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.el-action .cd-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.el-side {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--vp-c-border);
+}
+
+.el-side__config {
+  border-bottom: 1px solid var(--vp-c-border);
+  padding: 16px;
+}
+
+.el-side__preview {
+  padding: 16px;
+}
+
+.el-config {
+  margin: 0;
+  font-size: 13px;
+}
+
+.el-config__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  border-bottom: 1px solid var(--vp-c-border);
+  padding: 4px 0;
+}
+
+.el-config__row:last-child {
+  border-bottom: 0;
+}
+
+.el-config dt {
+  color: var(--vp-c-text-2);
+}
+
+.el-config dd {
+  margin: 0;
+  color: var(--ciaren-primary);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Compact cells: three classes outrank the shared .cd-table padding. */
+.cd-frame .cd-table.el-preview :is(th, td) {
+  padding: 4px 8px 4px 0;
+  font-size: 12px;
+}
+
+.el-meta {
+  margin-top: 4px;
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+@container (min-width: 36rem) {
+  .el-editor {
+    grid-template-columns: 10rem minmax(0, 1fr);
+  }
+
+  .el-palette {
+    border-right: 1px solid var(--vp-c-border);
+    border-bottom: 0;
+  }
+
+  .el-side {
+    grid-column: span 2;
+  }
+}
+
+@container (min-width: 48rem) {
+  .el-editor {
+    grid-template-columns: 10rem minmax(0, 1fr) 12rem;
+  }
+
+  .el-side {
+    grid-column: auto;
+    border-top: 0;
+    border-left: 1px solid var(--vp-c-border);
+  }
+}
 </style>
