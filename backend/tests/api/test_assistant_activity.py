@@ -301,6 +301,28 @@ async def test_added_node_guard_ignores_position_only(db_session, edit, conflict
         assert (await audit.inverse_graph(db_session, receipt, later))["nodes"] == [a, b]
 
 
+@pytest.mark.parametrize(
+    ("recorded", "saved", "conflict"),
+    [(None, "pandas", False), ("pandas", None, False), (None, "polars", True), ("polars", "pandas", True)],
+    ids=["editor-save-writes-pandas", "pandas-dropped", "switched-to-polars", "switched-from-polars"],
+)
+async def test_guard_treats_a_missing_engine_as_the_editor_default(db_session, recorded, saved, conflict):
+    # The editor shows a flow without an engine as pandas and writes it on the next save.
+    a, b = node("a", "fileInput"), node("b", "fileOutput")
+    added = node("c", "limitRows", n=1)
+    engine = {"engine": recorded} if recorded else {}
+    before = {"nodes": [a, b], "edges": [edge("a", "b")], **engine}
+    after = {"nodes": [a, b, added], "edges": [edge("a", "c"), edge("c", "b")], **engine}
+    delta = {"added": [added], "changed": [], "connected": after["edges"], "disconnected": [before["edges"][0]["id"]]}
+    receipt = audit.receipt("flow", "project", before, after, delta, [], "build")
+    later = {k: v for k, v in deepcopy(after).items() if k != "engine"} | ({"engine": saved} if saved else {})
+    if conflict:
+        with pytest.raises(ConflictError):
+            await audit.inverse_graph(db_session, receipt, later)
+    else:
+        assert (await audit.inverse_graph(db_session, receipt, later))["nodes"] == [a, b]
+
+
 def test_removed_nodes_are_recorded_and_not_reversible():
     a, gone, b = node("a", "fileInput"), node("gone", "dropNulls"), node("b", "fileOutput")
     before = {"nodes": [a, gone, b], "edges": [edge("a", "gone"), edge("gone", "b")]}
