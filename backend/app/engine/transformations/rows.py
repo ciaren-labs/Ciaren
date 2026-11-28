@@ -157,13 +157,13 @@ class FilterExpressionTransformation(BaseTransformation):
     def to_python_code(self, input_vars: dict[str, str], output_vars: dict[str, str], config: dict[str, Any]) -> str:
         src, dst = input_vars["in"], output_vars["out"]
         expr = config["expression"]
-        # .query() is the idiomatic form of "filter by an eval expression" and
-        # chains cleanly. Known divergence from PandasEngine.filter_expr (which
-        # coerces the mask with astype(bool)): an expression that doesn't
+        # fillna(False) drops rows whose comparison is null, as the run does; .query()
+        # would raise on them. Known divergence from PandasEngine.filter_expr (which
+        # also coerces the mask with astype(bool)): an expression that doesn't
         # evaluate to booleans raises here instead of keeping truthy rows —
         # acceptable, since a non-boolean filter expression is almost certainly
         # a mistake the script should surface.
-        return f"{dst} = {src}.query({expr!r}).reset_index(drop=True)"
+        return f"{dst} = {src}[{src}.eval({expr!r}).fillna(False)].reset_index(drop=True)"
 
     def to_polars_code(self, input_vars: dict[str, str], output_vars: dict[str, str], config: dict[str, Any]) -> str:
         src, dst = input_vars["in"], output_vars["out"]

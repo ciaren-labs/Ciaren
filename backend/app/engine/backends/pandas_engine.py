@@ -575,7 +575,8 @@ class PandasEngine:
     # -- New nodes (derive / analytics) --------------------------------
 
     def filter_expr(self, df: pd.DataFrame, expression: str) -> pd.DataFrame:
-        mask = pd.Series(df.eval(expression)).astype(bool)
+        # A null comparison keeps no row, as polars' filter does.
+        mask = pd.Series(df.eval(expression)).fillna(False).astype(bool)
         result: pd.DataFrame = df[mask.to_numpy()].reset_index(drop=True)
         return result
 

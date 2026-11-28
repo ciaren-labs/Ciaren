@@ -97,7 +97,7 @@ writes `paid_orders.csv`.
 import pandas as pd
 
 df_orders = pd.read_csv('orders.csv')
-df_orders = df_orders.query("amount >= 100 and status == 'paid'").reset_index(drop=True)
+df_orders = df_orders[df_orders.eval("amount >= 100 and status == 'paid'").fillna(False)].reset_index(drop=True)
 df_orders.to_csv('paid_orders.csv', index=False)
 ```
 

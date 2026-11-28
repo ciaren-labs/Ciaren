@@ -56,7 +56,7 @@ These exports keep only rows with `amount > 100` and `status == "paid"`. The Pol
 ### pandas
 
 ```python
-df_2 = df_1.query("amount > 100 and status == 'paid'").reset_index(drop=True)
+df_2 = df_1[df_1.eval("amount > 100 and status == 'paid'").fillna(False)].reset_index(drop=True)
 ```
 
 ### Polars
@@ -69,6 +69,8 @@ df_2 = df_1.filter(pl.Series(df_1.to_pandas().eval("amount > 100 and status == '
 ## Tips & common mistakes
 
 - **Use `==` for equality** (not `=`), and quote text values: `status == 'paid'`.
+- **Rows with a missing value drop out.** When a comparison is null, for example
+  `age >= 0` on a row with no age, the row is not kept, on both engines.
 - For a single simple condition, [Filter rows](./filter-rows.md) is quicker.
 - To produce a *label* from conditions instead of filtering, use
   [Conditional column](./conditional-column.md).
