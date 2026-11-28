@@ -1,7 +1,7 @@
 ---
 title: Recipes
-description: "Short Ciaren recipes for common data tasks: clean text, split columns or rows, choose fallback values, filter rows by two conditions, convert Excel to Parquet, remove duplicates, and pivot tables."
-search: recipes how to tasks convert excel parquet remove duplicates pivot fill missing values clean text split rows tags coalesce filter paid orders conditions
+description: "Short Ciaren recipes for common data tasks in Python: clean text, split columns, fill nulls, filter, deduplicate, pivot and convert Excel to Parquet."
+search: recipes how to tasks convert excel parquet remove duplicates pivot fill missing values clean text split rows tags coalesce filter paid orders conditions ai assistant prompt
 ---
 
 # Recipes

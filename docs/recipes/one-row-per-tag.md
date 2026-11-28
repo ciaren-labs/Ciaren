@@ -1,7 +1,7 @@
 ---
 title: One Row per Tag While Preserving Record IDs
-description: Split a delimited tags column into one row per tag in Ciaren with Split to Rows, repeat the record ID on every row, trim stray spaces, and handle null and empty tags. Includes the pandas and Polars export.
-search: recipe split rows tags delimiter record id explode one row per value pandas polars null empty
+description: "Split a delimited tags column into one row per tag with Split to Rows, keep the record ID on each row, and handle null and empty tags in pandas or Polars."
+search: recipe split rows tags delimiter record id explode one row per value pandas polars null empty ai assistant prompt
 ---
 
 # One Row per Tag While Preserving Record IDs
@@ -53,7 +53,7 @@ r5,news; sports
 ![Split to Rows turns five records into eight rows: each tag gets its own row with the record_id repeated, a null stays one null row, a trailing delimiter adds an empty tag, and a space after the delimiter stays in the tag](/illustrations/recipes/split-to-rows-fanout.svg)
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "split the tags column on semicolons into one row per tag." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "split the tags column on semicolons into one row per tag." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## Result

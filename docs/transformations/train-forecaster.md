@@ -1,6 +1,7 @@
 ---
 title: "Train Forecaster: Current Availability"
-description: "Check Ciaren Train Forecaster availability and reserved configuration. Learn why the built-in forecasting catalog is empty and how to inspect installed models."
+description: "Check Train Forecaster availability in Ciaren: why the built-in forecasting catalog is empty, its reserved settings and how to inspect installed models."
+search: train forecaster forecasting time series model availability
 ---
 
 # Train Forecaster — `mlTrainForecaster`

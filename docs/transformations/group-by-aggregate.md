@@ -49,12 +49,12 @@ flow behaves the same on the pandas and Polars engines.
 
 ## Generated Python code
 
-These exports group by `region` and sum only `amount`; the illustration above also counts `order_id`. pandas sorts the group keys, while the Polars export preserves their first appearance.
+These exports group by `region` and sum only `amount`; the illustration above also counts `order_id`. pandas sorts the group keys, while the Polars export preserves their first appearance. Rows with a missing key form their own group on both engines, so their values still count.
 
 ### pandas
 
 ```python
-df_2 = df_1.groupby('region').agg({'amount': 'sum'}).reset_index()
+df_2 = df_1.groupby('region', dropna=False).agg({'amount': 'sum'}).reset_index()
 ```
 
 ### Polars

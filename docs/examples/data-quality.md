@@ -1,7 +1,7 @@
 ---
 title: Data Quality Checks
-description: "Ciaren example: clean a messy contact list by trimming text, coercing types, dropping nulls and duplicates, and filtering out-of-range ages, in an order that keeps the right rows."
-search: example data quality validation clean duplicates outliers coerce strip lowercase
+description: "Clean a messy contact list in Ciaren: trim text, coerce types, drop nulls and duplicates, and filter out-of-range ages, by hand or with the AI assistant."
+search: example data quality validation clean duplicates outliers coerce strip lowercase ai assistant prompt
 ---
 
 # Data Quality Checks
@@ -76,7 +76,7 @@ Select steps 5 to 8 one at a time and read the preview to see each rule remove
 exactly the row you expect.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "strip and lowercase the text columns, turn age into an integer, drop rows with no name or age, remove duplicate emails and keep ages from 0 to 120." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "strip and lowercase the text columns, turn age into an integer, drop rows with no name or age, remove duplicate emails and keep ages from 0 to 120." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## Why Drop Nulls comes before Remove Duplicates

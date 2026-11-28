@@ -167,8 +167,9 @@ badge for a plain-language explanation of what it means:
 - **Unsigned** — no signature (allowed by default for community plugins).
 - **Invalid signature** — tampered or a bad signature (installation is refused).
 
-Reinstalling a plugin id under a **different** signing key (or downgrading from a
-trusted signature) withdraws your approval automatically, so a swapped publisher
+Reinstalling a plugin id under a **different** signing key, as an unsigned
+package, or as a downgrade from a trusted signature withdraws your approval
+automatically, so a swapped publisher
 can't inherit the trust you gave the original. See
 [Packaging & Distribution](/plugins/packaging-and-distribution) for the signing
 model.

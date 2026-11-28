@@ -1,6 +1,6 @@
 ---
 title: Interface Tour
-description: "A tour of the Ciaren visual editor: the Projects, Datasets, Connections, Flows and Runs pages, plus the canvas, 72-node palette, config panel, live preview, AI assistant panel and export."
+description: "A tour of the Ciaren visual editor: Projects, Datasets, Connections, Flows and Runs pages, the canvas, node palette, live preview, AI assistant and export."
 search: interface ui tour navigation editor canvas assistant panel connections api keys
 ---
 

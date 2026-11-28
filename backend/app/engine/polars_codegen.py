@@ -37,6 +37,7 @@ from app.engine.codegen_common import (
     collect_input_vars,
     dialect_needs_decode,
     edge_source_var,
+    file_output_path,
     frame_var_name,
     fuse_method_chains,
     incoming_by_target,
@@ -457,7 +458,7 @@ class PolarsCodeGenerator:
             elif node_type == FILE_OUTPUT_TYPE:
                 frame = sink_frame(incoming[node_id][0], idx)
                 method, kwargs, suffix = _FILE_OUTPUT_WRITE_PL[output_source_type(node_type, config)]
-                out_path = config.get("path") or f"{config.get('dataset_name') or 'output'}{suffix}"
+                out_path = file_output_path(config, suffix)
                 args = f"{out_path!r}" + (f", {kwargs}" if kwargs else "")
                 lines.append(f"{frame}.{method}({args})")
             elif node_type in _OUTPUT_WRITE:

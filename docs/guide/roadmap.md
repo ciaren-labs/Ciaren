@@ -1,21 +1,14 @@
 ---
 title: Roadmap for data pipelines and ML workflows
-description: "Where alpha-stage Ciaren is heading: plugins, connectors, exporters, data quality, machine learning, AI extension points, scheduling, and security."
-search: roadmap direction future plugins ecosystem status alpha connectors exporters data quality machine learning ai scheduling security
+description: "Where Ciaren is heading: plugins, connectors, exporters, data quality, machine learning, AI extension points, scheduling, and security."
+search: roadmap direction future plugins ecosystem status connectors exporters data quality machine learning ai scheduling security
 ---
 
 # Roadmap
 
-Ciaren is **alpha**. This page describes the direction, not
+This page describes where Ciaren is heading, not
 a dated release schedule. For exactly what's shipped, the code is authoritative and
 releases are tracked on **[GitHub](https://github.com/ciaren-labs/Ciaren/releases)**.
-
-::: warning Alpha software
-The public API, data model, and generated code may change between releases, with no
-backward-compatibility guarantee yet. Use Ciaren for experimentation,
-prototypes, and controlled internal workflows before relying on it for critical
-production jobs.
-:::
 
 ## Where it is today
 
@@ -47,7 +40,7 @@ These are roadmap themes, not promises of specific dated features.
 
 ### Stable foundation
 
-- **Alpha hardening** — stabilize the public API, data model, generated code,
+- **API hardening** — stabilize the public API, data model, generated code,
   and behavior of core nodes before a stable `1.0` release.
 - **Portable flow format** — formalize `.flow` files with schema versioning,
   JSON Schema, migrations, and required plugin/capability declarations.

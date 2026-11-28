@@ -26,6 +26,37 @@ breaking changes may still happen between `0.x` releases.
 - **Flow revision checks**: `PUT /api/flows/{id}` and `POST /api/flows/{id}/runs`
   accept `expected_revision` and return `409` when the saved flow has changed.
 
+### Changed
+
+- **Ciaren is no longer labelled alpha.** The packages declare
+  `Development Status :: 4 - Beta`, and the README and docs drop the alpha
+  notices. Versioning is unchanged: pin a version and read this changelog before
+  upgrading.
+
+### Fixed
+
+- **`ciaren-plugin enable` rejects an unknown plugin id.** A typo printed a
+  success message and recorded approval for an id that no installed plugin
+  provides; the command now exits with an error, as the API returns 404.
+  `disable` still accepts any id, so it can switch off a plugin that fails to load.
+- **Importing a versioned `.flow` document keeps its name.** The flow takes
+  `project.name` and `project.description` from the document instead of
+  becoming "Imported flow".
+- **A parameter in a File Output name exports as working code.** A name such as
+  `sales_{{ run_date }}` exported as a quoted string that contained the code, so
+  the script wrote a file with that literal name. It now writes
+  `sales_2026-06.csv`.
+- **Group By Aggregate keeps rows with a missing key.** On pandas, rows whose
+  group key is empty now form their own group, as they already did on Polars,
+  instead of dropping out of the totals. The pandas export adds `dropna=False`.
+- **Filter by Expression keeps running when a value is missing.** A comparison
+  against a null, such as `age >= 0` on a row whose age could not be converted,
+  drops that row on pandas as it already did on Polars, instead of failing the
+  run. The pandas export uses the same rule.
+- **The flow assistant reads Excel and other non-CSV datasets.** A File Input it
+  adds takes the file type from the dataset, so a request on an `.xlsx` upload no
+  longer ends with "the input dataset is unavailable".
+
 ## [0.3.1] - 2026-10-12
 
 This release improves Python export parity and the documentation for both

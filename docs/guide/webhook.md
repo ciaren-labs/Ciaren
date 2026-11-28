@@ -87,6 +87,10 @@ curl -X POST http://localhost:8055/api/flows/FLOW_ID/trigger \
   }'
 ```
 
+The flow must declare `date` and `limit` as [parameters](/guide/parameters); a
+flow without them answers `400` with `declares no parameters, but overrides were
+given`.
+
 | Field | Type | Description |
 | --- | --- | --- |
 | `engine` | `"polars"` \| `"pandas"` | Engine override for this run |

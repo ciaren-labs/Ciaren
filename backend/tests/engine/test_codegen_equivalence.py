@@ -466,6 +466,51 @@ def test_split_column_export_preserves_absent_parts(
     _assert_frames_match(expected, exported, "split_absent_parts")
 
 
+@pytest.mark.parametrize("engine_name", ["pandas", "polars"])
+def test_filter_expression_drops_null_rows_on_runtime_and_export(engine_name: str) -> None:
+    """A null comparison (a coerced "unknown" age) keeps no row; it never stops the run."""
+    node = get_transformation("filterExpression")
+    config = {"expression": "age >= 0 and age <= 120"}
+    source = pd.DataFrame({"name": ["Ada", "Grace", "Linus"], "age": pd.array([36, None, 250], dtype="Int64")})
+    expected = pd.DataFrame({"name": ["Ada"], "age": pd.array([36], dtype="Int64")})
+    if engine_name == "pandas":
+        executed = node.execute(PandasEngine(), {"in": source.copy()}, config)["out"]
+        code = node.to_python_code({"in": "source"}, {"out": "result"}, config)
+        scope: dict[str, Any] = {"pd": pd, "source": source.copy()}
+    else:
+        frame = pl.from_pandas(source)
+        executed = node.execute(PolarsEngine(), {"in": frame}, config)["out"].to_pandas()
+        code = node.to_polars_code({"in": "source"}, {"out": "result"}, config)
+        scope = {"pl": pl, "source": frame}
+    _assert_frames_match(expected, executed, "filter_expr_null")
+    exec(compile(code, "<filter_expr_null>", "exec"), scope)  # noqa: S102 - exercising exported code
+    exported = scope["result"] if engine_name == "pandas" else scope["result"].to_pandas()
+    _assert_frames_match(expected, exported, "filter_expr_null")
+
+
+@pytest.mark.parametrize("engine_name", ["pandas", "polars"])
+def test_group_by_keeps_a_null_key_group_on_runtime_and_export(engine_name: str) -> None:
+    """Rows with a missing key form their own group on both engines, as in SQL;
+    pandas' default would drop them and change the totals."""
+    node = get_transformation("groupByAggregate")
+    config = {"group_by": ["region"], "aggregations": {"amount": "sum"}}
+    source = pd.DataFrame({"region": ["North", None, "North"], "amount": [1.0, 2.0, 3.0]})
+    expected = pd.DataFrame({"region": ["North", None], "amount": [4.0, 2.0]})
+    if engine_name == "pandas":
+        executed = node.execute(PandasEngine(), {"in": source.copy()}, config)["out"]
+        code = node.to_python_code({"in": "source"}, {"out": "result"}, config)
+        scope: dict[str, Any] = {"pd": pd, "source": source.copy()}
+    else:
+        frame = pl.from_pandas(source)
+        executed = node.execute(PolarsEngine(), {"in": frame}, config)["out"].to_pandas()
+        code = node.to_polars_code({"in": "source"}, {"out": "result"}, config)
+        scope = {"pl": pl, "source": frame}
+    _assert_frames_match(expected, executed, "group_by_null_key")
+    exec(compile(code, "<group_by_null_key>", "exec"), scope)  # noqa: S102 - exercising exported code
+    exported = scope["result"] if engine_name == "pandas" else scope["result"].to_pandas()
+    _assert_frames_match(expected, exported, "group_by_null_key")
+
+
 @pytest.mark.parametrize(
     ("aggfunc", "cells"),
     [("sum", [[1.0, 0.0], [3.0, None], [None, 4.0]]), ("count", [[1, 0], [1, None], [None, 1]])],

@@ -1,7 +1,7 @@
 ---
 title: Getting Started
-description: "What Ciaren is, who it is for, and how to start: build visual ETL flows on a canvas, preview real data, run locally, and export pandas or Polars code."
-search: getting started introduction what is ciaren beginner technical overview
+description: "What Ciaren is and how to start: build visual ETL flows on a canvas or describe them to the AI assistant, run locally and export pandas or Polars code."
+search: getting started introduction what is ciaren beginner technical overview ai assistant natural language no-code
 ---
 
 # Getting Started with Ciaren
@@ -32,13 +32,6 @@ The published 0.3.1 package has the full manual editor but not the assistant.
 To use the assistant, run a source checkout or the Docker build; the
 [AI quick start](flow-assistant-quick-start.md#open-an-editor-with-assistant)
 shows how.
-:::
-
-:::warning Alpha software
-Ciaren is in early development. APIs, generated code, workflow files, and plugin
-contracts may change between releases. Use it for learning, experimentation,
-prototypes, and controlled internal workflows before relying on it for critical
-production jobs.
 :::
 
 ## The Short Version

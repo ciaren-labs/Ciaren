@@ -1,6 +1,7 @@
 ---
 title: Predict Rows with a Trained ML Model
-description: Score held-out rows in Ciaren with a trained model. Configure prediction batches and class probabilities, and run complete pandas or Polars export examples.
+description: "Score held-out rows in Ciaren with a trained machine learning model: prediction batches, class probabilities and runnable pandas or Polars exports."
+search: predict score inference probabilities trained model batch machine learning
 ---
 
 # Predict — `mlPredict`

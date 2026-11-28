@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting Guide
-description: "Fix Ciaren setup and runtime errors: database URLs, occupied ports, CORS, AI assistant keys and replies, missing modules, pandas exports, Windows paths and MLflow tracking."
+description: "Fix Ciaren setup and runtime errors: database URLs, busy ports, CORS, AI assistant API keys, missing modules, pandas exports, Windows paths and MLflow."
 search: troubleshooting help issues database cors port modules pandas export split assistant api key keychain provider
 ---
 

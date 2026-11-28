@@ -283,8 +283,6 @@ For development dependencies (tests, linting, type-checking):
 
 ```bash
 uv sync --all-groups
-# or with pip:
-pip install -e .[dev]
 ```
 
 ### Frontend scripts

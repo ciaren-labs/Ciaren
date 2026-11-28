@@ -237,7 +237,8 @@ class PandasEngine:
         return df.assign(**{name: cast(Any, df.eval(expression))})
 
     def groupby_agg(self, df: pd.DataFrame, by: list[str], aggregations: dict[str, str]) -> pd.DataFrame:
-        return df.groupby(by).agg(aggregations).reset_index()
+        # A missing key forms its own group, as in SQL and polars.
+        return df.groupby(by, dropna=False).agg(aggregations).reset_index()
 
     def join(
         self,
@@ -575,7 +576,8 @@ class PandasEngine:
     # -- New nodes (derive / analytics) --------------------------------
 
     def filter_expr(self, df: pd.DataFrame, expression: str) -> pd.DataFrame:
-        mask = pd.Series(df.eval(expression)).astype(bool)
+        # A null comparison keeps no row, as polars' filter does.
+        mask = pd.Series(df.eval(expression)).fillna(False).astype(bool)
         result: pd.DataFrame = df[mask.to_numpy()].reset_index(drop=True)
         return result
 

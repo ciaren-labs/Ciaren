@@ -204,7 +204,8 @@ see before adding any of your own:
 
 - **Local MLflow** — the local MLflow tracking store (`./mlruns`), used by the
   Machine Learning nodes to log experiments and register models.
-- **Local Storage** — a local file bucket (`bucket: .data`) used by the
+- **Local Storage** — a local file bucket in the `data` folder under
+  `CIAREN_DATA_DIR` (shown as an absolute path), used by the
   Storage Input/Output nodes for quick, zero-setup file storage.
 
 Both back core features out of the box and aren't meant to be deleted; treat

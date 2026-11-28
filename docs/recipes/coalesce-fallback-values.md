@@ -1,7 +1,7 @@
 ---
 title: Combine Columns with Fallback Values
-description: Pick the first available value from several columns in Ciaren with Coalesce Columns, such as a primary email with a backup, and see why a blank value still wins. Includes the pandas and Polars export.
-search: recipe coalesce fallback first non null combine columns primary backup email pandas polars
+description: "Take the first non-null value across columns, such as a primary email with a backup, using Coalesce Columns, and export the pandas or Polars code."
+search: recipe coalesce fallback first non null combine columns primary backup email pandas polars ai assistant prompt
 ---
 
 # Combine Columns with Fallback Values
@@ -47,7 +47,7 @@ customer_id,primary_email,backup_email
    `contacts_email`. Connect the nodes in order and click **Run**.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "create an email column from primary_email, falling back to backup_email." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "create an email column from primary_email, falling back to backup_email." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## Result

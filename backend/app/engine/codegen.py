@@ -40,6 +40,7 @@ from app.engine.codegen_common import (
     assert_params_do_not_shadow_imports,
     collect_input_vars,
     edge_source_var,
+    file_output_path,
     frame_var_name,
     fuse_method_chains,
     incoming_by_target,
@@ -258,7 +259,7 @@ class CodeGenerator:
             elif node_type == FILE_OUTPUT_TYPE:
                 src_var = edge_source_var(node_outputs, incoming[node_id][0])
                 method, extra, suffix = _FILE_OUTPUT_WRITE[output_source_type(node_type, config)]
-                out_path = config.get("path") or f"{config.get('dataset_name') or 'output'}{suffix}"
+                out_path = file_output_path(config, suffix)
                 body.append(f"{src_var}.{method}({out_path!r}, {extra})")
 
             elif node_type in _WRITE_FUNCS:

@@ -1,6 +1,7 @@
 ---
 title: Plugin Manifest
 description: "The Ciaren plugin manifest: required fields, declared permissions, version compatibility checks, and contract versioning, validated before code loads."
+search: plugin manifest permissions compatibility version contract
 ---
 
 # The plugin manifest
@@ -97,12 +98,12 @@ The backend advertises a single contract version — `app.plugin_api.PLUGIN_API_
 versions**: the set a given backend accepts is *derived* by a SemVer rule, with the
 standard pre-1.0 caveat.
 
-**Right now the contract is pre-1.0 (alpha), so it makes no backward-compatibility
+**Right now the contract is pre-1.0, so it makes no backward-compatibility
 promise.** A plugin's `api_version` is compatible only when its `major.minor` equals
 the backend's *exactly*: a `0.1` plugin runs on a `0.1` backend and nothing else.
 Any 0.x minor bump is treated as breaking — when the contract moves to `0.2`, every
 `0.1` plugin is cleanly rejected and must be rebuilt against `0.2`. (Breaking the
-contract freely pre-1.0/during alpha is intentional — there's no
+contract freely pre-1.0 is intentional — there's no
 backward-compatibility promise to keep until `1.0`.)
 
 **From `1.0` onward** the rule relaxes to the usual additive-minor form: the major
@@ -123,6 +124,6 @@ as `0.1`).
 Internal refactors and app releases never move the contract version.
 
 **As an author:** `ciaren-plugin manifest` stamps `api_version` with the SDK version
-you built against — during alpha, just rebuild your plugin whenever the contract
+you built against — while it is 0.x, just rebuild your plugin whenever the contract
 bumps. (`--api-version` lets you override it once the contract reaches 1.x and
 declaring a lower minor widens host compatibility.)

@@ -1,6 +1,6 @@
 ---
 title: Python SDK for flows, runs and scheduling
-description: "Control Ciaren from Python with the ciaren-client SDK: sync and async clients for flows, runs, datasets, and schedules, log streaming, and Airflow examples."
+description: "Control Ciaren from Python with the ciaren-client SDK: sync and async clients for flows, runs, datasets and schedules, log streaming and Airflow examples."
 search: sdk python client ciaren-client trigger run stream logs async httpx
 ---
 
@@ -11,7 +11,7 @@ with a friendly interface. It installs independently from the full Ciaren
 application, ships both a synchronous (`Ciaren`) and an async (`AsyncCiaren`)
 client, and depends only on `httpx`.
 
-Current version: `0.3.1` (pre-1.0; breaking changes possible before `1.0.0`).
+Current version: `0.3.1`. Breaking changes are listed in the changelog.
 The package is typed and ships
 `py.typed` for editors and type checkers. The SDK is licensed under
 Apache-2.0.
@@ -196,11 +196,13 @@ client.run_schedule_now(schedule["id"])
 providers = client.list_connection_providers()  # what the provider picker shows
 
 # Test a config before saving it (no connection is created)
-result = client.test_connection_config(provider="postgres", host="...", database="...")
+result = client.test_connection_config(
+    name="Warehouse", provider="postgresql", host="...", database="..."
+)
 
 connection = client.create_connection(
     name="Warehouse",
-    provider="postgres",
+    provider="postgresql",
     host="...",
     database="...",
 )
@@ -220,7 +222,7 @@ print(secret["reference"])  # "keyring:warehouse-password"
 
 connection = client.create_connection(
     name="Warehouse",
-    provider="postgres",
+    provider="postgresql",
     host="...",
     database="...",
     password_env=secret["reference"],

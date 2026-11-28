@@ -44,7 +44,7 @@ ML-focused and data-quality flows mentioned above.)
 
 | Dataset | Rows | Columns | What's messy |
 | --------- | ------ | --------- | -------------- |
-| `customers.csv` | 60 | `id, name, email, signup_date, country, age` | `signup_date` is **text**; `country` casing is inconsistent (`usa`/`USA`/`Usa`); `age` has nulls and two absurd outliers (199, 0) |
+| `customers.csv` | 60 | `id, name, email, signup_date, country, age` | `signup_date` is **text**; `country` casing is inconsistent (`usa`/`USA`/`Usa`, `canada`/`CANADA`, `uk`/`UK`); `age` has nulls and two absurd outliers (199, 0) |
 | `orders.csv` | 123 | `order_id, customer_id, order_date, amount, status` | `order_date` is **text**; `amount` has two huge outliers; **3 duplicate rows** |
 | `products.csv` | 12 | `product_id, category, price, rating` | `price` has nulls |
 | `order_items.csv` | ~one–two per order | `order_id, product_id, quantity, unit_price` | the link table joining orders to products |
@@ -172,7 +172,8 @@ meeting at a **Join**.
 1. **File Input** → `orders.csv`.
 2. **Remove Duplicates** — keep **first** (drops those 3 dupe rows).
 3. **Remove Outliers** — column `amount`, method **IQR**, action **drop**
-   (removes the 99999.99 / 88888.88 rows).
+   (removes 4 rows: the 99999.99 and 88888.88 outliers plus two orders of
+   278.58 and 291.04 that sit just above the IQR fence; 120 rows become 116).
 
 ### Join & finalize
 

@@ -76,13 +76,6 @@ features:
     details: Package plugins as portable .ciarenplugin files, sign them, audit permissions, and install only what you trust.
 ---
 
-:::warning Alpha software
-Ciaren is in early development. APIs, the data model, generated code, and plugin
-contracts may change between releases. It is already useful for learning,
-experimentation, prototypes, and controlled internal workflows, but you should
-test carefully before using it for critical production jobs.
-:::
-
 :::info The assistant is newer than the 0.3.1 release
 The AI flow assistant is in the source tree but not in the published 0.3.1
 package. `pip install ciaren` gives you the full manual editor. To use the
@@ -132,6 +125,7 @@ does not write Python Transform nodes, SQL or cloud-storage connectors, or plugi
 nodes. It works with OpenAI, Anthropic, DeepSeek or OpenCode Console keys saved
 under **Connections → Assistant API keys**, and dataset rows are never sent to
 the provider. [Set up the assistant →](/guide/flow-assistant-quick-start) ·
+[20 tested prompts →](/guide/flow-assistant-examples) ·
 [What it can build, and what leaves your machine →](/guide/flow-assistant)
 
 ## Or Build It by Hand: Two Sources to a Model on One Canvas
@@ -210,7 +204,7 @@ cd Ciaren
 docker compose up --build
 ```
 
-Use the [Installation guide](/guide/installation) for PyPI alpha installs,
+Use the [Installation guide](/guide/installation) for PyPI installs,
 Docker, source installs, optional ML extras, database drivers, and development
 setup.
 

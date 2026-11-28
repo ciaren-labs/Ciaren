@@ -1,6 +1,6 @@
 ---
 title: Catalog & Plugins API
-description: "Catalog and Plugins REST API reference for Ciaren: read the node, connector, and category catalog that builds the editor palette, and inspect installed plugins."
+description: "Catalog and Plugins REST API reference for Ciaren: read the node, connector and category catalog behind the editor palette, and inspect installed plugins."
 search: api catalog nodes connectors categories plugins diagnostics extension
 ---
 
@@ -91,7 +91,7 @@ appear in the catalog without a restart.
 | `POST` | `/api/marketplace/{id}/install` | Install a locally available catalog artifact after digest/signature verification. |
 
 By default, Explore is configured from Ciaren's bundled community catalog, which
-includes Hello Plugin and MLP Classifier example packages as `installable: true`
+includes the Hello Plugin, MLP Classifier and HTTPS Input Connector example packages as `installable: true`
 and `installed: false`. Installing one uses the same verification and
 permission-gated path as uploading a `.ciarenplugin`; the plugin is not imported
 until the user approves it. Plugin and marketplace responses include

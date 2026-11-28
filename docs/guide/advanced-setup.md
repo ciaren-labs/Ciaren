@@ -307,9 +307,8 @@ server {
 Because the browser then talks to a single origin, you usually don't need to
 touch `CORS_ORIGINS` for this layout.
 
-::: warning Alpha software
-Ciaren is in early development and has not completed a formal independent
-third-party security audit. If you deploy it beyond localhost, review the
+::: warning Before you expose Ciaren
+Ciaren has not completed a formal independent third-party security audit. If you deploy it beyond localhost, review the
 [security notes](https://github.com/ciaren-labs/Ciaren/blob/main/SECURITY.md),
 set `CIAREN_API_TOKEN`, place it behind trusted access controls, and validate
 the deployment against your own data and operational requirements.

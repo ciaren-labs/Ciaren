@@ -1,6 +1,7 @@
 ---
 title: "Train Classification Models with MLflow"
-description: "Train classifiers in Ciaren with fitted preprocessing and MLflow artifacts. Learn model wires, training metrics, limits, and runnable pandas or Polars exports."
+description: "Train scikit-learn classifiers in Ciaren with fitted preprocessing and MLflow artifacts: model wires, metrics, limits and pandas or Polars exports."
+search: train classifier classification model fit mlflow sklearn scikit-learn preprocessing
 ---
 
 # Train Classifier — `mlTrainClassifier`

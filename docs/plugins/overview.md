@@ -75,8 +75,7 @@ those in the regular editor.
 > remaining contracts (engines beyond the defaults, custom exporters/validators,
 > AI capabilities, and auth methods) are defined extension points designed for
 > plugins — they are how Ciaren grows without bloating the core. The plugin API
-> is versioned but still **alpha**: contracts may change between releases until
-> 1.0.0 (a plugin declares the `api_version` it targets, and the loader rejects
+> is versioned: until it reaches 1.0, a minor bump can change the contract (a plugin declares the `api_version` it targets, and the loader rejects
 > incompatible ones before import). Always check
 > the [API reference](/api/catalog) for what the running instance currently
 > exposes.

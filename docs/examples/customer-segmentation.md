@@ -1,7 +1,7 @@
 ---
 title: Customer Segmentation
-description: "Ciaren example: total each customer's orders, join the totals to the customer list and bucket customers into spending tiers with Group By Aggregate, Join / Merge and Bin Column."
-search: example customer segmentation join merge group by bin tiers equal width quantile
+description: "Segment customers into spending tiers in Ciaren with Group By Aggregate, Join / Merge and Bin Column, built by hand or from a plain-language AI prompt."
+search: example customer segmentation join merge group by bin tiers equal width quantile ai assistant prompt
 ---
 
 # Customer Segmentation
@@ -85,7 +85,7 @@ customers. If you joined the raw orders instead, Ada and Margaret would each
 appear twice and you would still need a group-by afterwards.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "total each customer's orders, join them to the customers file and bin the totals into tiers." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "total each customer's orders, join them to the customers file and bin the totals into tiers." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## How the tiers are cut
@@ -148,7 +148,7 @@ df_orders = pd.read_csv('orders.csv')
 df_customers = pd.read_csv('customers.csv')
 
 df_orders = (
-    df_orders.groupby('customer_id')
+    df_orders.groupby('customer_id', dropna=False)
     .agg({'amount': 'sum', 'order_id': 'count'})
     .reset_index()
     .rename(columns={'amount': 'total_spent', 'order_id': 'num_orders'})
@@ -181,7 +181,7 @@ computes the same bin edges explicitly and writes the same file.
   a customer to another tier, so check the preview.
 - **Labels must match the bin count.** Three bins need exactly three labels,
   listed from the lowest bin to the highest. With two labels for three bins the
-  node fails when it runs.
+  run is refused before it starts: `needs one label per bin: 3 bins, 2 labels`.
 - **Keys with different names.** If the key is `customer_id` on one side and
   `id` on the other, tick **Keys have different names on each side** and set
   **Left key(s)** and **Right key(s)**.

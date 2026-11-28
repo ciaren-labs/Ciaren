@@ -1,7 +1,7 @@
 ---
 title: Split a Column by a Delimiter
-description: Split a delimited text field such as EU|Paris into separate region and city columns in Ciaren with Split Column, and see what happens to missing and extra pieces. Includes the pandas and Polars export.
-search: recipe split column delimiter csv text separate columns region city pipe pandas polars
+description: "Split a delimited field such as EU|Paris into region and city columns with Split Column, handle missing or extra pieces, and export pandas or Polars code."
+search: recipe split column delimiter csv text separate columns region city pipe pandas polars ai assistant prompt
 ---
 
 # Split a Column by a Delimiter
@@ -51,7 +51,7 @@ S5,US|Austin|TX
    `stores_split`. Connect the nodes in order and click **Run**.
 
 :::tip Prefer to describe it?
-With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "split the location column on | into region and city." Review the proposed nodes and settings, then choose **Apply and save**. The manual steps above build the same flow. The assistant never runs a flow, so click **Run** yourself.
+With a provider key set up, upload the sample data, open a blank flow in the same project and ask the [Flow assistant](/guide/flow-assistant), for example: "split the location column on | into region and city." Review the proposed nodes and settings, then choose **Apply and save**. We ran this prompt on the sample data; see [what the assistant built](/guide/flow-assistant-examples#every-prompt-we-tested). Its flow can differ from the steps above in node order and names, so check each setting. The assistant never runs a flow, so click **Run** yourself.
 :::
 
 ## Result

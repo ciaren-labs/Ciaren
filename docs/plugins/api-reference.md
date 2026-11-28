@@ -13,8 +13,9 @@ New to plugins? Build one with the [10-minute tutorial](/plugins/first-plugin),
 then read [Writing a Plugin](/plugins/writing-a-plugin) for how the parts fit.
 
 `app.plugin_api` is the versioned contract a plugin depends on (and which will
-publish separately as `ciaren-plugin-api`). It is still **alpha** and may change
-between releases until 1.0.0. A plugin imports **only** from this package, never
+publish separately as `ciaren-plugin-api`). Until the contract
+reaches 1.0, a minor version bump can change it; see
+[contract versioning](/specs/plugin-manifest#contract-versioning). A plugin imports **only** from this package, never
 from Ciaren's app, engine, or FastAPI internals.
 
 The contract is versioned independently of the app:

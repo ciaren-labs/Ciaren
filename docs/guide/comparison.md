@@ -170,10 +170,8 @@ Ciaren is intentionally lightweight. It is not designed for:
 - Complex multi-flow DAG orchestration and dependencies
 - Multi-user collaboration and enterprise permissions
 
-Ciaren is also alpha software. Formats and APIs may change before 1.0, so it is
-best suited to prototypes and controlled internal workflows while the project
-matures. For a mature platform with vendor support, KNIME or Alteryx is a better
-fit today.
+Ciaren is a younger, community-supported project. If you need a platform with
+vendor support contracts, KNIME or Alteryx is a better fit today.
 
 ## Next steps
 

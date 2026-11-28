@@ -9,7 +9,7 @@ search: parameters variables runtime override placeholder reusable flow date inp
 Parameters make a flow **reusable**: declare named, typed values once, reference
 them in any node field with `{{ name }}`, and supply different values each time
 you run, preview, schedule, or export the flow. Instead of one flow per file or
-per date, you keep a single flow and pass `{{ input_path }}` or `{{ run_date }}`.
+per date, you keep a single flow and pass `{{ keep }}` or `{{ run_date }}`.
 
 ::: tip What you'll learn
 How to declare parameters, reference them in node config, override them when
@@ -20,7 +20,7 @@ running or scheduling, and what the exported Python looks like.
 
 <ParamFlow
   :params='[
-    {"name":"input_path","type":"string","default":"data/sales.csv","description":"Source CSV file"},
+    {"name":"run_date","type":"string","default":"2026-06","description":"Month to export"},
     {"name":"keep","type":"integer","default":"100","description":"Max rows to keep"}
   ]'
   :nodeExample='{"label":"Limit Rows","field":"Number of rows","ref":"keep"}'
@@ -97,7 +97,7 @@ Pass a `parameters` object to the run endpoint:
 ```bash
 curl -X POST http://localhost:8055/api/flows/{flow_id}/runs \
   -H "Content-Type: application/json" \
-  -d '{ "parameters": { "input_path": "data/2026-06.csv", "keep": 100 } }'
+  -d '{ "parameters": { "run_date": "2026-07", "keep": 100 } }'
 ```
 
 Unknown names, missing required values, and values that don't match the declared
@@ -112,22 +112,27 @@ matches what a default run would produce.
 ## Exported code
 
 Parameters become real variables at the top of the generated pandas and polars
-scripts, so the export is runnable as-is and easy to tweak:
+scripts, so the export is runnable as-is and easy to tweak. This flow limits
+`sales.csv` to `{{ keep }}` rows and writes a File Output named
+`sales_{{ run_date }}`:
 
 ```python
 import pandas as pd
 
 # Flow parameters — override these to re-run with different values.
-input_path = 'data/sales.csv'
-keep = 100  # rows to keep
+keep = 100  # Max rows to keep
+run_date = '2026-06'  # Month to export
 
-df_1 = pd.read_csv(input_path)
-df_1 = df_1.head(keep)
-df_1.to_csv('output.csv', index=False)
+df_sales = pd.read_csv('sales.csv')
+df_sales = df_sales.head(keep)
+df_sales.to_csv('sales_{}'.format(run_date) + '.csv', index=False)
 ```
 
 Whole-field references render as the bare variable (`df.head(keep)`); embedded
-references render as a `str.format` call (`'data/{}.csv'.format(run_date)`).
+references render as a `str.format` call (`'sales_{}'.format(run_date)`). The
+export needs a value for every parameter: a required parameter (no default)
+makes the export fail with `Parameter '<name>' has no value` until you give it
+a default.
 
 ## Tips & gotchas
 

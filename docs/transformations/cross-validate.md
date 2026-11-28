@@ -1,6 +1,6 @@
 ---
 title: Cross-Validate Classification and Regression Models
-description: Evaluate classifier or regressor definitions in Ciaren with cross-validation. Configure folds, scoring and preprocessing, then export pandas or Polars code.
+description: "Cross-validate classifier or regressor definitions in Ciaren: configure folds, scoring and preprocessing, then export the flow as pandas or Polars code."
 search: cross validate cross validation kfold stratified group time series model scores
 ---
 

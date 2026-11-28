@@ -231,11 +231,11 @@ def test_two_input_left_join_keeps_unmatched(join_inputs: dict[str, Path], tmp_p
     # Left join keeps active order rows with no customer (cid=3 and null cid).
     # Those rows have region == NaN, so after upper() it is still missing.
     #   cid=1 rev 20 (US), cid=2 rev 20 (EU),
-    #   cid=3 qty=4 price=5 -> rev 20 (region NaN -> dropped from groupby keys),
-    #   null cid qty=9 price=100 -> rev 900 (region NaN -> dropped).
-    # pandas groupby drops NaN group keys, so only US and EU survive.
-    out = {row["region"]: row["revenue"] for _, row in result.iterrows()}
-    assert out == {"US": 20.0, "EU": 20.0}
+    #   cid=3 qty=4 price=5 -> rev 20 (region missing),
+    #   null cid qty=9 price=100 -> rev 900 (region missing).
+    # The unmatched rows form one missing-region group, as on polars.
+    out = {"missing" if pd.isna(row["region"]) else row["region"]: row["revenue"] for _, row in result.iterrows()}
+    assert out == {"US": 20.0, "EU": 20.0, "missing": 920.0}
 
 
 def test_two_input_join_cardinality_with_duplicate_keys(tmp_path: Path) -> None:

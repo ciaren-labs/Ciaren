@@ -56,7 +56,7 @@ browser-origin guard.
 | `GET` | `/api/assistant/status` | Active provider, key source and model, and whether a key is `configured`, `missing` or `unavailable` (never the key) |
 | `GET` | `/api/assistant/providers` | Providers with their listed models and reasoning efforts |
 | `GET` | `/api/assistant/keychain` | Whether this host has a usable OS keychain for saved keys |
-| `GET` / `POST` | `/api/assistant/keys` | List saved keys (name, provider, model, effort, state; never the key) or add one |
+| `GET` / `POST` | `/api/assistant/keys` | List saved keys (name, provider, model, effort, `is_enabled`, `is_active`; never the key) or add one |
 | `PATCH` / `DELETE` | `/api/assistant/keys/{key_id}` | Edit, enable or disable, replace or remove a saved key |
 | `POST` | `/api/assistant/keys/{key_id}/activate` | Use this key for the assistant |
 | `POST` | `/api/assistant/flows/{flow_id}/turn` | Ask the assistant to build, answer from the guides or diagnose; returns a proposal, a question or an explanation. Needs the saved flow revision; `409` when that revision is stale, the flow is disabled or unsaved |
@@ -84,7 +84,8 @@ file instead. See [Flow assistant](/guide/flow-assistant#deployment-and-credenti
   instance.
 - **Optional API auth:** when `CIAREN_API_TOKEN` is set, `/api/*` requests must
   send `Authorization: Bearer <token>` or `X-Ciaren-Token: <token>`. Static UI,
-  `/health`, `/ready`, OpenAPI docs, and the webhook trigger's own secret are exempt.
+  `/health`, `/ready`, OpenAPI docs, the webhook trigger (it checks its own secret)
+  and `GET /api/settings/webhook` (it returns only whether a secret is set) are exempt.
   Browser clients may use either header; CORS preflight allows `X-Ciaren-Token`.
   The bundled web UI keeps the token **in memory and `sessionStorage` only** (never
   `localStorage`): it is cleared when the browser session ends and is not inherited

@@ -1,6 +1,7 @@
 ---
 title: "Fit and Save PCA Models with MLflow"
 description: "Fit a PCA model in Ciaren and save its preprocessing to MLflow. Learn model references, explained variance, limits, and runnable pandas or Polars exports."
+search: pca fit dimensionality reduction model mlflow explained variance
 ---
 
 # Train Dim. Reduction — `mlTrainDimReduction`

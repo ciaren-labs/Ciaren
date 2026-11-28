@@ -1,7 +1,7 @@
 ---
 title: DuckDB Analytics
-description: "Ciaren example: read from and write to a local DuckDB file in a visual flow. Push a filter down with SQL Input, finish the summary on the canvas and write it back with SQL Output."
-search: example duckdb sql analytics connection query local database olap pushdown
+description: "Read from and write to a local DuckDB file in a Ciaren flow: push a filter down with SQL Input, summarize on the canvas and write back with SQL Output."
+search: example duckdb sql analytics connection query local database olap pushdown ai assistant prompt
 ---
 
 # DuckDB Analytics
@@ -168,7 +168,7 @@ for _col in ['region']:
     except (ValueError, TypeError):
         continue  # the value does not fit this column's type
     df_1[_col] = df_1[_col].fillna(_fill)
-df_1 = df_1.groupby('region').agg({'amount': 'sum'}).reset_index()
+df_1 = df_1.groupby('region', dropna=False).agg({'amount': 'sum'}).reset_index()
 df_1.to_sql('revenue_by_region', _engine_1, if_exists='replace', index=False)
 ```
 

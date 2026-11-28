@@ -1,16 +1,16 @@
 ---
-title: Flow assistant for visual ETL
-description: "Describe a data flow in plain language and review the nodes the Ciaren assistant proposes. Covers prompts, review, limits, privacy, API keys and activity history."
-search: flow assistant AI natural language build flow BYOK API key privacy limits diagnose guides activity history revert
+title: "AI flow assistant for visual ETL"
+description: "Build a Ciaren flow from a plain-language prompt with your own OpenAI, Anthropic or DeepSeek key, review the proposed nodes, and see limits and privacy."
+search: flow assistant AI natural language build flow BYOK API key privacy limits diagnose guides activity history revert openai anthropic deepseek prompt no-code
 ---
 
 # Flow assistant for visual ETL
 
 Describe the data flow you want in plain language. The assistant proposes the nodes, settings and connections for the canvas, checks the result and shows it to you for review. Nothing is saved until you choose **Apply and save**, nothing runs until you choose **Run**, and you can keep editing the flow by hand at any point.
 
-The assistant is bring-your-own-key and starts off. Add a provider API key under **Connections → Assistant API keys** to turn it on. ChatGPT and Claude consumer subscriptions have separate billing from their APIs. It is an alpha feature: review every proposal, because the assistant's own checks confirm types and wiring, not that your data produces the result you want.
+The assistant is bring-your-own-key and starts off. Add a provider API key under **Connections → Assistant API keys** to turn it on. ChatGPT and Claude consumer subscriptions have separate billing from their APIs. Review every proposal, because the assistant's own checks confirm types and wiring, not that your data produces the result you want.
 
-Follow [Set up the AI assistant and build a CSV flow](flow-assistant-quick-start.md) for a first run. To give an external agent a read-only catalog tool, see [Connect your own agent](external-agent.md).
+Follow [Set up the AI assistant and build a CSV flow](flow-assistant-quick-start.md) for a first run, and see [Prompt examples](flow-assistant-examples.md) for 20 tested prompts and the flows they built. To give an external agent a read-only catalog tool, see [Connect your own agent](external-agent.md).
 
 ## What you can ask for
 

@@ -230,6 +230,29 @@ async def test_apply_rechecks_policy_on_the_reviewed_graph(client, monkeypatch):
     assert not (await client.get(f"/api/flows/{flow['id']}")).json()["graph_json"]
 
 
+@pytest.mark.parametrize("config", [{}, {"format": "csv"}])
+async def test_file_input_reads_its_dataset_format(client, db_session, config):
+    """The dataset sets the reader: a model need not guess that an upload is a workbook."""
+    from io import BytesIO
+
+    import pandas as pd
+
+    book = BytesIO()
+    pd.DataFrame({"city": ["Lyon", "Oslo"], "units": [3, 5]}).to_excel(book, index=False)
+    dataset = (await client.post("/api/datasets/upload", files={"file": ("sheet.xlsx", book.getvalue())})).json()
+    ctx = ToolContext(db_session, dataset["project_id"], {}, datasets={"d0": dataset["id"]})
+    ops = [
+        {"op": "add_node", "as": "src", "type": "fileInput", "config": {"dataset_id": "d0", **config}},
+        {"op": "add_node", "as": "keep", "type": "filterRows", "config": {"column": "c1", "operator": ">", "value": 4}},
+        {"op": "connect", "from": "src", "to": "keep"},
+    ]
+    work, result = await propose_edit(ctx, edit(*ops), start({}))
+    assert result["ok"], result
+    nodes = {n["type"]: n["data"]["config"] for n in work.graph["nodes"]}
+    assert nodes["fileInput"]["format"] == "excel"
+    assert nodes["filterRows"]["column"] == "units"
+
+
 async def test_expression_proposal_applies_end_to_end(client, db_session, monkeypatch):
     from app.db.models.flow import Flow
     from app.schemas.assistant import Turn
