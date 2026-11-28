@@ -16,7 +16,7 @@ The core platform works end to end:
 
 - **Visual builder** with 66 transformation nodes (including 8 chart nodes)
   plus file, SQL, and cloud-storage I/O
-- **AI flow assistant** (in the source tree, after the 0.3.1 release) — with your
+- **AI flow assistant** (from release 0.4.0) — with your
   own provider API key it proposes complete flows from plain language and
   diagnoses failed runs, and you review every proposal before it is saved. See
   the [assistant guide](/guide/flow-assistant)

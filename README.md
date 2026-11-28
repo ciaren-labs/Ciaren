@@ -39,10 +39,8 @@
 
 The recording joins 80 synthetic orders to customers and products, learns shipping cost from distance and weight, and evaluates 16 held-out orders. The provider response is simulated. The joins, model fit and metrics run in the packaged application. [Try the shipping cost example](examples/shipping-regression/README.md).
 
-> **The assistant is not in the published 0.3.1 release.** `pip install ciaren`
-> and the Codespaces demo currently give you 0.3.1, which has the full manual
-> editor but no **Assistant** button. To try the assistant, run a source checkout or
-> the Docker build from `main` (see [Quickstart](#quickstart)).
+> **The assistant ships in 0.4.0.** Install `ciaren[keyring]` to save a
+> provider key on the Connections page (see [Quickstart](#quickstart)).
 
 ## From a prompt to a running pipeline
 
@@ -87,20 +85,23 @@ become code.
 One install starts the API, scheduler and web UI. The wheel bundles the React
 editor, so there is no separate frontend package.
 
-| Route | Gets you | AI assistant |
+| Route | Gets you | Assistant key |
 | --- | --- | --- |
-| `pip install ciaren` | Release 0.3.1 | Not included |
-| GitHub Codespaces | Release 0.3.1 from PyPI | Not included |
-| Docker from a `main` checkout | The current source | Included |
-| Source checkout (below) | The current source | Included |
+| `pip install "ciaren[keyring]"` | Release 0.4.0 | Saved on the Connections page |
+| GitHub Codespaces | Release 0.4.0 from PyPI | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
+| Docker from a checkout | The checked-out source | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
+| Source checkout (below) | The current source | Saved on the Connections page |
 
 ### Install From PyPI
 
 ```bash
 python -m pip install --upgrade pip
-python -m pip install ciaren
+python -m pip install "ciaren[keyring]"
 ciaren serve
 ```
+
+The `keyring` extra lets Ciaren keep an assistant API key in the OS keychain;
+leave it out if you only build flows by hand.
 
 Open `http://localhost:8055`, then open **Projects -> Demo**. The first start
 seeds sample datasets and working example flows, so you can preview, run, and
@@ -109,10 +110,10 @@ export something real before uploading your own data.
 For repeatable evaluation, pin the release version:
 
 ```bash
-python -m pip install "ciaren==0.3.1"
+python -m pip install "ciaren==0.4.0"
 ```
 
-### Try the manual editor in your browser
+### Try Ciaren in your browser
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/ciaren-labs/Ciaren?quickstart=1)
 
@@ -133,10 +134,9 @@ page. See [Deployment and credentials](docs/guide/flow-assistant.md#deployment-a
 
 ### Run From Source
 
-Use this path to try the assistant locally or to contribute to the backend,
-frontend, docs, or plugin SDK. The [AI quick start](docs/guide/flow-assistant-quick-start.md)
-shows the build that serves the editor from `ciaren serve` with the `[keyring]`
-extra, so you can save a provider key on the Connections page.
+Use this path to run unreleased changes or to contribute to the backend,
+frontend, docs, or plugin SDK. The `[keyring]` extra lets you save an assistant
+provider key on the Connections page.
 
 Requirements: Python 3.12+, Git, and Node.js 22.22.2+ (22.x), 24.15.0+ (24.x), or 26+.
 CI checks each supported minimum and the current Node 22 release.
@@ -148,7 +148,7 @@ cd Ciaren/backend
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 
-pip install -e .
+pip install -e ".[keyring]"
 ciaren serve
 ```
 
@@ -358,14 +358,14 @@ file):
   title   = {Ciaren},
   url     = {https://github.com/ciaren-labs/Ciaren},
   license = {AGPL-3.0-only},
-  version = {0.3.1},
-  date    = {2026-10-12}
+  version = {0.4.0},
+  date    = {2026-11-28}
 }
 ```
 
 ## Project Status
 
-- Latest release: `0.3.1` (first public release was `0.1.0`) — see the
+- Latest release: `0.4.0` (first public release was `0.1.0`) — see the
   [CHANGELOG](CHANGELOG.md) for what's included and for breaking changes.
 - Pin a version in production and read the changelog before upgrading.
 

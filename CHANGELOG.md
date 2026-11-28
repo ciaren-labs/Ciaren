@@ -8,6 +8,14 @@ breaking changes may still happen between `0.x` releases.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
+This release adds the Flow assistant, which builds and repairs flows from a
+plain-language request with your own provider API key, and drops the alpha
+label. Install `ciaren[keyring]` to save a key on the Connections page. Back up
+the database and run `ciaren db upgrade` before starting 0.4.0 on an existing
+installation.
+
 ### Added
 
 - **Flow assistant** (off until you add a provider key) proposes flows and

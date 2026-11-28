@@ -27,10 +27,9 @@ There are two ways to build a flow, and you can switch between them at any time:
 A proposal from the assistant is ordinary nodes on the canvas, so you can edit it
 by hand, run it locally, and export it like any other flow.
 
-:::info The assistant is newer than the 0.3.1 release
-The published 0.3.1 package has the full manual editor but not the assistant.
-To use the assistant, run a source checkout or the Docker build; the
-[AI quick start](flow-assistant-quick-start.md#open-an-editor-with-assistant)
+:::info The assistant ships in 0.4.0
+Install `ciaren[keyring]` so you can save a provider key on the **Connections**
+page. The [AI quick start](flow-assistant-quick-start.md#open-an-editor-with-assistant)
 shows how.
 :::
 

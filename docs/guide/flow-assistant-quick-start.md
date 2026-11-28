@@ -16,18 +16,14 @@ Yes. Describe the result you want, and the assistant proposes real nodes, settin
 
 ## Open an editor with Assistant
 
-Open a flow and look for **Assistant** in the toolbar. The published 0.3.1 release predates this feature. If the button is missing, build from a source revision that includes the assistant. With Git, Python 3.12+, an activated virtual environment and Node 24.15 or later in the 24.x series, build the editor and install the local package:
+The assistant ships from release 0.4.0. In an activated Python 3.12+ virtual environment, install Ciaren with the `keyring` extra, which lets it keep your provider key in the OS keychain:
 
 ```sh
-git clone https://github.com/ciaren-labs/Ciaren.git
-cd Ciaren
-npm ci --prefix frontend
-npm run build --prefix frontend
-python -m pip install "./backend[keyring]"
+python -m pip install "ciaren[keyring]"
 ciaren serve
 ```
 
-Visit `http://127.0.0.1:8055`. The commands assume a new installation. For an existing database, back it up and run `ciaren db upgrade` before starting the upgraded server.
+Visit `http://127.0.0.1:8055`, open a flow and look for **Assistant** in the toolbar. If you upgrade an existing installation, back up its database and run `ciaren db upgrade` before starting the new version.
 
 ## How do I add a provider API key?
 
