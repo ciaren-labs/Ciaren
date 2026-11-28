@@ -250,31 +250,23 @@ export default defineConfig({
     // VitePress renders siteTitle with v-html; .ciaren-c is styled in custom.css.
     siteTitle: '<span class="ciaren-c">C</span>iaren',
 
+    // Flat links only: the website keeps top-level links and drops dropdowns.
+    // Machine learning and the FAQ live in the Guide sidebar.
     nav: [
+      {
+        text: 'Guide',
+        link: '/guide/getting-started',
+        activeMatch: '/(guide/(?!flow-assistant|external-agent)|faq)',
+      },
       {
         text: 'AI Assistant',
         link: '/guide/flow-assistant-quick-start',
         activeMatch: '/guide/(flow-assistant|external-agent)',
       },
       {
-        text: 'Guide',
-        link: '/guide/getting-started',
-        activeMatch: '/guide/',
-      },
-      {
-        text: 'Transformations',
+        text: 'Nodes',
         link: '/transformations/overview',
         activeMatch: '/transformations/',
-      },
-      {
-        text: 'Machine Learning',
-        link: '/guide/ml-quickstart',
-        activeMatch: '/(guide/ml-quickstart|transformations/(machine-learning|train-test-split|scale-features|encode-categories|select-features|reduce-dimensions|classifier-model|regressor-model|cross-validate|predict|evaluate|feature-importance|train-classifier|train-regressor|train-clustering|train-forecaster|train-dim-reduction))',
-      },
-      {
-        text: 'Plugins',
-        link: '/plugins/overview',
-        activeMatch: '/(plugins|specs|security)/',
       },
       {
         text: 'Examples',
@@ -287,13 +279,14 @@ export default defineConfig({
         activeMatch: '/recipes/',
       },
       {
+        text: 'Plugins',
+        link: '/plugins/overview',
+        activeMatch: '/(plugins|specs|security)/',
+      },
+      {
         text: 'API',
         link: '/api/rest-api',
         activeMatch: '/api/',
-      },
-      {
-        text: 'FAQ',
-        link: '/faq',
       },
       // Root-relative nav links get prefixed with *this build's* `base`, so a
       // /v/0.1.0/ snapshot build would turn '/v/0.2.0/' into
@@ -310,10 +303,6 @@ export default defineConfig({
             },
           ]
         : []),
-      {
-        text: '⭐ Star on GitHub',
-        link: 'https://github.com/ciaren-labs/Ciaren',
-      },
     ],
 
     sidebar: {

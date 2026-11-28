@@ -63,6 +63,12 @@ dependencies = [
     "aiofiles>=24.0",
     "croniter>=3.0",
     "python-dotenv>=1.0",
+    # OS keychain for assistant API keys and `keyring:NAME` connection secrets
+    # (`ciaren secret`). Pure-Python on every OS, so no compiler. On a host without
+    # a keychain daemon (headless servers, containers) the availability probe
+    # reports it, the UI disables the keychain actions with a hint, and env:/file:
+    # references apply instead.
+    "keyring>=25",
     # Used by app/plugin_api/manifest.py to parse/compare plugin version specifiers.
     # Declared explicitly (not relied on as a transitive dep) so the slim runtime
     # image has it — otherwise `ciaren serve` fails to import in Docker.
@@ -115,14 +121,8 @@ ml = [
     "xgboost>=3.3.0",
     "lightgbm>=4.0",
 ]
-# OS keychain-backed connection secrets — the **recommended** secret source on
-# desktop installs (`keyring:NAME` references and the `ciaren secret` command).
-# Optional so the base install stays lean on headless servers / containers, where
-# there is no keychain daemon anyway and env:/file: references apply. When it's
-# absent the app degrades cleanly: the availability probe reports it, the UI
-# disables the "store in keychain" action with a hint, and the `keyring:` scheme
-# raises a clear "pip install ciaren[keyring]" error. Pure-Python on every OS
-# (pywin32-ctypes on Windows, SecretStorage+jeepney on Linux), so no compiler.
+# keyring is a base dependency since 0.4.0; the extra stays so existing
+# `pip install "ciaren[keyring]"` commands keep working.
 keyring = ["keyring>=25"]
 # Plugin signing / verification (Ed25519). Needed only to sign or verify signed
 # `.ciarenplugin` packages; the core runs fine without it (unsigned plugins still load).
@@ -138,7 +138,7 @@ ciaren-plugin = "app.cli_plugin:main"
 [project.urls]
 Homepage = "https://ciaren.com"
 Repository = "https://github.com/ciaren-labs/Ciaren"
-Documentation = "https://ciaren.com/docs/latest"
+Documentation = "https://ciaren.com/docs/stable"
 Issues = "https://github.com/ciaren-labs/Ciaren/issues"
 Changelog = "https://github.com/ciaren-labs/Ciaren/blob/main/CHANGELOG.md"
 Discussions = "https://github.com/ciaren-labs/Ciaren/discussions"

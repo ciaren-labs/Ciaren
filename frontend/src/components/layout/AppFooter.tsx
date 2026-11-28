@@ -1,8 +1,5 @@
 import { ExternalLink, Github } from "lucide-react";
-
-const WEBSITE_URL = "https://www.ciaren.com";
-const REPO_URL = "https://github.com/ciaren-labs/Ciaren";
-const DOCS_URL = "https://ciaren.com/docs/latest";
+import { DOCS_URL, REPO_URL, WEBSITE_URL } from "@/lib/links";
 
 export function AppFooter() {
   return (

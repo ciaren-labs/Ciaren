@@ -14,30 +14,13 @@
   --vp-c-brand-3: hsl(262 83% 62%); /* brand-500 — hover */
   --vp-c-brand-soft: hsla(262, 83%, 58%, 0.14); /* tinted fills, code bg */
 
-  /* Back-compat aliases used by this theme's custom.css */
-  --vp-c-brand: var(--vp-c-brand-2);
-  --vp-c-brand-light: var(--vp-c-brand-3);
-  --vp-c-brand-lighter: hsl(264 78% 71%); /* brand-400 */
-  --vp-c-brand-lightest: hsl(270 70% 98%); /* brand-50 */
-  --vp-c-brand-dark: hsl(263 70% 50%); /* brand-700 */
-  --vp-c-brand-darker: hsl(263 67% 41%); /* brand-800 */
-
-  /* Semantic colors */
-  --vp-c-green: #18794f;
-  --vp-c-green-light: #2fb981;
-  --vp-c-green-lighter: #7ee8b7;
-
-  --vp-c-yellow: #d5a021;
-  --vp-c-yellow-light: #e8bc5f;
-  --vp-c-yellow-lighter: #f5d585;
-
-  --vp-c-red: #c5222b;
-  --vp-c-red-light: #f85149;
-  --vp-c-red-lighter: #ffdedf;
-
-  --vp-c-blue: #0969da;
-  --vp-c-blue-light: #54aeff;
-  --vp-c-blue-lighter: #d2e8ff;
+  /* Callout accents (custom.css > Callouts): GitHub's semantic hues, which
+     sit with the GitHub-like greys below. */
+  --ciaren-callout-info: #0969da;
+  --ciaren-callout-tip: #1a7f37;
+  --ciaren-callout-important: #8250df;
+  --ciaren-callout-warning: #9a6700;
+  --ciaren-callout-danger: #cf222e;
 
   /* Component colors */
   --vp-c-text-1: #213547;
@@ -74,18 +57,29 @@
   --vp-button-brand-hover-bg: var(--vp-c-brand-3);
   --vp-button-brand-active-border: transparent;
   --vp-button-brand-active-text: #ffffff;
-  --vp-button-brand-active-bg: var(--vp-c-brand-dark);
+  --vp-button-brand-active-bg: var(--vp-c-brand-1);
 
   /* Hero name: wordmark treatment — purple C (.ciaren-c in custom.css),
      text color for the rest, matching brand-assets/wordmark-*.svg */
   --vp-home-hero-name-color: var(--vp-c-text-1);
   --vp-home-hero-name-background: transparent;
-  /* No glow behind the hero logo: flat surfaces, matching ciaren.com. */
-  --vp-home-hero-image-background-image: none;
-  --vp-home-hero-image-filter: none;
 
   /* Search */
   --vp-search-result-button-hover-bg: #f3f6f8;
+
+  /*
+   * Tokens shared with ciaren.com (website: app/globals.css). --ciaren-muted is
+   * the site's --muted surface and --ciaren-primary its --primary (link text
+   * keeps --vp-c-brand-1 for contrast). The radius is the site's 0.375rem.
+   */
+  --ciaren-muted: #f6f8fa;
+  --ciaren-primary: hsl(262 83% 58%);
+  --ciaren-radius: 6px;
+
+  /* Code chips and blocks match the ciaren.com docs (styles/docs.css). */
+  --vp-code-bg: rgba(142, 150, 170, 0.14);
+  --vp-code-color: var(--vp-c-brand-1);
+  --vp-code-block-bg: #f6f8fa;
 }
 
 html.dark {
@@ -121,6 +115,19 @@ html.dark {
   --vp-button-brand-active-bg: var(--vp-c-brand-1);
 
   --vp-search-result-button-hover-bg: #21262d;
+
+  --ciaren-muted: #161b22;
+  --ciaren-primary: hsl(264 78% 71%);
+
+  --ciaren-callout-info: #4493f8;
+  --ciaren-callout-tip: #3fb950;
+  --ciaren-callout-important: #ab7df8;
+  --ciaren-callout-warning: #d29922;
+  --ciaren-callout-danger: #f85149;
+
+  --vp-code-bg: rgba(101, 117, 133, 0.16);
+  --vp-code-color: var(--vp-c-text-1);
+  --vp-code-block-bg: #161b22;
 }
 
 /**

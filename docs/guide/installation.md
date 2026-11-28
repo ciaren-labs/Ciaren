@@ -18,8 +18,7 @@ You can run the backend on its own and drive it through the
 [REST API](/api/rest-api), or run both for the full visual experience.
 
 :::info Which install includes the AI flow assistant?
-Every install of release 0.4.0 or later. To save a provider key on the
-**Connections** page, install the `keyring` extra. See
+Every install of release 0.4.0 or later. See
 [Use the AI flow assistant](#use-the-ai-flow-assistant).
 :::
 
@@ -74,7 +73,6 @@ optional model families:
 python -m pip install "ciaren[postgres]"
 python -m pip install "ciaren[s3]"
 python -m pip install "ciaren[ml]"        # adds XGBoost and LightGBM choices
-python -m pip install "ciaren[keyring]"   # recommended on desktop: OS-keychain connection secrets and assistant keys
 ```
 
 For a full list, see [Connections](/guide/connections) and
@@ -256,8 +254,8 @@ to date. See the [ML Quick Start](/guide/ml-quickstart).
 The assistant needs release 0.4.0 or later and a provider API key (OpenAI,
 Anthropic, DeepSeek or OpenCode Console). Building manually needs neither.
 
-- **PyPI.** `python -m pip install "ciaren[keyring]"` adds the keychain support
-  that lets you save a key on the **Connections** page. The steps are in the
+- **PyPI.** `python -m pip install ciaren` includes the keychain support that
+  lets you save a key on the **Connections** page. The steps are in the
   [AI quick start](/guide/flow-assistant-quick-start#open-an-editor-with-assistant).
 - **Docker.** `docker compose up --build` includes the
   assistant. A container has no OS keychain, so supply the key through a

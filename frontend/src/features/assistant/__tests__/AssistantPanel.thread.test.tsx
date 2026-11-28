@@ -428,9 +428,9 @@ describe("guidance card (AC-U4, F2)", () => {
   });
 
   it.each([
-    ["open_docs", "https://ciaren.com/docs/latest/guide/scheduling", "https://ciaren.com/docs/latest/guide/scheduling"],
-    ["open_docs", undefined, "https://ciaren.com/docs/latest/guide/flow-assistant"],
-    ["open_docs", "javascript:alert(1)", "https://ciaren.com/docs/latest/guide/flow-assistant"],
+    ["open_docs", "https://ciaren.com/docs/stable/guide/scheduling", "https://ciaren.com/docs/stable/guide/scheduling"],
+    ["open_docs", undefined, "https://ciaren.com/docs/stable/guide/flow-assistant"],
+    ["open_docs", "javascript:alert(1)", "https://ciaren.com/docs/stable/guide/flow-assistant"],
     ["enable_ml", undefined, "/settings"],
   ])("%s with target %s links to %s", async (action, target, href) => {
     routes["POST /api/assistant/flows/f1/turn"] = () => refusal(action, target);

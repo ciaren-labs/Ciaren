@@ -298,6 +298,14 @@ def test_ciaren_version_falls_back_when_metadata_returns_no_version(
     assert version_mod.ciaren_version() == version_mod._FALLBACK
 
 
+def test_base_install_includes_os_keychain_support() -> None:
+    """`pip install ciaren` must be able to save assistant keys: keyring is a base
+    dependency, not only an extra."""
+    metadata = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text())
+    base = [dep.split(">")[0].split("=")[0].strip() for dep in metadata["project"]["dependencies"]]
+    assert "keyring" in base
+
+
 ASSISTANT_KEY = "synthetic-assistant-credential-30961"
 ASSISTANT_PROVIDERS = ("OPENAI", "ANTHROPIC", "DEEPSEEK", "OPENCODE")
 

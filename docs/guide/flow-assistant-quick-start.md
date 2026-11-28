@@ -16,10 +16,10 @@ Yes. Describe the result you want, and the assistant proposes real nodes, settin
 
 ## Open an editor with Assistant
 
-The assistant ships from release 0.4.0. In an activated Python 3.12+ virtual environment, install Ciaren with the `keyring` extra, which lets it keep your provider key in the OS keychain:
+The assistant ships from release 0.4.0. In an activated Python 3.12+ virtual environment, install Ciaren:
 
 ```sh
-python -m pip install "ciaren[keyring]"
+python -m pip install ciaren
 ciaren serve
 ```
 
@@ -77,7 +77,7 @@ On a flow that already has nodes, keep **Build** selected and describe the chang
 
 ## Troubleshoot a different result
 
-- **No key, or Connect a provider.** Open **Connections → Assistant API keys** and check that a key is marked **In use** and enabled. A saved key needs `ciaren[keyring]` and an unlocked OS keychain. A headless server needs the environment or file source instead.
+- **No key, or Connect a provider.** Open **Connections → Assistant API keys** and check that a key is marked **In use** and enabled. A saved key needs an unlocked OS keychain. A headless server needs the environment or file source instead.
 - **Missing dataset.** Check that the flow and CSV belong to the same project. Reopen the proposal if the input version has changed.
 - **Save your changes first.** The assistant works from the saved flow. Choose **Save and send**, or save the canvas and send the request again.
 - **Successful run with missing rows.** Try the [two-input Join repair walkthrough](flow-assistant.md#walkthrough-recover-a-missing-order). In Build, ask to keep the unmatched left rows, inspect the Join mode before saving, then run again to verify the output.

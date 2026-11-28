@@ -229,13 +229,7 @@ writing the migrated version.
 
 Manage connection secrets in the **OS keychain** (Windows Credential Manager,
 macOS Keychain, Secret Service on Linux desktops) — the **recommended** secret
-source on a desktop install. Requires the optional extra:
-
-```bash
-pip install ciaren[keyring]
-```
-
-Then:
+source on a desktop install. Keychain support is part of the base install.
 
 ```bash
 ciaren secret set pg-main      # prompts for the value (hidden, confirmed)

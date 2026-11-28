@@ -202,7 +202,7 @@ MAX_KEYRING_SECRET_BYTES = 4096
 
 
 #: Shown wherever the optional keyring package is needed but missing.
-KEYRING_INSTALL_HINT = "Install the OS keychain support with: pip install ciaren[keyring]"
+KEYRING_INSTALL_HINT = "Install the OS keychain support with: pip install keyring"
 
 
 def _import_keyring() -> object:

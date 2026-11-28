@@ -28,10 +28,49 @@ A proposal from the assistant is ordinary nodes on the canvas, so you can edit i
 by hand, run it locally, and export it like any other flow.
 
 :::info The assistant ships in 0.4.0
-Install `ciaren[keyring]` so you can save a provider key on the **Connections**
-page. The [AI quick start](flow-assistant-quick-start.md#open-an-editor-with-assistant)
+Add a provider key on the **Connections** page to use it. The [AI quick start](flow-assistant-quick-start.md#open-an-editor-with-assistant)
 shows how.
 :::
+
+## What You Need First
+
+Python 3.12+ (or Docker) and a browser. The
+[Installation](/guide/installation) page lists the requirements for each
+install method. You do not need your own dataset: fresh installs seed a
+[Demo project](/guide/demo-project) with sample datasets and working flows.
+
+## The Start Path
+
+![Ciaren editor with data preview, node palette, canvas, and configuration panel](/screenshots/editor-data-preview.png)
+
+Read these in order. Each page ends with a link to the next one.
+
+1. **[Installation](/guide/installation)** — get Ciaren running at
+   `http://localhost:8055`.
+2. **[AI quick start](/guide/flow-assistant-quick-start)** or
+   **[Manual quick start](/guide/quick-start)** — build, run, and export your
+   first flow, with the assistant or by hand.
+3. **[Demo Project & Tutorials](/guide/demo-project)** — follow four
+   ready-made flows, from a linear cleanup to a three-input join.
+4. **Next steps** — learn the editor in the [Interface Tour](/guide/interface),
+   follow an end-to-end [example](/examples/sales-analysis), or browse the
+   [Transformations reference](/transformations/overview).
+
+[Start with Installation →](/guide/installation)
+
+## Or Start From Your Goal
+
+| Goal | Start here |
+| --- | --- |
+| "I want to describe a pipeline and review what Ciaren builds" | [AI quick start](/guide/flow-assistant-quick-start), then [what the assistant can build and what it sends](/guide/flow-assistant) |
+| "I just want to see it running" | [Installation](/guide/installation), install from PyPI or use Docker, then open the Demo project |
+| "I want to build my first flow by hand" | [Manual quick start](/guide/quick-start) |
+| "I want to understand the UI" | [Interface Tour](/guide/interface) |
+| "I want a realistic example" | [Sales Analysis](/examples/sales-analysis) or [Data Quality Checks](/examples/data-quality) |
+| "I care about generated code" | [Engines and Python export](/guide/engines) |
+| "I want to automate it" | [CLI Reference](/guide/cli), [REST API](/api/rest-api), and [Python SDK](/guide/sdk) |
+| "I want to extend it" | [Plugins Overview](/plugins/overview) and [Build Your First Plugin](/plugins/first-plugin) |
+| "I want to contribute" | [CONTRIBUTING.md](https://github.com/ciaren-labs/Ciaren/blob/main/CONTRIBUTING.md) and [Roadmap](/guide/roadmap) |
 
 ## The Short Version
 
@@ -89,27 +128,6 @@ the UI and still end with code.
 - **Contributors:** improve the editor, execution engine, transformations,
   examples, docs, tests, and plugin SDK.
 
-## What You Need First
-
-Python 3.12+ (or Docker) and a browser. The
-[Installation](/guide/installation) page lists the requirements for each
-install method. You do not need your own dataset: fresh installs seed a
-[Demo project](/guide/demo-project) with sample datasets and working flows.
-
-## Choose Your Path
-
-| Goal | Start here |
-| --- | --- |
-| "I want to describe a pipeline and review what Ciaren builds" | [AI quick start](/guide/flow-assistant-quick-start), then [what the assistant can build and what it sends](/guide/flow-assistant) |
-| "I just want to see it running" | [Installation](/guide/installation), install from PyPI or use Docker, then open the Demo project |
-| "I want to build my first flow by hand" | [Manual quick start](/guide/quick-start) |
-| "I want to understand the UI" | [Interface Tour](/guide/interface) |
-| "I want a realistic example" | [Sales Analysis](/examples/sales-analysis) or [Data Quality Checks](/examples/data-quality) |
-| "I care about generated code" | [Engines and Python export](/guide/engines) |
-| "I want to automate it" | [CLI Reference](/guide/cli), [REST API](/api/rest-api), and [Python SDK](/guide/sdk) |
-| "I want to extend it" | [Plugins Overview](/plugins/overview) and [Build Your First Plugin](/plugins/first-plugin) |
-| "I want to contribute" | [CONTRIBUTING.md](https://github.com/ciaren-labs/Ciaren/blob/main/CONTRIBUTING.md) and [Roadmap](/guide/roadmap) |
-
 ## What Ciaren Is Not
 
 Ciaren is designed for local, single-machine workflows. It is not currently:
@@ -122,22 +140,3 @@ Ciaren is designed for local, single-machine workflows. It is not currently:
 
 It does include a lightweight scheduler for running individual flows on a cron
 schedule. See [Scheduling](/guide/scheduling).
-
-## The Start Path
-
-![Ciaren editor with data preview, node palette, canvas, and configuration panel](/screenshots/editor-data-preview.png)
-
-Read these in order. Each page ends with a link to the next one.
-
-1. **[Installation](/guide/installation)** — get Ciaren running at
-   `http://localhost:8055`.
-2. **[AI quick start](/guide/flow-assistant-quick-start)** or
-   **[Manual quick start](/guide/quick-start)** — build, run, and export your
-   first flow, with the assistant or by hand.
-3. **[Demo Project & Tutorials](/guide/demo-project)** — follow four
-   ready-made flows, from a linear cleanup to a three-input join.
-4. **Next steps** — learn the editor in the [Interface Tour](/guide/interface),
-   follow an end-to-end [example](/examples/sales-analysis), or browse the
-   [Transformations reference](/transformations/overview).
-
-[Start with Installation →](/guide/installation)
