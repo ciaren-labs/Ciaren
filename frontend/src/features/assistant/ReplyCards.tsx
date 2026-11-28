@@ -14,6 +14,7 @@ import {
   type Turn,
 } from "./api";
 import { ProposalReview } from "./ProposalReview";
+import { docsPage } from "@/lib/links";
 
 const count = (n: number, word: string) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
@@ -363,7 +364,7 @@ const REASONS: Record<Reason | Conflict, { title: string; text: string }> = {
   },
 };
 
-const ASSISTANT_GUIDE = "https://ciaren.com/docs/latest/guide/flow-assistant";
+const ASSISTANT_GUIDE = docsPage("guide/flow-assistant");
 const docsUrl = (target?: string) =>
   target && /^https:\/\//.test(target) ? target : ASSISTANT_GUIDE;
 
