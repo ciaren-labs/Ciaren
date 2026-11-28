@@ -310,17 +310,17 @@ cd backend
 ciaren init        # writes a commented starter .env
 ```
 
-What `ciaren init` actually writes (abbreviated; see the
+What `ciaren init` actually writes (abbreviated: the real file explains each
+setting in comments; see the
 [CLI reference](/guide/cli#environment-variables) for every variable and its
 default):
 
 ```bash
-# Database — Ciaren is async, so the URL must use an async driver.
+# Database (must use an async driver):
+#   sqlite+aiosqlite:///./ciaren.db | postgresql+asyncpg://user:pass@host/db
 # CIAREN_DATABASE_URL=sqlite+aiosqlite:///./ciaren.db
-# PostgreSQL: postgresql+asyncpg://user:password@localhost/ciaren
-# MySQL:      mysql+aiomysql://user:password@localhost/ciaren
 
-# Where uploads and run outputs are stored
+# Where uploads and run outputs are stored:
 # CIAREN_DATA_DIR=.data
 
 # Dataframe engine for runs that don't request one: polars | pandas
@@ -329,20 +329,19 @@ default):
 # How flow compute is offloaded off the event loop: thread | process
 # CIAREN_EXECUTION_MODE=thread
 
-# Log output format: auto | text | json
-# CIAREN_LOG_FORMAT=auto
-
 # Background scheduler:
 # CIAREN_SCHEDULER_ENABLED=true
 
-# --- Security ---
+# Abandon a run after this many seconds (0 = no limit):
+# CIAREN_RUN_TIMEOUT_SECONDS=0
+
+# --- Security -----------------------------------------------------------------
 # CIAREN_API_TOKEN=
 # CIAREN_WEBHOOK_SECRET=
 # CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS=false
 # CIAREN_STORAGE_ALLOWED_ROOTS=["/srv/ciaren/data"]
 # CIAREN_PYTHON_TRANSFORM_STRICT=false
 
-# --- Machine learning (built in) ---
 CIAREN_ML_ENABLED=true
 CIAREN_MLFLOW_TRACKING_URI=./mlruns
 ```

@@ -216,16 +216,14 @@ Fix it either way:
   the drive root (for example `C:\ciaren\.venv`) instead of a deeply nested
   directory.
 
-## ML training succeeds but the model isn't tracked (Windows)
+## ML training fails because the model could not be saved (Windows)
 
-A training run finishes **green**, its metrics show up, but the node's **model
-URI** and **MLflow run id** are blank, and a downstream **Predict** or **Feature
-Importance** node then fails because there's no model to load. The server log
-shows a warning like:
+A training node fails even though the model trained, with an error like:
 
 ```
-mlTrainClassifier: MLflow logging failed ([WinError 206] The filename or extension
-is too long: '...\mlruns\...\models\...') — model trained but not tracked.
+mlTrainClassifier: the model trained successfully but could not be saved to
+MLflow ([WinError 206] The filename or extension is too long: '...'). No model
+was persisted, so downstream nodes cannot load it.
 ```
 
 This is the same Windows 260-character path limit as the install error above, but
@@ -233,8 +231,8 @@ at **run time**: MLflow writes artifacts under your tracking directory
 (`CIAREN_MLFLOW_TRACKING_URI`, default `./mlruns` inside the working directory),
 and its nested `mlruns/<exp>/<run>/models/...` layout can push the full path over
 the limit when Ciaren runs from a deeply nested folder. Training itself is
-in-memory, so it still succeeds; only the logging step fails, which is why the
-run is green but untracked.
+in-memory and succeeds; saving the model fails, so Ciaren fails the node rather
+than report a run with no model behind it.
 
 `ciaren check` catches this ahead of time: when the tracking store is a local
 folder and long paths are off, it prints an `ml_path` line: `[warn]` (with the
