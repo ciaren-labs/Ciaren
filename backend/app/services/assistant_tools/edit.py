@@ -159,8 +159,11 @@ async def _bind(ctx: ToolContext, work: Working, touched: set[str], prior: Worki
                 continue
             if dataset not in ctx.datasets:
                 raise EditRejected([Issue("missing_dataset", "Use a dataset ref such as d0.", ref, "dataset_id")])
-            await ctx.dataset(dataset)
+            schema = await ctx.dataset(dataset)
             cfg["dataset_id"] = ctx.datasets[dataset]
+            if node["type"] == "fileInput":
+                # The stored dataset decides the reader; the model never guesses a file format.
+                cfg["format"] = schema.version.fmt
             continue
         fields = column_fields(node["type"]) if node["type"] in MODELS else {}
         expression = node["type"] in REVIEW and isinstance(cfg.get("expression"), str)
