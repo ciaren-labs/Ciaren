@@ -148,5 +148,5 @@ def store_key(key_id: str, key: SecretStr | None) -> None:
         backend.set_password(_service(), _account(key_id), value)
     except Exception:
         raise ValidationError(
-            "Could not save to the OS keychain. Unlock it, or install ciaren[keyring] on a supported system."
+            "Could not save to the OS keychain. Unlock it, or use a system with a supported keychain."
         ) from None

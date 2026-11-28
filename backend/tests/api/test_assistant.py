@@ -140,7 +140,7 @@ async def test_saved_keys_and_boundaries(client, enabled, monkeypatch, db_sessio
     monkeypatch.setattr(assistant_keys, "_backend", missing)
     assert (await client.get("/api/assistant/keychain")).json() == {
         "available": False,
-        "detail": "Install the OS keychain support with: pip install ciaren[keyring]",
+        "detail": "Install the OS keychain support with: pip install keyring",
     }
     monkeypatch.setattr(assistant_keys, "_backend", Keychain)
     assert (await client.get("/api/assistant/keychain")).json() == {"available": True}

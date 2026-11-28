@@ -83,8 +83,8 @@ contacts the provider, so a configured key can still be rejected later.
 
 Saved keys live in the OS keychain of the computer that runs Ciaren, so the
 button is disabled, with a note, when Ciaren finds no supported keychain
-(Windows Credential Manager, macOS Keychain or Secret Service). Install the
-extra with `python -m pip install "ciaren[keyring]"` and unlock the keychain.
+(Windows Credential Manager, macOS Keychain or Secret Service). Unlock the
+keychain and reload the page.
 On a headless server or container, configure the key with an environment
 variable or a mounted file instead, as described in
 [Flow assistant: server-managed keys](/guide/flow-assistant#server-managed-keys).

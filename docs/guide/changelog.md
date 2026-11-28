@@ -18,7 +18,7 @@ breaking changes may still happen between `0.x` releases.
 
 This release adds the Flow assistant, which builds and repairs flows from a
 plain-language request with your own provider API key, and drops the alpha
-label. Install `ciaren[keyring]` to save a key on the Connections page. Back up
+label. OS keychain support is now part of the base install. Back up
 the database and run `ciaren db upgrade` before starting 0.4.0 on an existing
 installation.
 
@@ -31,7 +31,7 @@ installation.
   is saved until you choose **Apply and save**, and it never runs a flow. See
   the Flow assistant guide.
 - **Assistant API keys** are managed on **Connections**, stored in the OS keychain
-  (`ciaren[keyring]`), with OpenAI, Anthropic, DeepSeek and OpenCode providers.
+  with OpenAI, Anthropic, DeepSeek and OpenCode providers.
   Server operators can instead use `CIAREN_ASSISTANT_*` environment variables or a
   secret file, and turn the assistant off with `CIAREN_ASSISTANT_ENABLED=false`.
 - **Assistant Activity** lists confirmed assistant changes per flow and can
@@ -42,6 +42,10 @@ installation.
 
 ### Changed
 
+- **OS keychain support ships in the base install.** `keyring` is now a
+  dependency, so `pip install ciaren` can save assistant API keys and
+  `keyring:` connection secrets without an extra. `ciaren[keyring]` still
+  installs and is kept for existing commands.
 - **Ciaren is no longer labelled alpha.** The packages declare
   `Development Status :: 4 - Beta`, and the README and docs drop the alpha
   notices. Versioning is unchanged: pin a version and read this changelog before

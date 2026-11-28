@@ -28,8 +28,7 @@ A proposal from the assistant is ordinary nodes on the canvas, so you can edit i
 by hand, run it locally, and export it like any other flow.
 
 :::info The assistant ships in 0.4.0
-Install `ciaren[keyring]` so you can save a provider key on the **Connections**
-page. The [AI quick start](flow-assistant-quick-start.md#open-an-editor-with-assistant)
+Add a provider key on the **Connections** page to use it. The [AI quick start](flow-assistant-quick-start.md#open-an-editor-with-assistant)
 shows how.
 :::
 

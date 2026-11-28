@@ -39,8 +39,8 @@
 
 The recording joins 80 synthetic orders to customers and products, learns shipping cost from distance and weight, and evaluates 16 held-out orders. The provider response is simulated. The joins, model fit and metrics run in the packaged application. [Try the shipping cost example](examples/shipping-regression/README.md).
 
-> **The assistant ships in 0.4.0.** Install `ciaren[keyring]` to save a
-> provider key on the Connections page (see [Quickstart](#quickstart)).
+> **The assistant ships in 0.4.0.** Install Ciaren, add a provider key on the
+> Connections page and open a flow (see [Quickstart](#quickstart)).
 
 ## From a prompt to a running pipeline
 
@@ -54,7 +54,7 @@ The recording joins 80 synthetic orders to customers and products, learns shippi
 
 **What it cannot do.** It does not write Python Transform nodes, SQL or cloud-storage connectors, plugin nodes or forecasting models, and it cannot change data connections, credentials or file paths. Add those in the editor. A request it cannot meet ends with an explanation instead of a proposal. Complete flows need a model with tool calling, which covers the listed OpenAI, Anthropic and DeepSeek models. The listed OpenCode models have no tool calling and handle only a few guided plans.
 
-**Your key, your provider.** Add an API key under **Connections → Assistant API keys** for OpenAI, Anthropic, DeepSeek or OpenCode Console. Ciaren stores it in the OS keychain (`ciaren[keyring]`). By default the provider receives your request text, node types, wiring, column types and profile counts (rows, nulls, distinct values). Dataset rows are never sent, and column names are shared only when you opt in for a request. The provider can bill you for calls. Details are in the [assistant guide](docs/guide/flow-assistant.md).
+**Your key, your provider.** Add an API key under **Connections → Assistant API keys** for OpenAI, Anthropic, DeepSeek or OpenCode Console. Ciaren stores it in the OS keychain. By default the provider receives your request text, node types, wiring, column types and profile counts (rows, nulls, distinct values). Dataset rows are never sent, and column names are shared only when you opt in for a request. The provider can bill you for calls. Details are in the [assistant guide](docs/guide/flow-assistant.md).
 
 Start with the [AI quick start](docs/guide/flow-assistant-quick-start.md), browse [20 tested prompts and the flows they built](docs/guide/flow-assistant-examples.md), or read an assistant-built [Join diagnosis and reversal](docs/guide/flow-assistant.md#walkthrough-recover-a-missing-order). To drive Ciaren from your own agent, try the [read-only SDK example](docs/guide/external-agent.md).
 
@@ -87,7 +87,7 @@ editor, so there is no separate frontend package.
 
 | Route | Gets you | Assistant key |
 | --- | --- | --- |
-| `pip install "ciaren[keyring]"` | Release 0.4.0 | Saved on the Connections page |
+| `pip install ciaren` | Release 0.4.0 | Saved on the Connections page |
 | GitHub Codespaces | Release 0.4.0 from PyPI | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Docker from a checkout | The checked-out source | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Source checkout (below) | The current source | Saved on the Connections page |
@@ -96,12 +96,9 @@ editor, so there is no separate frontend package.
 
 ```bash
 python -m pip install --upgrade pip
-python -m pip install "ciaren[keyring]"
+python -m pip install ciaren
 ciaren serve
 ```
-
-The `keyring` extra lets Ciaren keep an assistant API key in the OS keychain;
-leave it out if you only build flows by hand.
 
 Open `http://localhost:8055`, then open **Projects -> Demo**. The first start
 seeds sample datasets and working example flows, so you can preview, run, and
@@ -135,8 +132,7 @@ page. See [Deployment and credentials](docs/guide/flow-assistant.md#deployment-a
 ### Run From Source
 
 Use this path to run unreleased changes or to contribute to the backend,
-frontend, docs, or plugin SDK. The `[keyring]` extra lets you save an assistant
-provider key on the Connections page.
+frontend, docs, or plugin SDK.
 
 Requirements: Python 3.12+, Git, and Node.js 22.22.2+ (22.x), 24.15.0+ (24.x), or 26+.
 CI checks each supported minimum and the current Node 22 release.
@@ -148,7 +144,7 @@ cd Ciaren/backend
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 
-pip install -e ".[keyring]"
+pip install -e .
 ciaren serve
 ```
 
@@ -281,11 +277,10 @@ Install extras only when you need specific drivers or optional model families:
 python -m pip install "ciaren[postgres]"
 python -m pip install "ciaren[s3]"
 python -m pip install "ciaren[ml]"        # XGBoost and LightGBM choices
-python -m pip install "ciaren[keyring]"   # recommended: store connection secrets in the OS keychain
 python -m pip install "ciaren[signing]"   # plugin signing support
 ```
 
-On a desktop install, `ciaren[keyring]` is the **recommended** way to hold
+On a desktop install, the OS keychain is the **recommended** way to hold
 database and API secrets and the assistant's provider keys: the connection form
 (and the `ciaren secret set` command) stores the value in your OS keychain — Windows Credential Manager,
 macOS Keychain, or Secret Service on Linux — and the connection keeps only a

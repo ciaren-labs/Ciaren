@@ -66,7 +66,7 @@ browser-origin guard.
 | `POST` | `/api/assistant/flows/{flow_id}/activity/{event_id}/preview` | Preview the reversal of a saved change |
 | `POST` | `/api/assistant/flows/{flow_id}/activity/{event_id}/revert` | Confirm a previewed reversal |
 
-Saving keys needs `ciaren[keyring]` and an unlocked OS keychain. For a server
+Saving keys needs an unlocked OS keychain. For a server
 without one, configure the provider through environment variables or a secret
 file instead. See [Flow assistant](/guide/flow-assistant#deployment-and-credentials).
 

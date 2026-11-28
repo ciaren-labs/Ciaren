@@ -34,8 +34,8 @@ them and flows never read them.
 Choose **Add API key**, name the key, pick the provider and a model, or choose
 **Other model…** to type a model ID that is not listed. Set a reasoning effort
 if the provider offers one, paste the key and confirm the storage notice. Ciaren
-stores the key in the OS keychain of the computer that runs it, which needs
-`ciaren[keyring]`, and never shows it again. The database keeps only the name,
+stores the key in the OS keychain of the computer that runs it and never shows
+it again. The database keeps only the name,
 provider, model, effort and state.
 
 The assistant uses one enabled key at a time. The first key you add is in use,
@@ -61,7 +61,7 @@ sources are local, with no external service required:
 | Reference | Source | When to use it |
 | --- | --- | --- |
 | `PG_PASSWORD` or `env:PG_PASSWORD` | Environment variable | The classic default; simplest for `.env`-style setups |
-| `keyring:pg-main` | **OS keychain** (Windows Credential Manager, macOS Keychain, Secret Service on Linux) | **Recommended** on desktop — encrypted at rest, not inherited by child processes. Needs `pip install ciaren[keyring]` |
+| `keyring:pg-main` | **OS keychain** (Windows Credential Manager, macOS Keychain, Secret Service on Linux) | **Recommended** on desktop — encrypted at rest, not inherited by child processes |
 | `file:/run/secrets/pg_password` | **Secret file** | Docker / Kubernetes secrets, which mount as files |
 
 Whatever the source, the value is read only when a connection is used, and is:
@@ -82,15 +82,8 @@ ciaren serve
 
 :::tip Recommended on desktop
 The OS keychain is the **recommended** way to hold connection secrets on a
-desktop install. Enable it once with the optional extra:
-
-```bash
-pip install ciaren[keyring]
-```
-
-It's an extra (not part of the base install) so servers and containers stay
-lean, and it's pure-Python on every OS — no compiler needed. Then store a
-secret; the value is prompted, never echoed:
+desktop install, and the base install includes it. Store a secret; the value
+is prompted, never echoed:
 
 ```bash
 ciaren secret set pg-main
@@ -105,10 +98,9 @@ You don't have to drop to the CLI, though: the connection form has a
 name and the value, click save, and Ciaren writes the value to the OS keychain
 and fills the field with the resulting `keyring:NAME` reference — the plaintext
 is sent once, stored only in the keychain, and never persisted, echoed back, or
-logged. When `ciaren[keyring]` isn't installed, or the host has no keychain
-daemon (headless servers, containers), the button stays visible but **disabled**
-and a hover explains what to install; `env:` or `file:` references apply there
-instead.
+logged. When the host has no keychain daemon (headless servers, containers),
+the button stays visible but **disabled** and a hover explains why; `env:` or
+`file:` references apply there instead.
 
 ![Saving a secret to the OS keychain from the connection form: entering a value, clicking save, and the Password secret field becoming a keyring:warehouse reference](/screenshots/save-secret-to-keychain.gif)
 

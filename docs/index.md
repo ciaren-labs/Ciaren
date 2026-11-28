@@ -186,7 +186,7 @@ ciaren serve
 
 Open `http://localhost:8055`, then open **Projects → Demo**. You can inspect,
 preview, run, and export working flows before uploading your own data. To
-build flows from a prompt, install `ciaren[keyring]` and follow the
+build flows from a prompt, follow the
 [AI quick start](/guide/flow-assistant-quick-start).
 
 Prefer an isolated container instead?

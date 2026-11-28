@@ -29,9 +29,9 @@ subscription does not include an API key, and the provider can bill API calls.
 
 ### Is the assistant in the published release?
 
-Yes, from release 0.4.0. Install `pip install "ciaren[keyring]"` so you can save
-a provider key on the **Connections** page; a container or Codespace takes the
-key from the server environment instead. The
+Yes, from release 0.4.0. `pip install ciaren` lets you save a provider key on
+the **Connections** page; a container or Codespace takes the key from the
+server environment instead. The
 [AI quick start](/guide/flow-assistant-quick-start#open-an-editor-with-assistant)
 has the steps.
 

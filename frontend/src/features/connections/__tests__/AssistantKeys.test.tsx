@@ -113,9 +113,9 @@ describe("Assistant API keys", () => {
   });
 
   it("explains how to enable saving when the computer has no keychain support", async () => {
-    setup([], { available: false, detail: "Install the OS keychain support with: pip install ciaren[keyring]" });
+    setup([], { available: false, detail: "Install the OS keychain support with: pip install keyring" });
     const note = await screen.findByRole("note");
-    expect(note).toHaveTextContent("pip install ciaren[keyring]");
+    expect(note).toHaveTextContent("pip install keyring");
     expect(screen.getByRole("button", { name: /add api key/i })).toBeDisabled();
   });
 

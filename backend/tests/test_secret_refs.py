@@ -157,10 +157,10 @@ def test_keyring_missing_entry_is_clear_error(monkeypatch):
 
 
 def test_keyring_package_missing_gives_install_hint(monkeypatch):
-    """keyring is an optional extra; a keyring: reference without it must fail
-    with the install command, not an ImportError traceback."""
+    """An environment missing keyring (a --no-deps install) must fail a keyring:
+    reference with the install command, not an ImportError traceback."""
     monkeypatch.setitem(sys.modules, "keyring", None)  # import keyring -> ImportError
-    with pytest.raises(ValidationError, match=r"ciaren\[keyring\]"):
+    with pytest.raises(ValidationError, match=r"pip install keyring"):
         resolve_secret("keyring:pg-main")
 
 
@@ -173,7 +173,7 @@ def test_keyring_availability_reports_missing_package(monkeypatch):
     available, backend, detail = keyring_availability()
     assert available is False
     assert backend is None
-    assert "ciaren[keyring]" in (detail or "")
+    assert "pip install keyring" in (detail or "")
 
 
 # -- keyring write / status helpers -------------------------------------------
