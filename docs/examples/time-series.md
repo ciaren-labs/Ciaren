@@ -123,7 +123,7 @@ _dt = pd.to_datetime(df_events['occurred_at'], errors='coerce')
 df_events = df_events.assign(occurred_at_year=_dt.dt.year, occurred_at_month=_dt.dt.month)
 
 df_events = (
-    df_events.groupby(['occurred_at_year', 'occurred_at_month'])
+    df_events.groupby(['occurred_at_year', 'occurred_at_month'], dropna=False)
     .agg({'value': 'sum', 'event_id': 'count'})
     .reset_index()
     .rename(columns={'value': 'total_value', 'event_id': 'num_events'})

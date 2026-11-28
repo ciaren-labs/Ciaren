@@ -237,7 +237,8 @@ class PandasEngine:
         return df.assign(**{name: cast(Any, df.eval(expression))})
 
     def groupby_agg(self, df: pd.DataFrame, by: list[str], aggregations: dict[str, str]) -> pd.DataFrame:
-        return df.groupby(by).agg(aggregations).reset_index()
+        # A missing key forms its own group, as in SQL and polars.
+        return df.groupby(by, dropna=False).agg(aggregations).reset_index()
 
     def join(
         self,

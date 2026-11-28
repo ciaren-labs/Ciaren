@@ -69,7 +69,7 @@ class GroupByAggregateTransformation(BaseTransformation):
     def to_python_code(self, input_vars: dict[str, str], output_vars: dict[str, str], config: dict[str, Any]) -> str:
         src, dst = input_vars["in"], output_vars["out"]
         by = one_or_list(config["group_by"])
-        return f"{dst} = {src}.groupby({by!r}).agg({config['aggregations']!r}).reset_index()"
+        return f"{dst} = {src}.groupby({by!r}, dropna=False).agg({config['aggregations']!r}).reset_index()"
 
     def to_polars_code(self, input_vars: dict[str, str], output_vars: dict[str, str], config: dict[str, Any]) -> str:
         src, dst = input_vars["in"], output_vars["out"]

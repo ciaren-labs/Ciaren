@@ -63,7 +63,7 @@ df_sales = pd.read_csv('sales.csv')
 
 df_sales = (
     df_sales.dropna(subset='amount')
-    .groupby('region')
+    .groupby('region', dropna=False)
     .agg({'amount': 'sum'})
     .reset_index()
 )

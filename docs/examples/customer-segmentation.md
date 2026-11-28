@@ -148,7 +148,7 @@ df_orders = pd.read_csv('orders.csv')
 df_customers = pd.read_csv('customers.csv')
 
 df_orders = (
-    df_orders.groupby('customer_id')
+    df_orders.groupby('customer_id', dropna=False)
     .agg({'amount': 'sum', 'order_id': 'count'})
     .reset_index()
     .rename(columns={'amount': 'total_spent', 'order_id': 'num_orders'})

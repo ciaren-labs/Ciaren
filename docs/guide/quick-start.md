@@ -90,7 +90,7 @@ than overwriting the old one, so existing flows stay reproducible.
 3. Add a few transformation nodes and connect them in order:
    - **Drop Nulls** — remove rows missing an `amount`.
    - **Remove Duplicates** — drop repeated rows.
-   - **Group by & Aggregate** — group by `region`, sum `amount`.
+   - **Group By Aggregate** — group by `region`, sum `amount`.
 4. Add a **File Output** node at the end and connect it.
 
 ![Building the flow on the canvas — drag nodes from the palette, connect them in order, and auto-arrange the pipeline](/screenshots/build-flow-from-scratch.gif)
@@ -106,6 +106,9 @@ Click **Run**. Ciaren executes the whole pipeline on the
 [engine](/guide/engines) selected in the toolbar (pandas for a new flow),
 writes the output file, and records a **run** with status, logs, and per-node
 results (row/column counts and a sample).
+
+With the sample `sales.csv`, the output has two rows: `North` with 120.5, and an
+empty region with 80, because rows with a missing key form their own group.
 
 Open the run from the **Runs** page to inspect each node and download the output.
 
@@ -135,7 +138,7 @@ curl -F "file=@sales.csv" http://localhost:8055/api/datasets/upload
 curl http://localhost:8055/api/datasets/{dataset_id}/schema
 curl http://localhost:8055/api/datasets/{dataset_id}/sample
 
-# 3. Create a flow (a React Flow-compatible graph of nodes + edges)
+# 3. Create a flow: {"name": "Sales", "graph_json": {"nodes": [...], "edges": [...]}}
 curl -X POST http://localhost:8055/api/flows \
   -H "Content-Type: application/json" -d @flow.json
 

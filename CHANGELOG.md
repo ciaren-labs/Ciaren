@@ -35,6 +35,9 @@ breaking changes may still happen between `0.x` releases.
 
 ### Fixed
 
+- **Group By Aggregate keeps rows with a missing key.** On pandas, rows whose
+  group key is empty now form their own group, as they already did on Polars,
+  instead of dropping out of the totals. The pandas export adds `dropna=False`.
 - **Filter by Expression keeps running when a value is missing.** A comparison
   against a null, such as `age >= 0` on a row whose age could not be converted,
   drops that row on pandas as it already did on Polars, instead of failing the

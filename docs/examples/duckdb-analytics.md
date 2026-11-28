@@ -168,7 +168,7 @@ for _col in ['region']:
     except (ValueError, TypeError):
         continue  # the value does not fit this column's type
     df_1[_col] = df_1[_col].fillna(_fill)
-df_1 = df_1.groupby('region').agg({'amount': 'sum'}).reset_index()
+df_1 = df_1.groupby('region', dropna=False).agg({'amount': 'sum'}).reset_index()
 df_1.to_sql('revenue_by_region', _engine_1, if_exists='replace', index=False)
 ```
 

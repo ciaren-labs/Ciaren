@@ -184,7 +184,7 @@ for _col in ['region']:
     df_sales[_col] = df_sales[_col].fillna(_fill)
 
 df_sales = (
-    df_sales.groupby('region')
+    df_sales.groupby('region', dropna=False)
     .agg({'amount': 'sum', 'order_id': 'count'})
     .reset_index()
     .rename(columns={'amount': 'total_sales', 'order_id': 'num_orders'})

@@ -39,7 +39,7 @@ df_orders = pd.read_csv('orders.csv')
 df_customers = pd.read_csv('customers.csv')
 df_1 = (
     df_orders.merge(df_customers, on='customer_id')
-    .groupby('country')
+    .groupby('country', dropna=False)
     .agg({'amount': 'sum'})
     .reset_index()
     .sort_values('amount', ascending=False)
