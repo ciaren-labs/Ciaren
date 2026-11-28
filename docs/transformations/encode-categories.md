@@ -7,7 +7,7 @@ search:
   encode categories onehot one hot ordinal categorical dummy columns drop first
 ---
 
-# Encode Categories — `encodeCategories`
+# Encode Categories: `encodeCategories`
 
 Turn the values of selected categorical fields into flags or codes.
 

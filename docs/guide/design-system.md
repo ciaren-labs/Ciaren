@@ -7,7 +7,7 @@ search: design system brand colors palette typography spacing motion
 # Design System
 
 Ciaren uses a **purple-based, minimalist** visual language. This page is the
-single source of truth for colour, type, spacing, motion and component style —
+single source of truth for colour, type, spacing, motion and component style;
 the web app and this documentation site share the same palette.
 
 ::: info
@@ -18,7 +18,7 @@ Token references point at the live implementation in `frontend/src/`.
 
 > For contributors: tokens live in `frontend/src/index.css` as CSS variables and
 > are exposed to Tailwind in `frontend/tailwind.config.js`. Never hard-code hex
-> values in components — use the semantic token (`bg-primary`, `text-muted-foreground`,
+> values in components; use the semantic token (`bg-primary`, `text-muted-foreground`,
 > `border-border`, `bg-brand-50`, …).
 
 ## Brand palette (purple)
@@ -103,7 +103,7 @@ so older flows open, but the palette hides them:
 
 ## Motion
 
-Small and quick — never distracting. Keyframes in `tailwind.config.js`:
+Small and quick, never distracting. Keyframes in `tailwind.config.js`:
 
 | Class | Duration | Use |
 | --- | --- | --- |
@@ -117,4 +117,4 @@ Respect `prefers-reduced-motion`; keep transitions ≤ 250ms.
 ## Gradients
 
 `brand-gradient` (135° `brand-600 → fuchsia`) for hero chrome, and
-`brand-text-gradient` for the wordmark. Use sparingly — one hero accent per view.
+`brand-text-gradient` for the wordmark. Use sparingly: one hero accent per view.

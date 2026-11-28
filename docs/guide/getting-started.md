@@ -10,8 +10,8 @@ search: getting started introduction what is ciaren beginner technical overview 
 then a four-step path from installation to your first working flows.
 
 Ciaren is an open-source visual workflow builder for local data engineering and
-lightweight machine-learning work. You build **flows** — Ciaren's word for a
-saved pipeline — on a canvas, preview real data at each step, run them locally,
+lightweight machine-learning work. You build **flows** (Ciaren's word for a
+saved pipeline) on a canvas, preview real data at each step, run them locally,
 and export readable pandas, polars, or lazy polars Python.
 
 There are two ways to build a flow, and you can switch between them at any time:
@@ -45,14 +45,14 @@ install method. You do not need your own dataset: fresh installs seed a
 
 Read these in order. Each page ends with a link to the next one.
 
-1. **[Installation](/guide/installation)** — get Ciaren running at
+1. **[Installation](/guide/installation)**: get Ciaren running at
    `http://localhost:8055`.
 2. **[AI quick start](/guide/flow-assistant-quick-start)** or
-   **[Manual quick start](/guide/quick-start)** — build, run, and export your
+   **[Manual quick start](/guide/quick-start)**: build, run, and export your
    first flow, with the assistant or by hand.
-3. **[Demo Project & Tutorials](/guide/demo-project)** — follow four
+3. **[Demo Project & Tutorials](/guide/demo-project)**: follow four
    ready-made flows, from a linear cleanup to a three-input join.
-4. **Next steps** — learn the editor in the [Interface Tour](/guide/interface),
+4. **Next steps**: learn the editor in the [Interface Tour](/guide/interface),
    follow an end-to-end [example](/examples/sales-analysis), or browse the
    [Transformations reference](/transformations/overview).
 

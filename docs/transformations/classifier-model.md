@@ -4,7 +4,7 @@ description: Configure an unfitted classifier in Ciaren for cross-validation. Le
 search: classifier model unfitted classification model definition cross validation
 ---
 
-# Classifier Model — `mlClassifierModel`
+# Classifier Model: `mlClassifierModel`
 
 Compare classification algorithms before fitting a final model for predictions.
 
@@ -266,5 +266,5 @@ df_1.write_csv('classifier-model-scores.csv')
 
 - [Cross-Validate](./cross-validate.md)
 - [Regressor Model](./regressor-model.md)
-- [Machine Learning nodes](./machine-learning.md#train-nodes) — final training
+- [Machine Learning nodes](./machine-learning.md#train-nodes): final training
 - [ML Quick Start](../guide/ml-quickstart.md)

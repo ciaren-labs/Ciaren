@@ -16,8 +16,8 @@ parts fit, and the [Plugin API Reference](/plugins/api-reference) lists every
 class and field.
 
 This mirrors the runnable example in the repo at
-[`examples/plugins/hello-node-plugin/`](https://github.com/ciaren-labs/Ciaren/tree/main/examples/plugins/hello-node-plugin)
-— open it alongside this page if you'd like the finished version.
+[`examples/plugins/hello-node-plugin/`](https://github.com/ciaren-labs/Ciaren/tree/main/examples/plugins/hello-node-plugin).
+Open it alongside this page if you'd like the finished version.
 
 ::: tip What you'll learn
 The full path a plugin travels: **`Plugin` → provider → node spec → runtime →
@@ -26,7 +26,7 @@ discovery → canvas**. Once you've done it once, every other extension point
 :::
 
 ::: warning Plugins run unsandboxed
-A plugin is Python that runs with your account's access — install only plugins you
+A plugin is Python that runs with your account's access. Install only plugins you
 trust and can read. See [Plugin Security](/security/plugin-security).
 :::
 
@@ -35,7 +35,7 @@ trust and can read. See [Plugin Security](/security/plugin-security).
 - Ciaren installed and runnable (`ciaren serve` works). See
   [Installation](/guide/installation).
 - Python 3.12+.
-- A plugin depends only on the public plugin API (`app.plugin_api`) and pandas —
+- A plugin depends only on the public plugin API (`app.plugin_api`) and pandas,
   never on Ciaren's internals.
 
 ## 1. Create the package
@@ -171,7 +171,7 @@ values above; [Contract versioning](/specs/plugin-manifest#contract-versioning)
 explains when each one changes.
 :::
 
-::: tip Don't hand-write it — generate it
+::: tip Don't hand-write it: generate it
 Your plugin's code already declares all of this. Generate the manifest from it so
 the two never drift:
 
@@ -182,7 +182,7 @@ ciaren-plugin manifest ./my-greeting-plugin \
 # writes ciaren-plugin.json from the code
 ```
 
-After the manifest exists, `--entrypoint` is optional — later runs reuse the
+After the manifest exists, `--entrypoint` is optional; later runs reuse the
 entrypoint already recorded in `ciaren-plugin.json`, so regenerating after a code
 change is just `ciaren-plugin manifest ./my-greeting-plugin`.
 
@@ -191,7 +191,7 @@ and `ui.nodeCategories`, and leaves `capabilities` empty: capabilities are not
 inferred from the code, so add them by hand if you declare any.
 
 The manifest is still shipped in the package and validated **before** any code
-runs — generating it just keeps a single source of truth in Python. It stamps
+runs; generating it just keeps a single source of truth in Python. It stamps
 `api_version` with the SDK version you built against, which is what you want while the
 contract is 0.x (rebuild when it bumps).
 :::
@@ -213,7 +213,7 @@ ciaren-plugin list
 # community.greeting should appear
 ```
 
-`GET /api/plugins` now lists `community.greeting` — but a freshly discovered
+`GET /api/plugins` now lists `community.greeting`, but a freshly discovered
 plugin is never loaded automatically, even one that declares `"permissions": []`
 like this one, so **this plugin needs approval before its code runs**. See
 [Installing & Managing Plugins](/plugins/managing-plugins) to approve it; once
@@ -225,8 +225,8 @@ category.
 1. Open the editor, create a flow, and add a **File Input** (File type: CSV) with
    any small file.
 2. Drag in **Add Greeting** and wire the input into it.
-3. **Preview** — you'll see the new `greeting` column.
-4. **Export → Python** — the node emits the `assign(...)` line from
+3. **Preview**: you'll see the new `greeting` column.
+4. **Export → Python**: the node emits the `assign(...)` line from
    `to_python_code`, so the exported script runs without Ciaren.
 
 You just built a plugin node that runs end-to-end. 🎉
@@ -269,12 +269,12 @@ for the trust model.
 
 ## What next?
 
-- **[Writing a Plugin](/plugins/writing-a-plugin)** — the guide: config forms,
+- **[Writing a Plugin](/plugins/writing-a-plugin)**: the guide: config forms,
   host services, events, manifests, discovery, and rules
-- **[Plugins Overview](/plugins/overview#which-page-do-i-need)** — find the page
+- **[Plugins Overview](/plugins/overview#which-page-do-i-need)**: find the page
   for your next task, such as connectors, ML model types, or signing
 
 ::: tip Built something?
-Share it in [Discussions](https://github.com/ciaren-labs/Ciaren/discussions)
-— community plugins help everyone.
+Share it in [Discussions](https://github.com/ciaren-labs/Ciaren/discussions).
+Community plugins help everyone.
 :::

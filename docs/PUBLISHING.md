@@ -2,7 +2,7 @@
 
 These docs live here, but they are **also** published at
 [ciaren.com/docs](https://ciaren.com/docs/latest). This page is the contract between
-what you write here and what readers see there — follow it and your page
+what you write here and what readers see there. Follow it and your page
 publishes cleanly; step outside it and the sync fails loudly (which is better
 than shipping broken output).
 
@@ -34,7 +34,7 @@ publishing changes to navigation, components or styles.
 - **Security boundary:** the transform **never executes JavaScript** from these
   docs. Custom-component data is passed as validated JSON *strings* that the
   React components parse themselves. That is why the supported surface is a
-  fixed catalog, not "any Vue component" — see below.
+  fixed catalog, not "any Vue component" (see below).
 
 ## Golden rules
 
@@ -70,10 +70,10 @@ Pipeline **node** objects share a shape:
 
 `type` drives the node's color/icon. Recognized values:
 `input`, `clean`, `transform`, `output`, `ml`. Anything else renders in a
-neutral gray with a default icon — so a typo won't break the build, it just
+neutral gray with a default icon, so a typo won't break the build, it just
 loses its category color.
 
-**`<FlowPipeline>`** — a linear pipeline.
+**`<FlowPipeline>`**: a linear pipeline.
 
 ```vue
 <FlowPipeline :nodes='[
@@ -83,10 +83,10 @@ loses its category color.
 ]' :vertical="true" />
 ```
 
-- `:nodes` — array of node objects (required).
-- `:vertical` — `true` stacks the nodes; omit for horizontal.
+- `:nodes`: array of node objects (required).
+- `:vertical`: `true` stacks the nodes; omit for horizontal.
 
-**`<ForkJoin>`** — two inputs merging through a join.
+**`<ForkJoin>`**: two inputs merging through a join.
 
 ```vue
 <ForkJoin
@@ -97,12 +97,12 @@ loses its category color.
 />
 ```
 
-- `:left`, `:right`, `:after` — arrays of node objects.
-- `:join` — a single `{ "label", "detail" }` object.
+- `:left`, `:right`, `:after`: arrays of node objects.
+- `:join`: a single `{ "label", "detail" }` object.
 
 ### Data & parameters
 
-**`<DataTransform>`** — a before/after table view of a transformation.
+**`<DataTransform>`**: a before/after table view of a transformation.
 
 ```vue
 <DataTransform
@@ -113,11 +113,11 @@ loses its category color.
 />
 ```
 
-- `transform` — a plain string label (not a bind).
-- `:before`, `:after` — `{ "columns": string[], "rows": (string|number|null)[][] }`.
-- `:highlight` — optional array of column names to emphasize.
+- `transform`: a plain string label (not a bind).
+- `:before`, `:after`: `{ "columns": string[], "rows": (string|number|null)[][] }`.
+- `:highlight`: optional array of column names to emphasize.
 
-**`<ParamFlow>`** — how parameters resolve (defaults → overrides).
+**`<ParamFlow>`**: how parameters resolve (defaults → overrides).
 
 ```vue
 <ParamFlow
@@ -127,21 +127,21 @@ loses its category color.
 />
 ```
 
-- `:params` — array of `{ "name", "type", "default", "description" }`.
-- `:nodeExample` — `{ "label", "field", "ref" }`; `ref` points at a param name.
-- `:overrides` — array of `{ "source", "label", "value" }`; `source` is one of
+- `:params`: array of `{ "name", "type", "default", "description" }`.
+- `:nodeExample`: `{ "label", "field", "ref" }`; `ref` points at a param name.
+- `:overrides`: array of `{ "source", "label", "value" }`; `source` is one of
   `run`, `schedule`, `default`.
 
 ### Static diagrams (no props)
 
-These take **no data** — just drop the tag on its own line:
+These take **no data**: just drop the tag on its own line:
 
-- **`<NodeCategoryGrid />`** — the transformation-category overview grid. Its
+- **`<NodeCategoryGrid />`**: the transformation-category overview grid. Its
   internal links are pointed at the correct `/docs/<version>/…` path
   automatically.
-- **`<DomainModel />`** — the projects/runs/schedules domain diagram.
-- **`<ScheduleCycle />`** — the schedule lifecycle diagram.
-- **`<EditorLayout />`** — the flow-editor anatomy diagram.
+- **`<DomainModel />`**: the projects/runs/schedules domain diagram.
+- **`<ScheduleCycle />`**: the schedule lifecycle diagram.
+- **`<EditorLayout />`**: the flow-editor anatomy diagram.
 
 ## The home page
 
@@ -149,7 +149,7 @@ These take **no data** — just drop the tag on its own line:
 hand-authored `.ciaren-proof-grid` / `.ciaren-path-grid` / `.ciaren-next-grid`
 blocks are all rendered into styled components on ciaren.com. If you add a
 **new** `ciaren-*` grid class, the sync fails until the website adds a matching
-renderer — coordinate that change with the website repo before merging.
+renderer. Coordinate that change with the website repo before merging.
 
 ## Update the editor’s Guides index
 
@@ -196,7 +196,7 @@ Vue and React implementations and their CSS must be verified together.
 
 ## What fails the sync (so you can fix it here first)
 
-The website's transform rejects a page — with a message naming the problem —
+The website's transform rejects a page, with a message naming the problem,
 when it finds:
 
 - an **unhandled `:::` container** (only `tip`/`info`/`warning`/`danger`/

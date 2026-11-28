@@ -7,8 +7,8 @@ search: visualization chart histogram correlation heatmap scatter bar line plot 
 # Visualizations
 
 While you build a flow, you can **chart the output of any node** without leaving
-the editor. Visualizations are for *inspection* — spotting distributions,
-outliers, trends, and relationships as you clean — not a pipeline output. They
+the editor. Visualizations are for *inspection* (spotting distributions,
+outliers, trends, and relationships as you clean), not a pipeline output. They
 add nothing to the graph and are never written to a file.
 
 ## How to chart a node
@@ -17,9 +17,9 @@ add nothing to the graph and are never written to a file.
 2. Open the **Data Preview** panel at the bottom and click **Chart**.
 3. Pick a **chart type** and the **column(s)** to plot.
 
-![Editor chart panel — histogram of pc_1 PCA column with 150 rows, showing bimodal distribution](/screenshots/editor-chart.png)
+![Editor chart panel: histogram of pc_1 PCA column with 150 rows, showing bimodal distribution](/screenshots/editor-chart.png)
 
-The chart renders instantly. Switching chart type or columns is immediate —
+The chart renders instantly. Switching chart type or columns is immediate:
 it re-draws from the data already loaded, so there's no waiting.
 
 ## Chart types
@@ -43,9 +43,9 @@ The picker groups chart types the same way this reference does:
 ## Charts are based on a sample
 
 :::warning Sample, not the full dataset
-Charts are computed in your browser from the node's **preview sample** — a
+Charts are computed in your browser from the node's **preview sample**: a
 capped number of rows (up to 500), not the entire dataset. Every chart shows a caption like
-*"Based on a sample of N rows — not the full dataset."*
+`Based on a sample of N rows — not the full dataset.`
 
 This matters most for the **correlation heatmap**: a Pearson value on a sample
 can differ from the correlation over all the data. Treat the charts as a quick
@@ -67,15 +67,15 @@ You can also describe the chart to the [Flow assistant](./flow-assistant.md)
 (for example, "chart revenue per country"). It can propose Bar, Line, Area, Scatter,
 Pie, Histogram, Box Plot and Heatmap chart nodes, which you review before saving.
 
-![Run detail — a Bar Chart node selected, showing the stored chart computed over the full run data with an Export PNG button](/screenshots/run-chart-detail.png)
+![Run detail: a Bar Chart node selected, showing the stored chart computed over the full run data with an Export PNG button](/screenshots/run-chart-detail.png)
 
 | | Preview charts (this page) | [Chart nodes](../transformations/charts.md) |
 | --- | --- | --- |
 | **Data** | Capped preview sample | Every row of the run |
 | **When** | Live, while you edit | At run time |
 | **Lives** | In the editor only | Stored on each run |
-| **Export** | — | PNG with title + legend |
-| **In the graph** | No | Yes — a pass-through node |
+| **Export** | None | PNG with title + legend |
+| **In the graph** | No | Yes, a pass-through node |
 
 ## Tips
 
@@ -88,7 +88,7 @@ Pie, Histogram, Box Plot and Heatmap chart nodes, which you review before saving
 
 ## See Also
 
-- [Chart nodes](../transformations/charts.md) — full-data charts stored on runs
+- [Chart nodes](../transformations/charts.md): full-data charts stored on runs
 - [Interface Tour](./interface.md)
 - [Engines (polars / pandas)](./engines.md)
 - [All Transformations](../transformations/overview.md)

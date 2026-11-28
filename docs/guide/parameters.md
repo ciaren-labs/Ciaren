@@ -35,7 +35,7 @@ running or scheduling, and what the exported Python looks like.
 
 In the flow editor, click **Parameters** in the top bar to open the parameter editor:
 
-![Flow parameters dialog — empty state with "Add parameter" button and the {{ name }} syntax hint](/screenshots/parameters-dialog.png)
+![Flow parameters dialog: empty state with "Add parameter" button and the {{ name }} syntax hint](/screenshots/parameters-dialog.png)
 
 Each parameter has:
 
@@ -47,7 +47,7 @@ Each parameter has:
 | **Description** | No | Shown next to the field when running and as a comment in exported code. |
 
 The button shows a badge with the number of declared parameters. Adding or
-editing parameters marks the flow **unsaved** — click **Save** to persist them
+editing parameters marks the flow **unsaved**; click **Save** to persist them
 (they're stored on the flow's graph, so they travel with import/export).
 
 ::: warning Reserved names
@@ -64,13 +64,13 @@ haven't declared.
 
 There are two substitution styles:
 
-- **Whole-field reference** — a field whose entire value is `{{ keep }}` receives
+- **Whole-field reference**: a field whose entire value is `{{ keep }}` receives
   the **typed** value, so an `integer` parameter feeds a numeric field (e.g.
   *Limit rows → Number of rows* = `{{ keep }}`).
-- **Embedded reference** — a reference inside a larger string is interpolated as
+- **Embedded reference**: a reference inside a larger string is interpolated as
   text, e.g. a storage path `data/{{ run_date }}.csv`.
 
-Bindings chosen from a dropdown — the dataset on an input node, or a connection —
+Bindings chosen from a dropdown (the dataset on an input node, or a connection)
 are **not** meant to be parameterized; pick those in the UI.
 
 ## Supplying values
@@ -136,28 +136,28 @@ a default.
 
 ## Tips & gotchas
 
-- **Required vs. optional** — leave the default blank to force a value at run
+- **Required vs. optional**: leave the default blank to force a value at run
   time; give a default to make the parameter optional.
-- **Type mismatches** — the editor validates defaults against the type, and the
+- **Type mismatches**: the editor validates defaults against the type, and the
   backend re-validates every value, so a bad value is a clear error, not a silent
   failure.
-- **Changing specs after scheduling** — if you remove or rename a parameter that a
+- **Changing specs after scheduling**: if you remove or rename a parameter that a
   schedule still overrides, those fired runs will error; update the schedule too.
-- **Don't parameterize the dataset/connection picker** — those are environment
+- **Don't parameterize the dataset/connection picker**: those are environment
   bindings selected in the UI, not text fields.
 
 ::: danger Security: parameters are text substitution, not a sandboxed value
-`{{ name }}` is a plain string replacement — it has no idea what the field it's
+`{{ name }}` is a plain string replacement; it has no idea what the field it's
 writing into means. Most fields (filter values, file paths, column names) are
 inert once substituted. A few fields are **not**: they interpret their text as
 code or a query.
 
-- A **pythonTransform** `script` that embeds a parameter — an override can close
+- A **pythonTransform** `script` that embeds a parameter: an override can close
   a quoted string early and add further Python statements (the script already
   runs unsandboxed; see [Security Policy](https://github.com/ciaren-labs/Ciaren/blob/main/SECURITY.md)).
-- A **filterExpression**, **assertExpression**, or derived-column `expression` —
+- A **filterExpression**, **assertExpression**, or derived-column `expression`:
   parameters feed straight into `pandas.eval()` / `df.query()`.
-- A **sqlInput** `query` (in "query" mode) — parameters are spliced into the
+- A **sqlInput** `query` (in "query" mode): parameters are spliced into the
   literal SQL text, not bound as query parameters, so an override can change
   the query's logic (widen a `WHERE`, add a clause), not just its value.
 
@@ -165,7 +165,7 @@ Only reference a parameter inside one of these fields if every caller who can
 supply a run-time value (via the run API, a schedule, or your own app) is as
 trusted as the flow's author. If you're exposing "run this flow with
 end-user-supplied values" from your own application, don't let that untrusted
-input land in a script, expression, or SQL query field — put it in a plain
+input land in a script, expression, or SQL query field; put it in a plain
 filter/path/value field instead.
 :::
 
@@ -176,6 +176,6 @@ the risk is visible right where you'd add the reference:
 
 ## Next steps
 
-- [Scheduling](./scheduling.md) — apply per-schedule parameter values
-- [Engines (polars / pandas)](./engines.md) — export and run on either engine
+- [Scheduling](./scheduling.md): apply per-schedule parameter values
+- [Engines (polars / pandas)](./engines.md): export and run on either engine
 - [Runs API](/api/runs) · [Schedules API](/api/schedules)

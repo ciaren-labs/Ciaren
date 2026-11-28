@@ -4,7 +4,7 @@ search: limit rows head top n offset slice first
 description: Keep a positional slice of Ciaren rows using a count and optional offset. Build top-N outputs and compare pandas and Polars exports.
 ---
 
-# Limit rows — `limitRows`
+# Limit rows: `limitRows`
 
 Keep a slice of rows.
 
@@ -56,7 +56,7 @@ df_2 = df_1.head(3)
 
 ## Tips & common mistakes
 
-- **Limit is positional**, not random — sort first for a meaningful "top N". For
+- **Limit is positional**, not random; sort first for a meaningful "top N". For
   a random subset use [Sample rows](./sample-rows.md).
 - `offset` skips from the current row order, so combine it with a deterministic
   [Sort](./sort-rows.md) for stable paging.

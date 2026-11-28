@@ -4,7 +4,7 @@ description: "Train scikit-learn classifiers in Ciaren with fitted preprocessing
 search: train classifier classification model fit mlflow sklearn scikit-learn preprocessing
 ---
 
-# Train Classifier — `mlTrainClassifier`
+# Train Classifier: `mlTrainClassifier`
 
 Fit a final classification model for scoring new rows.
 

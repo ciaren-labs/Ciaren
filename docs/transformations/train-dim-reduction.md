@@ -4,7 +4,7 @@ description: "Fit a PCA model in Ciaren and save its preprocessing to MLflow. Le
 search: pca fit dimensionality reduction model mlflow explained variance
 ---
 
-# Train Dim. Reduction — `mlTrainDimReduction`
+# Train Dim. Reduction: `mlTrainDimReduction`
 
 Fit PCA as a saved model rather than producing a components table.
 

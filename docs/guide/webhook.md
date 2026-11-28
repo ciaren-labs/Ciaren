@@ -7,7 +7,7 @@ search: webhook trigger secret ci cd airflow pipeline http external automation
 # Webhook Trigger
 
 Ciaren exposes a `POST /api/flows/{flow_id}/trigger` endpoint that lets any
-HTTP-capable system start a run with a single request — no knowledge of the full
+HTTP-capable system start a run with a single request, with no knowledge of the full
 REST API needed. Access is controlled by a pre-shared secret.
 
 ## Configuration
@@ -25,7 +25,7 @@ or inline:
 CIAREN_WEBHOOK_SECRET=my-strong-secret-here ciaren serve
 ```
 
-When the variable is unset the trigger endpoint returns **404** — there is no
+When the variable is unset the trigger endpoint returns **404**; there is no
 open trigger surface on a fresh install.
 
 ::: tip Generating a strong secret
@@ -110,7 +110,7 @@ curl -X POST http://localhost:8055/api/flows/FLOW_ID/trigger \
 ```
 
 A second request with the same key (for the same flow) returns the **original**
-run instead of starting a new one — safe to retry as many times as needed. A
+run instead of starting a new one, so it is safe to retry as many times as needed. A
 different flow, or a request with no key at all, always starts a fresh run.
 
 ## Error responses
@@ -154,14 +154,14 @@ trigger = SimpleHttpOperator(
 - The secret is compared with `hmac.compare_digest` to prevent timing attacks.
 - Use HTTPS in production so the secret is never sent in plain text.
 - Rotate the secret by updating `CIAREN_WEBHOOK_SECRET` and restarting the
-  server — all callers must update their copy simultaneously.
+  server; all callers must update their copy simultaneously.
 
 ## See also
 
-- [Python SDK](/guide/sdk) — a typed Python client wrapping this endpoint
-- [Scheduling](/guide/scheduling) — cron-based triggers that don't need a caller
-- [REST API: Runs](/api/runs) — the full runs API
-- [Advanced Setup](/guide/advanced-setup) — the *outbound* failure-notification
+- [Python SDK](/guide/sdk): a typed Python client wrapping this endpoint
+- [Scheduling](/guide/scheduling): cron-based triggers that don't need a caller
+- [REST API: Runs](/api/runs): the full runs API
+- [Advanced Setup](/guide/advanced-setup): the *outbound* failure-notification
   webhook (`CIAREN_NOTIFY_WEBHOOK_URL`), a separate, env-only setting that
-  POSTs when a run fails or a schedule auto-disables — not configurable
+  POSTs when a run fails or a schedule auto-disables, not configurable
   through the UI or REST API, to avoid making it an SSRF vector

@@ -9,7 +9,7 @@ search: api settings runtime configuration override reset env default engine tim
 Backs the Settings page: a small, explicitly allowlisted subset of the server's
 configuration can be read and overridden at runtime. Overrides are stored in
 Ciaren's database, applied to the running server immediately, and re-applied on
-every startup — so they take precedence over environment variables until reset.
+every startup, so they take precedence over environment variables until reset.
 See [Advanced Setup](/guide/advanced-setup#the-settings-page) for which
 settings are editable and why the rest are environment-only.
 
@@ -45,7 +45,7 @@ Each item carries the UI metadata and current state:
 - `env_value` is what a `DELETE` would restore (the environment variable if
   set, else the built-in default).
 - `env_var` names the environment variable the setting maps to. While an
-  override exists, editing that variable has **no effect** — the override wins
+  override exists, editing that variable has **no effect**; the override wins
   until it is deleted.
 - `value_type` is `integer` (with `min_value`/`max_value`), `select` (with
   `choices`), or `url` (http/https, empty string to disable; no current
@@ -57,7 +57,7 @@ Each item carries the UI metadata and current state:
 Writes are validated server-side: an unknown or non-editable key (secrets,
 security guards, bootstrap values) is a `404`; a value of the wrong type, out
 of range, or not among `choices` is a `400` and changes nothing. Values never
-include secrets — the editable set contains none by design.
+include secrets; the editable set contains none by design.
 
 Like the rest of `/api`, these endpoints honour the optional
 [`CIAREN_API_TOKEN`](/guide/advanced-setup#production-deployment) gate and the

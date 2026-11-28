@@ -4,7 +4,7 @@ description: Write custom Ciaren dataframe transforms with explicit returns. Com
 search: python transform script custom code exec pandas polars escape hatch
 ---
 
-# Python transform — `pythonTransform`
+# Python transform: `pythonTransform`
 
 Run arbitrary Python code on the input dataframe and return a transformed one.
 
@@ -35,7 +35,7 @@ copy it before assignment when you want to avoid modifying it in place.
 
 | Config key | Type | Required | Description |
 | --- | --- | --- | --- |
-| `script` | string | Yes | Body of `def transform(df): …` — must contain a `return` statement |
+| `script` | string | Yes | Body of `def transform(df): …`; it must contain a `return` statement |
 
 ## Pre-injected names
 
@@ -142,7 +142,7 @@ return df
 ## Security note
 
 ::: warning No sandboxing
-The script runs with the **same permissions as the Ciaren server process** —
+The script runs with the **same permissions as the Ciaren server process**:
 full access to the filesystem, network, and any installed packages. This is
 intentional: Ciaren is local-first and sandboxing would break legitimate use
 cases (file access, custom library calls).
@@ -158,8 +158,8 @@ traversal; and a restricted `__builtins__` at execution time with `open` and
 `eval` removed. Import statements use a guarded importer that enforces the
 same module policy as the AST scan; direct calls to `__import__` are rejected
 by the scan. It's off by default so existing scripts
-(e.g. `import numpy`) keep working, and it is **not a sandbox** — a determined
-attacker can still find a bypass — so the real controls remain network auth
+(e.g. `import numpy`) keep working, and it is **not a sandbox** (a determined
+attacker can still find a bypass), so the real controls remain network auth
 and running Ciaren as an unprivileged user.
 
 This setting protects validation and execution inside Ciaren. The exported

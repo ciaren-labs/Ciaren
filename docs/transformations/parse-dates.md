@@ -6,7 +6,7 @@ description:
   invalid-to-null handling. Compare the generated pandas and Polars code.
 ---
 
-# Parse dates — `parseDates`
+# Parse dates: `parseDates`
 
 Parse text columns into real datetimes so date operations (sorting, Extract date
 parts) work. Complements [Extract date parts](./extract-date-parts.md) (which
@@ -67,7 +67,7 @@ df_2 = df_1.with_columns((pl.col('ordered_at').str.to_datetime(strict=False) if 
 
 - **Give a `format` for ambiguous dates** (e.g. `%d-%m-%Y` vs `%m-%d-%Y`) so day
   and month aren't swapped.
-- **`coerce` is the safe default** — it won't fail a run on one bad value. Use
+- **`coerce` is the safe default**: it won't fail a run on one bad value. Use
   `raise` when you want to catch unexpected formats early.
 
 ## See also

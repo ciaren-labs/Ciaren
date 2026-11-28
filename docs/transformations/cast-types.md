@@ -4,7 +4,7 @@ search: cast types change types dtype convert integer float boolean string datet
 description: Convert columns to numbers, booleans, text or dates in Ciaren. Choose strict or invalid-to-null casts; view pandas and Polars exports.
 ---
 
-# Change types — `castDtypes`
+# Change types: `castDtypes`
 
 Convert column data types.
 
@@ -40,7 +40,7 @@ unparseable values become null rather than crashing the run.
 
 | Config key | Type | Required | Description |
 | --- | --- | --- | --- |
-| `casts` | object | Yes | `{ "col": "dtype" }` — dtype is `integer`, `float`, `boolean`, `string`, or `datetime` |
+| `casts` | object | Yes | `{ "col": "dtype" }`, where dtype is `integer`, `float`, `boolean`, `string`, or `datetime` |
 | `format` | string | No | datetime parse format (e.g. `%Y-%m-%d`) |
 | `errors` | string | No | `raise` (default) or `coerce` (invalid → null) |
 
@@ -65,7 +65,7 @@ df_2 = df_1.with_columns(pl.col('amount').cast(pl.Float64), (pl.col('ordered_at'
 
 - **Use `coerce` for dirty data.** With `errors: raise` (the default), a single
   unparseable value fails the whole run; `coerce` turns bad values into null.
-- **Give datetimes a `format`** when the layout is unambiguous (e.g. `%m-%Y`) —
+- **Give datetimes a `format`** when the layout is unambiguous (e.g. `%m-%Y`):
   it's faster and avoids mis-parsing day/month order.
 - For text-to-date parsing across several columns at once, see
   [Parse dates](./parse-dates.md).

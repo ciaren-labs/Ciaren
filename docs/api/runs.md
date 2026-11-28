@@ -40,7 +40,7 @@ curl -X POST http://localhost:8055/api/flows/{flow_id}/runs \
 | `GET` | `/api/runs/{run_id}/output` | Stream a specific output node's result file (`?node_id=`) |
 | `GET` | `/api/runs/{run_id}/logs/stream` | Stream run log entries as [server-sent events](#log-streaming-sse) |
 
-Runs created by a schedule carry a `trigger` and `schedule_id` — filter with
+Runs created by a schedule carry a `trigger` and `schedule_id`; filter with
 `GET /api/runs?schedule_id=` or `GET /api/schedules/{id}/runs`.
 
 Runs started via the [webhook endpoint](/guide/webhook) carry `"trigger": "webhook"`.
@@ -54,7 +54,7 @@ accepts `sort_by` (`created_at`, `started_at`, `status`), `sort_order` (`asc` or
 
 Ciaren runs as a single process, so a run still in `running` when the server
 restarts (a crash, a deploy, `Ctrl-C` mid-run) was interrupted and can never
-finish. On startup — **regardless of whether the scheduler is enabled** — every
+finish. On startup, **regardless of whether the scheduler is enabled**, every
 such run is reconciled to `failed` with the error message
 `Run interrupted by a server restart.`, so run history stays honest and the run
 drops out of "active" listings. Re-run it with **Retry** once the server is back.

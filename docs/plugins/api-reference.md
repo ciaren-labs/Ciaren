@@ -90,11 +90,11 @@ where relevant, opaque **implementations** (duck-typed by the engine).
 | Provider | Abstract method | Returns |
 | --- | --- | --- |
 | `NodeProvider` | `nodes()` | `list[NodeSpec]` |
-| | `node_implementations()` *(optional)* | `dict[str, NodeRuntime]` — node id → runtime |
+| | `node_implementations()` *(optional)* | `dict[str, NodeRuntime]`: node id → runtime |
 | `ConnectorProvider` | `connectors()` | `list[ConnectorSpec]` |
-| | `connector_implementations()` *(optional)* | `dict[str, ConnectorRuntime]` — connector id → runtime |
+| | `connector_implementations()` *(optional)* | `dict[str, ConnectorRuntime]`: connector id → runtime |
 | `ModelProvider` | `model_types()` | `list[ModelTypeSpec]` |
-| | `model_builders()` *(optional)* | `dict[str, callable]` — model type id → estimator builder |
+| | `model_builders()` *(optional)* | `dict[str, callable]`: model type id → estimator builder |
 | `StorageProvider` | `storage_backends()` | `list[StorageSpec]` |
 | `ExecutionProvider` | `execution_backends()` | `list[ExecutionSpec]` |
 | `ExporterProvider` | `exporters()` | `list[ExporterSpec]` |
@@ -120,7 +120,7 @@ Ciaren converts to/from the active engine (polars/pandas) around the call.
 | `imports` | `(config) -> list[str]` | Extra top-level import lines the exported script needs. |
 | `to_python_code` | `(input_vars, output_vars, config) -> str \| None` | Readable **pandas** code (`df` variables), or `None` if not exportable. |
 
-Override `execute` **or** `execute_with_context` — never neither. Handle
+Override `execute` **or** `execute_with_context`, never neither. Handle
 conventions match the node's `NodeSpec`: a single-input node reads
 `inputs["in"]` and returns `{"out": frame}`.
 
@@ -141,15 +141,15 @@ Host services passed to `execute_with_context`:
 | `plugin_id` | `str` | The plugin the node belongs to. |
 | `permissions` | `frozenset[Permission]` | Permissions the user actually **granted** (not what the manifest requested). |
 | `models` | `ModelStore \| None` | MLflow-backed model persistence; `None` when the server has no ML support installed. |
-| `in_preview` | `bool` | True during editor previews on sampled data — skip training/persisting and return a cheap placeholder, like the core train nodes do. |
-| `license_token` | `str` | The plugin's own signed license token as raw JSON (`""` when it has none). Forward it to your server to build a **thin-client** paid node — see below. Only the plugin's *own* token is ever exposed. |
+| `in_preview` | `bool` | True during editor previews on sampled data; skip training/persisting and return a cheap placeholder, like the core train nodes do. |
+| `license_token` | `str` | The plugin's own signed license token as raw JSON (`""` when it has none). Forward it to your server to build a **thin-client** paid node (see below). Only the plugin's *own* token is ever exposed. |
 
 ### Thin-client plugins
 
 For a paid plugin whose logic you don't want to ship to the user's disk (or whose
 license must be unskippable), keep the work on **your** server and make the node a
 thin client. Forward `context.license_token` with each request and validate it
-server-side — signature, expiry, revocation, per-user rate limits and quotas —
+server-side (signature, expiry, revocation, per-user rate limits and quotas),
 where the user can't patch the check out:
 
 ```python
@@ -173,7 +173,7 @@ the only robust way to protect plugin logic and enforce per-buyer limits.
 
 ## `ModelStore`
 
-The sanctioned persistence path for plugin-trained models — estimators become
+The sanctioned persistence path for plugin-trained models: estimators become
 MLflow artifacts; only a typed `ModelRef` travels through the graph.
 
 | Method | Notes |
@@ -183,7 +183,7 @@ MLflow artifacts; only a typed `ModelRef` travels through the graph.
 
 ## `ModelRef`
 
-The typed payload of a **model wire** — a frozen dataclass with a one-row-frame
+The typed payload of a **model wire**: a frozen dataclass with a one-row-frame
 round-trip. The core train nodes emit exactly this frame, and the core
 consumers (`mlPredict`, `featureImportance`, `mlCrossValidate`) read it, so
 plugin and core models interoperate in both directions.
@@ -197,7 +197,7 @@ plugin and core models interoperate in both directions.
 
 ## `ConnectorRuntime`
 
-The runnable side of a plugin connector — pandas-based like `NodeRuntime`.
+The runnable side of a plugin connector, pandas-based like `NodeRuntime`.
 `config` is the saved connection flattened to a plain mapping (`host`, `port`,
 `database`, `username`, `password` *resolved from the env var for the one call*,
 `options`); `options` on read/write carries the flow node's config plus `limit`
@@ -223,7 +223,7 @@ the matching core train node's picker and trains through the core pipeline.
 | `label`, `task`, `supervised`, `provider`, `description` | Catalog metadata; `task` is one of `classification`/`regression`/`clustering`/`dimensionality_reduction`/`timeseries`. |
 | `requires`, `install_hint` | Importable modules the builder needs; the hint shown when missing. |
 | `default_hyperparameters`, `hyperparameter_schema` | Drive the model picker's hyperparameter form (same field dialect as `config_schema`). The defaults are also **merged under the user's values** before your builder is called, so an untouched form trains with what the catalog advertises. |
-| `import_lines` | Top-level imports exported training scripts use for the estimator. When empty, the import is derived from the estimator's class module — declare them whenever the estimator's `repr` needs anything beyond that. |
+| `import_lines` | Top-level imports exported training scripts use for the estimator. When empty, the import is derived from the estimator's class module; declare them whenever the estimator's `repr` needs anything beyond that. |
 | `permissions` | Permissions the model type needs, shown with the plugin's own permissions. |
 
 The matching builder (from `ModelProvider.model_builders()`) is
@@ -247,22 +247,22 @@ field validates as:
 | `required`, `default` | Behavior for fresh configs and validation. |
 | `options` | Choices (select only). |
 | `min` / `max` | Bounds (number/integer). |
-| `secret` | Render masked — for env-var *names*; Ciaren never stores secret values. |
+| `secret` | Render masked, for env-var *names*; Ciaren never stores secret values. |
 
 A malformed schema fails **at registration** (`validate_config_schema`), never at
 render time.
 
 ## Spec types
 
-Specs are Pydantic models — JSON-serializable descriptions of *what* a plugin
+Specs are Pydantic models: JSON-serializable descriptions of *what* a plugin
 contributes. They carry no executable behavior.
 
 ### `NodeSpec`
 
 | Field | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `id` | `str` | — | Node type, unique in the catalog (e.g. `"greeting.add"`). |
-| `label` | `str` | — | Display name. |
+| `id` | `str` | Required | Node type, unique in the catalog (e.g. `"greeting.add"`). |
+| `label` | `str` | Required | Display name. |
 | `category` | `str` | `"plugins"` | UI grouping: `"input"`, `"clean"`, `"columns"`, `"reshape"`, `"analytics"`, `"quality"`, `"chart"`, `"ml"`, `"output"` or `"plugins"`; unrecognized values normalize to `"plugins"`. |
 | `description` | `str` | `""` | Shown in the palette/inspector. |
 | `provider` | `str` | `"ciaren.core"` | Namespaced provider id. |
@@ -275,13 +275,13 @@ contributes. They carry no executable behavior.
 | `requires_ml` | `bool` | `False` | Only available when built-in ML is enabled. |
 | `is_model_sink` | `bool` | `False` | Terminal that persists a model (e.g. a train node). |
 | `is_flow_terminal` | `bool` | `False` | Node can complete a valid flow without a downstream output node. |
-| `config_schema` | `dict` | `{}` | Schema-driven sidebar form — see [`ConfigFieldSpec`](#configfieldspec-and-config_schema). Without one, the editor infers editable fields from `default_config`. |
+| `config_schema` | `dict` | `{}` | Schema-driven sidebar form; see [`ConfigFieldSpec`](#configfieldspec-and-config_schema). Without one, the editor infers editable fields from `default_config`. |
 
 ### `PortSpec`
 
 | Field | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `id` | `str` | — | Handle id (e.g. `"in"`, `"out"`, `"train"`). |
+| `id` | `str` | Required | Handle id (e.g. `"in"`, `"out"`, `"train"`). |
 | `type` | `"dataframe" \| "model"` | `"dataframe"` | A `model` output may only feed a `model` input. |
 | `required` | `bool` | `True` | Whether an incoming edge is required (inputs). |
 | `multi` | `bool` | `False` | Accept multiple incoming edges (e.g. concat). |
@@ -293,17 +293,17 @@ contributes. They carry no executable behavior.
 `provider`. All except `AuthMethodSpec` also carry `capabilities`. Type-specific
 fields:
 
-- **`ConnectorSpec`** — `kind` (`"sql"` / `"mongo"` / `"storage"` / `"mlflow"` /
+- **`ConnectorSpec`**: `kind` (`"sql"` / `"mongo"` / `"storage"` / `"mlflow"` /
   `"api"`; sql-ish kinds back the SQL nodes, `storage` backs the storage nodes),
   `available`, `driver_module`, `extra` (pip extra for the install hint),
   `permissions`, `metadata` (form flags: host/port/auth/bucket/…), and
   `config_schema` (extra connector-specific form fields, stored in the
   connection's `options`).
-- **`StorageSpec`** — `available` and `permissions`.
-- **`ExecutionSpec`** — `available` (whether the engine can run here); its `id` is
+- **`StorageSpec`**: `available` and `permissions`.
+- **`ExecutionSpec`**: `available` (whether the engine can run here); its `id` is
   the engine name the executor understands.
-- **`ExporterSpec`** — `format` (e.g. `"python"`) and `file_extension`.
-- **`ValidatorSpec`** / **`AICapabilitySpec`** — a `description`.
+- **`ExporterSpec`**: `format` (e.g. `"python"`) and `file_extension`.
+- **`ValidatorSpec`** / **`AICapabilitySpec`**: a `description`.
 
 ### `PluginMetadata`
 
@@ -318,7 +318,7 @@ Returned by `LicenseProvider.validate_license()`: `plugin_id`, `valid`,
 ## `Permission`
 
 Permissions a plugin may request in its manifest. They are a **trust and UX
-boundary** surfaced before a plugin is enabled — not a hard sandbox. Model-load is
+boundary** surfaced before a plugin is enabled, not a hard sandbox. Model-load is
 enforced by the host, and an opt-in audit-hook mode
 (`CIAREN_PLUGIN_PERMISSION_ENFORCEMENT=warn|enforce`) can log or block ungranted
 network/filesystem-write/subprocess/shell actions at runtime. See
@@ -330,7 +330,7 @@ network/filesystem-write/subprocess/shell actions at runtime. See
 
 ## See also
 
-- [Plugins Overview](/plugins/overview) — the extension-points map
-- [Build Your First Plugin](/plugins/first-plugin) — step-by-step tutorial
-- [Writing a Plugin](/plugins/writing-a-plugin) — events, rules, and details
+- [Plugins Overview](/plugins/overview): the extension-points map
+- [Build Your First Plugin](/plugins/first-plugin): step-by-step tutorial
+- [Writing a Plugin](/plugins/writing-a-plugin): events, rules, and details
 - [Plugin Manifest](/specs/plugin-manifest) · [.flow Format](/specs/flow-format)

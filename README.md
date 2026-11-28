@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="brand-assets/wordmark-light-800.png" alt="Ciaren — open-source visual ETL and data pipeline builder" width="320">
+  <img src="brand-assets/wordmark-light-800.png" alt="Ciaren: open-source visual ETL and data pipeline builder" width="320">
 </p>
 
 <h3 align="center">
@@ -178,8 +178,8 @@ and Swagger docs stay on `http://localhost:8055`.
 
 ## Exported Code Is the Escape Hatch
 
-Every flow exports to a standalone Python script — pandas, eager Polars, or
-lazy Polars — so the visual pipeline never traps your logic.
+Every flow exports to a standalone Python script (pandas, eager Polars, or
+lazy Polars), so the visual pipeline never traps your logic.
 
 [Watch a CSV and SQL workflow export to Polars](docs/public/screenshots/hero-ml-pipeline.gif).
 
@@ -204,7 +204,7 @@ from visual exploration into normal Python projects.
 | --- | --- |
 | **Jupyter notebooks or pandas scripts** | The same dataframe code, but built as a repeatable, previewable, schedulable flow. |
 | **Visual ETL / data-prep tools** (for example KNIME, Alteryx, Orange) | A drag-and-drop canvas whose output is plain pandas or Polars Python, not a proprietary workflow format. |
-| **Airflow, dbt, or Spark** | A lightweight, single-machine option for small and medium datasets — no cluster or warehouse to set up. Ciaren does not replace these tools at scale. |
+| **Airflow, dbt, or Spark** | A lightweight, single-machine option for small and medium datasets, with no cluster or warehouse to set up. Ciaren does not replace these tools at scale. |
 
 Read the full [comparison with notebooks, orchestrators, and visual ETL tools](https://ciaren.com/docs/latest/guide/comparison).
 
@@ -282,8 +282,8 @@ python -m pip install "ciaren[signing]"   # plugin signing support
 
 On a desktop install, the OS keychain is the **recommended** way to hold
 database and API secrets and the assistant's provider keys: the connection form
-(and the `ciaren secret set` command) stores the value in your OS keychain — Windows Credential Manager,
-macOS Keychain, or Secret Service on Linux — and the connection keeps only a
+(and the `ciaren secret set` command) stores the value in your OS keychain (Windows Credential Manager,
+macOS Keychain, or Secret Service on Linux), and the connection keeps only a
 `keyring:NAME` reference. Ciaren never writes the secret to its database.
 Without the extra, connections still work with environment-variable
 (`env:`/`PG_PASSWORD`) or secret-file (`file:/run/secrets/...`) references.
@@ -305,7 +305,7 @@ SDK-focused issue or discussion.
 Start with [CONTRIBUTING.md](CONTRIBUTING.md), then pick a
 [good first issue](https://github.com/ciaren-labs/Ciaren/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 or a [help wanted](https://github.com/ciaren-labs/Ciaren/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
-issue — each one lists the files to touch and the acceptance criteria. Questions and ideas can go to
+issue; each one lists the files to touch and the acceptance criteria. Questions and ideas can go to
 [GitHub Discussions](https://github.com/ciaren-labs/Ciaren/discussions), and
 reproducible bugs or focused feature requests can go to
 [GitHub Issues](https://github.com/ciaren-labs/Ciaren/issues).
@@ -329,11 +329,11 @@ Please report vulnerabilities using the process in [SECURITY.md](SECURITY.md).
 - **Future cloud or hosted services:** not necessarily covered by this open
   source repository license.
 
-In plain language: using Ciaren — locally or self-hosted inside your
-organization — does not obligate you to open-source anything, your flows and
+In plain language: using Ciaren (locally or self-hosted inside your
+organization) does not obligate you to open-source anything, your flows and
 exported Python are yours, and the Apache-2.0 SDK means plugin authors choose
 their own license. And a standing commitment: **capabilities that ship in the
-open core stay in the open core** — commercial offerings, if they ever exist,
+open core stay in the open core**: commercial offerings, if they ever exist,
 add on top rather than carving features out.
 
 See [LICENSE](LICENSE), [NOTICE](NOTICE), and [LICENSES/](LICENSES/) for the
@@ -360,7 +360,7 @@ file):
 
 ## Project Status
 
-- Latest release: `0.4.1` (first public release was `0.1.0`) — see the
+- Latest release: `0.4.1` (first public release was `0.1.0`); see the
   [CHANGELOG](CHANGELOG.md) for what's included and for breaking changes.
 - Pin a version in production and read the changelog before upgrading.
 

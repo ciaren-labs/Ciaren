@@ -4,7 +4,7 @@ search: window function row_number rank dense_rank cumsum cumcount cummax cummin
 description: Compute Ciaren window functions within ordered groups while preserving input row order. Configure cumulative sums and compare pandas and Polars exports.
 ---
 
-# Window function — `windowFunction`
+# Window function: `windowFunction`
 
 Compute a window/analytics value into a new column, optionally scoped to a
 partition and ordered within it. Row order is preserved; the result is added as a
@@ -18,7 +18,7 @@ new column.
 
 ## What it does
 
-A window function adds a **new column** computed from a window of rows — scoped to a
+A window function adds a **new column** computed from a window of rows, scoped to a
 partition (group) and ordered within it. The original row order is preserved; the
 calculation happens internally and the result is added alongside the existing columns.
 
@@ -85,7 +85,7 @@ df_2 = df_1.with_columns(pl.col('amount').cum_sum().over('region', order_by='dat
 - **Each function needs its own inputs:** ranking needs `order_by`; value
   functions (`cumsum`, `cummax`, `cummin`, `cumprod`, `lag`, `lead`) need a `target`.
 - `rank`/`dense_rank` rank by the **first** `order_by` column.
-- `cumprod` chains growth rates — e.g. monthly returns `[1.02, 1.03]` compound to
+- `cumprod` chains growth rates, e.g. monthly returns `[1.02, 1.03]` compound to
   `[1.02, 1.0506]`. Nulls are skipped on both engines (they neither reset the
   product nor propagate).
 - For `lag`/`lead`, rows at the window edge with no neighbor are null.
@@ -93,7 +93,7 @@ df_2 = df_1.with_columns(pl.col('amount').cum_sum().over('region', order_by='dat
   across the whole table.
 
 ::: tip
-Row order in the output is preserved — the window sorts internally and restores
+Row order in the output is preserved; the window sorts internally and restores
 the original order, so this node is safe to place anywhere.
 :::
 

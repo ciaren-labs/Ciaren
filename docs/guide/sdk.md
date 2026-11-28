@@ -52,7 +52,7 @@ print(run["status"])  # "success" or "failed"
 (`list_flows`, `get_run`, etc.) work without a secret.
 :::
 
-## Sync client — `Ciaren`
+## Sync client: `Ciaren`
 
 ```python
 from ciaren_client import Ciaren
@@ -67,8 +67,8 @@ client = Ciaren(
 
 ::: info API token for network-exposed servers
 Ciaren is unauthenticated by default (local-first). If the server sets
-`CIAREN_API_TOKEN` — recommended whenever it's reachable outside loopback,
-e.g. the Docker image or behind a reverse proxy — every `/api/*` request
+`CIAREN_API_TOKEN` (recommended whenever it's reachable outside loopback,
+e.g. the Docker image or behind a reverse proxy), every `/api/*` request
 except `trigger()` must carry it, or the server returns `401`. Pass it as
 `api_token` and the client sends `Authorization: Bearer <token>` on every
 request. See [Advanced setup](/guide/advanced-setup) and
@@ -176,7 +176,7 @@ new run with a new id.
 new_run = client.retry_run("run-id")
 ```
 
-`cancel_run` requests cancellation of a running run — cooperatively at the
+`cancel_run` requests cancellation of a running run, cooperatively at the
 next node boundary, or by abandoning the worker in process mode.
 
 ```python
@@ -233,7 +233,7 @@ connection = client.create_connection(
 
 `list_settings`, `update_setting`, and `reset_setting` back the Settings
 page's allowlisted runtime configuration (unknown keys and secrets are not
-readable or writable through this API — see [Settings API](/api/settings)).
+readable or writable through this API; see [Settings API](/api/settings)).
 
 ```python
 settings = client.list_settings()
@@ -299,7 +299,7 @@ for entry in client.stream_logs("run-id"):
     print(f"[{entry['level']}] {entry['message']}")
 ```
 
-## Async client — `AsyncCiaren`
+## Async client: `AsyncCiaren`
 
 ```python
 from ciaren_client import AsyncCiaren
@@ -380,7 +380,7 @@ except httpx.HTTPStatusError as e:
 
 ## See also
 
-- [Webhook Trigger](/guide/webhook) — server-side setup for `trigger()`
-- [REST API](/api/rest-api) — endpoint overview behind the SDK
-- [REST API: Runs](/api/runs) — the underlying run endpoints
-- [Scheduling](/guide/scheduling) — cron-based automation without a caller
+- [Webhook Trigger](/guide/webhook): server-side setup for `trigger()`
+- [REST API](/api/rest-api): endpoint overview behind the SDK
+- [REST API: Runs](/api/runs): the underlying run endpoints
+- [Scheduling](/guide/scheduling): cron-based automation without a caller

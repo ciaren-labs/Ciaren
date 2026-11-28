@@ -4,7 +4,7 @@ description: The Assert value range data quality node (assertValueRange) fails o
 search: assert value range min max bounds data quality numeric validation contract
 ---
 
-# Assert value range — `assertValueRange`
+# Assert value range: `assertValueRange`
 
 Verify that every value in a numeric column falls within a declared range.
 
@@ -25,7 +25,7 @@ the run (`error` mode) or logs a warning and continues (`warn` mode).
 | `column` | string | Yes | Column to check |
 | `min` | number | Conditional | Lower bound (at least one of `min`/`max` required) |
 | `max` | number | Conditional | Upper bound (at least one of `min`/`max` required) |
-| `inclusive` | boolean | No | `true` (default) checks inclusive bounds (`>=`/`<=`); `false` checks strict bounds (`>`/`<`) on **both** ends — there's no way to make only one side strict |
+| `inclusive` | boolean | No | `true` (default) checks inclusive bounds (`>=`/`<=`); `false` checks strict bounds (`>`/`<`) on **both** ends; there's no way to make only one side strict |
 | `mode` | `"error"` \| `"warn"` | No | `"error"` (default) stops the run; `"warn"` continues and logs |
 
 You can set only `min` (no upper bound), only `max` (no lower bound), or both.
@@ -77,7 +77,7 @@ continues.
   Precede this node with [Drop nulls](./drop-nulls.md) or [Fill nulls](./fill-nulls.md)
   if that isn't what you want.
 - **`inclusive: false` means strict inequalities on both ends.** `min=0, max=100,
-  inclusive=false` passes values in `(0, 100)`, rejecting 0 and 100 themselves —
+  inclusive=false` passes values in `(0, 100)`, rejecting 0 and 100 themselves;
   there's no way to make just one bound strict.
 - Use [Filter rows](./filter-rows.md) if you want to *remove* out-of-range rows
   rather than assert they don't exist.

@@ -7,17 +7,17 @@ layout: doc
 
 # Machine Learning Quick Start
 
-Ciaren has nodes for the tabular ML lifecycle built in — clean → split → train
-with preprocessing → predict → evaluate — on the same drag-and-drop
+Ciaren has nodes for the tabular ML lifecycle built in (clean → split → train
+with preprocessing → predict → evaluate) on the same drag-and-drop
 canvas. Models are tracked with [MLflow](https://mlflow.org).
 
 This guide builds a churn classifier in about 10 minutes.
 
-![Ciaren editor — Drop Nulls and Remove Duplicates cleaning nodes feeding a Train/Test Split, Train Regressor, Predict, and Evaluate ML pipeline in the same flow](/screenshots/editor-clean-and-ml.png)
+![Ciaren editor: Drop Nulls and Remove Duplicates cleaning nodes feeding a Train/Test Split, Train Regressor, Predict, and Evaluate ML pipeline in the same flow](/screenshots/editor-clean-and-ml.png)
 
 ## Prerequisites
 
-None — a plain `pip install ciaren` already includes scikit-learn, MLflow, and
+None. A plain `pip install ciaren` already includes scikit-learn, MLflow, and
 joblib, so the **Machine Learning** palette is there from the start. The only
 optional piece is gradient boosting:
 
@@ -33,9 +33,9 @@ CIAREN_MLFLOW_TRACKING_URI=http://your-mlflow:5000   # or sqlite:///./mlflow.db
 ```
 
 …or edit the built-in **Local MLflow** connection in the **Connections** page
-(see below) — the connection is the source of truth and overrides the env var.
+(see below); the connection is the source of truth and overrides the env var.
 
-Check it's ready with `ciaren check` — you should see an `[ok] ml: enabled` line. If it isn't (or
+Check it's ready with `ciaren check`; you should see an `[ok] ml: enabled` line. If it isn't (or
 the **Machine Learning** palette section is missing), `CIAREN_ML_ENABLED` was
 probably set to `false`, or the install is broken/stripped-down.
 
@@ -47,17 +47,17 @@ like the Local Storage connection: click **Test connection** to verify the
 tracking store is reachable, or edit its **Tracking URI** to point at a remote
 server (`http://host:5000`), a SQLite store (`sqlite:///mlflow.db`), or another
 folder. Every training run and the **ML Models** page read the tracking URI from
-this connection, so changing it re-points MLflow everywhere — no restart needed.
+this connection, so changing it re-points MLflow everywhere, with no restart needed.
 
 :::tip Pointing Ciaren at an MLflow you already use
-Ciaren is **additive and non-destructive** toward a tracking store — it logs runs
+Ciaren is **additive and non-destructive** toward a tracking store: it logs runs
 under an experiment named `ciaren` and **never deletes experiments or runs**, and
 **Test connection** only reads (it lists one experiment). `ciaren init` likewise
 leaves an existing `mlruns` folder untouched rather than overwriting it. Two
 things still write into whatever store you point at, so on a **shared** MLflow be
 deliberate:
 
-- **Model registration** adds a version under the model **name you choose** — on a
+- **Model registration** adds a version under the model **name you choose**. On a
   shared registry, pick a unique or prefixed name so you don't append a version to
   someone else's model of the same name.
 - **Aliases** (`@production`, `@staging`) are set/cleared by name too, so an alias
@@ -134,22 +134,22 @@ in your own exported pipeline when you need them.
 
 ## Build the flow
 
-1. **Input** — drag a **File Input**, set File type to CSV, and pick your dataset
+1. **Input**: drag a **File Input**, set File type to CSV, and pick your dataset
    (it needs a target column, e.g. `churn`).
-2. **Train / Test Split** — connect the input. Set a **seed** (required for
+2. **Train / Test Split**: connect the input. Set a **seed** (required for
    reproducibility) and, for classification, stratify on your target.
-3. **Train Classifier** — connect the split's **train** output.
+3. **Train Classifier**: connect the split's **train** output.
    - Pick a **Model** (grouped by task). Random Forest is a solid default.
    - Choose the **Target column** (`churn`). Empty **Feature columns** uses every
      other column. For the [customer sample](/samples/ml-classification/customers.csv),
      choose `tenure`, `monthly_charges` and `support_calls`, leaving out the ID.
    - Tweak basic hyperparameters inline, or open **Advanced options** for the
      full set, tracking, and preprocessing.
-4. **Predict** — connect the split's **test** output to its data input, and the
+4. **Predict**: connect the split's **test** output to its data input, and the
    Train Classifier's **model** output (the purple wire) to its model input.
-5. **Evaluate** — connect Predict. Set the task type and the prediction column
+5. **Evaluate**: connect Predict. Set the task type and the prediction column
    (`prediction`); choose metrics or accept the defaults.
-6. **Output** — connect a **File Output** to Evaluate to save the metrics table.
+6. **Output**: connect a **File Output** to Evaluate to save the metrics table.
 
 :::tip Prefer to describe it?
 With a provider key set up, the [Flow assistant](./flow-assistant.md) can propose
@@ -168,7 +168,7 @@ model reference; blue wires are data.
 ### What travels on a model wire
 
 A model wire never carries the model itself. Train nodes persist the fitted
-estimator to **MLflow** and pass a small, typed **model reference** downstream —
+estimator to **MLflow** and pass a small, typed **model reference** downstream:
 the MLflow run/model URI plus the task, model type, target, and feature columns.
 That keeps flows serializable and reproducible, and it means loading a model
 uses URI validation and artifact-directory confinement for local files. These
@@ -179,7 +179,7 @@ registry alias URI like `models:/churn@production` directly in Predict's config.
 
 ### Models from plugins
 
-Plugins can contribute additional algorithms to the model picker — they appear
+Plugins can contribute additional algorithms to the model picker. They appear
 in the same dropdown, grouped by task, and train/log/export exactly like the
 built-ins (a warning shows if the plugin's library isn't installed). Plugins can
 also ship whole custom train nodes whose `model` output feeds Predict like any
@@ -205,7 +205,7 @@ training flow to create the model artifact used by Predict or registration.
 
 Run the flow, then open the run. The run detail page shows the full DAG with green checkmarks on every node and row counts at each step:
 
-![Running an ML flow — the DAG fills in green with per-node row counts, and selecting the Evaluate node surfaces accuracy, precision, recall and F1](/screenshots/run-ml-pipeline.gif)
+![Running an ML flow: the DAG fills in green with per-node row counts, and selecting the Evaluate node surfaces accuracy, precision, recall and F1](/screenshots/run-ml-pipeline.gif)
 
 Click the **Train Classifier** node to see its **Machine learning** panel:
 
@@ -220,7 +220,7 @@ Importance** (wire it to the model output) for an importance bar chart.
 ## Use a registered model in production
 
 Once a model is registered, a **Predict** node can reference it directly instead
-of a wired model — set its **Model URI** to the alias shown in the Register dialog,
+of a wired model: set its **Model URI** to the alias shown in the Register dialog,
 e.g. `models:/churn@production` (MLflow 3 uses `@alias`, not the old `/Stage`
 syntax), or a specific version like `models:/churn/1`. Re-pointing the alias to a
 new version in MLflow means scheduled prediction flows pick it up automatically,
@@ -231,26 +231,27 @@ no flow edits needed.
 The **Models** page (in the top nav, shown only when ML is enabled) is a
 dedicated view over everything MLflow tracked:
 
-![ML Models page — registered models with version cards, key metrics, production/staging aliases, and Flow+Run lineage links](/screenshots/models.png)
+![ML Models page: registered models with version cards, key metrics, production/staging aliases, and Flow+Run lineage links](/screenshots/models.png)
 
-- **Registered Models** — every registered model with its versions, aliases
+- **Registered Models**: every registered model with its versions, aliases
   (e.g. `@production`), key metrics, and **lineage links back to the Ciaren
   flow and run** that produced each version.
-- **Experiments** — a leaderboard of training runs per experiment, with the
+- **Experiments**: a leaderboard of training runs per experiment, with the
   best value in each metric column highlighted (RMSE/MAE treated as
   lower-is-better) so you can compare runs at a glance:
 
-![ML Models → Experiments tab — leaderboard of training runs ranked by metric, with the champion run highlighted by a trophy icon](/screenshots/models-experiments.png)
+![ML Models → Experiments tab: leaderboard of training runs ranked by metric, with the champion run highlighted by a trophy icon](/screenshots/models-experiments.png)
 
 ## Try the demo flows
 
 With ML enabled (the default), the built-in **Demo** project includes nine
-ready-to-run ML flows — the four tutorial flows above (*Iris — Quick
-Classifier*, *Iris — Train, Validate & Evaluate*, *House Prices — Regression*,
-*Iris — PCA Explore*) plus five more covering cross-validation, KNN with
-encoded features, feature selection, and clustering (*Iris — Logistic CV
-Report*, *Iris — KNN with Encoded Species*, *House Prices — Feature Selection*,
-*House Prices — Customer Segments*, *House Prices — PCA Model*). Boot with
+ready-to-run ML flows: the four tutorial flows above
+(`Iris — Quick Classifier`, `Iris — Train, Validate & Evaluate`,
+`House Prices — Regression`, `Iris — PCA Explore`) plus five more covering
+cross-validation, KNN with encoded features, feature selection, and clustering
+(`Iris — Logistic CV Report`, `Iris — KNN with Encoded Species`,
+`House Prices — Feature Selection`, `House Prices — Customer Segments`,
+`House Prices — PCA Model`). Boot with
 `ciaren serve --run-seed-flows` to run them all once on first start, so the
 Runs history and the Models page are populated out of the box.
 
@@ -266,6 +267,6 @@ Runs history and the Models page are populated out of the box.
 ## Next steps
 
 - [ML node reference](../transformations/machine-learning.md)
-- [Scheduling](./scheduling.md) — retrain on a cron schedule.
-- [Engines](./engines.md) — ML steps run on numpy; the rest of the flow keeps
+- [Scheduling](./scheduling.md): retrain on a cron schedule.
+- [Engines](./engines.md): ML steps run on numpy; the rest of the flow keeps
   its chosen engine.

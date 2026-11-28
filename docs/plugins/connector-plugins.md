@@ -7,17 +7,17 @@ search: plugin connector connectorruntime connectorspec rest api database storag
 # Connector Plugins
 
 A connector plugin adds a **data source or sink Ciaren doesn't support in
-core** — an internal REST API, a niche database, a proprietary warehouse, an
+core**: an internal REST API, a niche database, a proprietary warehouse, an
 object store. Once installed and approved:
 
 - it appears as a card on the **Connections** page (in a *From plugins*
   section, with a Plugin badge);
-- its connection form is **driven by your metadata** — the standard flags
+- its connection form is **driven by your metadata**: the standard flags
   (host/port, auth) plus any fields you declare in `config_schema`;
 - connections can be **tested**, and their tables/objects **listed**;
 - flows read it through the standard **SQL Input** node (sql-ish kinds) or
   **Storage Input** node (storage kind), and write through the matching output
-  nodes — Ciaren materializes frames to parquet snapshots exactly as it does
+  nodes. Ciaren materializes frames to parquet snapshots exactly as it does
   for built-in databases.
 
 This is the intended path for most new integrations. The open core keeps a small
@@ -27,7 +27,7 @@ connectors.
 
 ::: tip Generic HTTP APIs are already covered in core
 Ciaren ships a built-in [REST API connector](/guide/connections#web-apis) with
-auth, headers, pagination, and parsing options — you don't need a plugin to
+auth, headers, pagination, and parsing options, so you don't need a plugin to
 read a JSON/CSV API. Build a connector plugin when you need something the
 generic connector can't express: a proprietary wire protocol, a niche database
 driver, a SaaS product's specific API shape, or write support.
@@ -37,9 +37,9 @@ The code below sketches a minimal connector for an internal service; the
 [core REST API connector's source](https://github.com/ciaren-labs/Ciaren/blob/main/backend/app/connectors/rest_api.py)
 is a fuller reference for request handling, auth, and pagination patterns.
 
-![Add-connection dialog — plugin-contributed connectors appear in their own "From plugins" section with a Plugin badge](/screenshots/connection-add-dialog-plugins.png)
+![Add-connection dialog: plugin-contributed connectors appear in their own "From plugins" section with a Plugin badge](/screenshots/connection-add-dialog-plugins.png)
 
-![A plugin connector's connection form — standard auth fields plus fields rendered from the connector's config_schema](/screenshots/connection-form-plugin-connector.png)
+![A plugin connector's connection form: standard auth fields plus fields rendered from the connector's config_schema](/screenshots/connection-form-plugin-connector.png)
 
 ## The two halves: spec + runtime
 
@@ -58,7 +58,7 @@ class InventoryRuntime(ConnectorRuntime):
     def list_tables(self, config) -> list[dict]:
         return [{"name": t, "schema": None, "row_count": None} for t in ("stock", "warehouses")]
 
-    def read(self, config, options):     # REQUIRED — returns a pandas DataFrame
+    def read(self, config, options):     # REQUIRED: returns a pandas DataFrame
         table = options.get("table") or options.get("path")
         ...
 
@@ -96,8 +96,8 @@ config = {
 }
 ```
 
-`options` on `read`/`write` carries the flow node's config — `mode`/`table`/
-`schema`/`query` from a SQL node, `path`/`format` from a storage node — plus
+`options` on `read`/`write` carries the flow node's config (`mode`/`table`/
+`schema`/`query` from a SQL node, `path`/`format` from a storage node), plus
 `limit` for bounded preview reads (apply it if your source can, Ciaren enforces
 it afterwards regardless).
 
@@ -107,10 +107,10 @@ it afterwards regardless).
 | --- | --- | --- | --- |
 | `"sql"`, `"api"`, anything not below | Databases (SQL nodes) | **SQL Input** (`list_tables` + `read`) | **SQL Output** (`write`) |
 | `"storage"` | Storage nodes | **Storage Input** (`list_objects` + `read`) | **Storage Output** (`write`) |
-| `"mlflow"` | Experiment tracking | — | — |
+| `"mlflow"` | Experiment tracking | n/a | n/a |
 
 Only `read` is required. Optional methods you don't implement surface in the
-UI/API as a clear *"not supported by this connector"* message — never a 500.
+UI/API as a clear *"not supported by this connector"* message, never a 500.
 
 ::: tip Flow assistant
 The [flow assistant](/guide/flow-assistant) never adds or configures SQL or Storage
@@ -125,13 +125,13 @@ connection stores the *name* of an environment variable; the resolved value is
 passed into your runtime's `config["password"]` for the duration of one call.
 Never persist it. If you need more than one secret, take env-var *names* as
 `config_schema` fields (mark them `"secret": true` so they render masked) and
-resolve them with `os.environ` yourself — document that clearly.
+resolve them with `os.environ` yourself, and document that clearly.
 
 ## Security model
 
 - Your runtime only becomes reachable after the user **approved** the plugin
   and granted its manifest permissions (`network`, `credentials`,
-  `database_access`, …) — gated plugins are never even imported.
+  `database_access`, …); gated plugins are never even imported.
 - The host runs its **SSRF guard** on the connection's `host` field before
   invoking your runtime when `CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS=true` (it is
   off by default), the same guard the core connectors use.
@@ -139,7 +139,7 @@ resolve them with `os.environ` yourself — document that clearly.
   a broken plugin can't crash the connections API.
 
 Remember the honest boundary: permissions are a **disclosure and gating
-mechanism**, not a sandbox — approved plugin code runs with the server's
+mechanism**, not a sandbox: approved plugin code runs with the server's
 access. See [Plugin Security & Permissions](/security/plugin-security).
 
 ## When to open an issue
@@ -165,7 +165,7 @@ built-in [REST API connector](/guide/connections#web-apis) first.
 
 ## See also
 
-- [ML Model Plugins](/plugins/ml-model-plugins) — the other big executable extension point
-- [Plugin API Reference](/plugins/api-reference) — `ConnectorRuntime`, `ConnectorSpec`, `ConfigFieldSpec`
-- [Connections guide](/guide/connections) — connections from a user's perspective
-- [Packaging & Distribution](/plugins/packaging-and-distribution) — ship it signed
+- [ML Model Plugins](/plugins/ml-model-plugins): the other big executable extension point
+- [Plugin API Reference](/plugins/api-reference): `ConnectorRuntime`, `ConnectorSpec`, `ConfigFieldSpec`
+- [Connections guide](/guide/connections): connections from a user's perspective
+- [Packaging & Distribution](/plugins/packaging-and-distribution): ship it signed

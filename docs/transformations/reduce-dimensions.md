@@ -7,7 +7,7 @@ search:
   reduce dimensions PCA principal components explained variance prefix seed
 ---
 
-# Reduce Dimensions — `reduceDimensions`
+# Reduce Dimensions: `reduceDimensions`
 
 Compress selected numeric features into principal components for exploration.
 

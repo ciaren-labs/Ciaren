@@ -9,7 +9,7 @@ search: troubleshooting help issues database cors port modules pandas export spl
 Common issues when running Ciaren. For broader questions, see the [FAQ](/faq).
 
 :::tip
-Run `ciaren check` to validate your environment in one shot — it reports a
+Run `ciaren check` to validate your environment in one shot: it reports a
 non-writable data dir, a non-async database URL, an unreachable database, and the
 available engines.
 :::
@@ -47,8 +47,8 @@ backend runs elsewhere, point the proxy at it:
 VITE_API_TARGET=http://localhost:8001 npm run dev
 ```
 
-If the frontend port `5173` is taken, change it with `VITE_PORT=3000 npm run dev`
-— and remember to add the new origin to `CIAREN_CORS_ORIGINS`.
+If the frontend port `5173` is taken, change it with `VITE_PORT=3000 npm run dev`.
+Remember to add the new origin to `CIAREN_CORS_ORIGINS`.
 
 ## A scheduled flow stopped running
 
@@ -212,14 +212,14 @@ Fix it either way:
 
   Reopen your terminal, then reinstall. See the
   [pip long-paths note](https://pip.pypa.io/warnings/enable-long-paths).
-- **Or install into a shorter path** — create the virtual environment close to
+- **Or install into a shorter path**: create the virtual environment close to
   the drive root (for example `C:\ciaren\.venv`) instead of a deeply nested
   directory.
 
 ## ML training succeeds but the model isn't tracked (Windows)
 
 A training run finishes **green**, its metrics show up, but the node's **model
-URI** and **MLflow run id** are blank — and a downstream **Predict** or **Feature
+URI** and **MLflow run id** are blank, and a downstream **Predict** or **Feature
 Importance** node then fails because there's no model to load. The server log
 shows a warning like:
 
@@ -233,18 +233,18 @@ at **run time**: MLflow writes artifacts under your tracking directory
 (`CIAREN_MLFLOW_TRACKING_URI`, default `./mlruns` inside the working directory),
 and its nested `mlruns/<exp>/<run>/models/...` layout can push the full path over
 the limit when Ciaren runs from a deeply nested folder. Training itself is
-in-memory, so it still succeeds — only the logging step fails, which is why the
+in-memory, so it still succeeds; only the logging step fails, which is why the
 run is green but untracked.
 
 `ciaren check` catches this ahead of time: when the tracking store is a local
-folder and long paths are off, it prints an `ml_path` line — `[warn]` (with the
+folder and long paths are off, it prints an `ml_path` line: `[warn]` (with the
 fix) if the path is long enough to be at risk, `[ok]` otherwise.
 
 Fix it either way:
 
-- **Enable long paths** (recommended, one-time) — the same
+- **Enable long paths** (recommended, one-time): the same
   `LongPathsEnabled` registry setting shown in the install section above.
-- **Point the tracking store somewhere short** — set an absolute, shallow
+- **Point the tracking store somewhere short**: set an absolute, shallow
   `CIAREN_MLFLOW_TRACKING_URI` (for example `CIAREN_MLFLOW_TRACKING_URI=C:\mlruns`),
   or run Ciaren from a directory close to the drive root. You can also edit the
   **Local MLflow** connection's Tracking URI in the **Connections** page.

@@ -16,16 +16,16 @@ search: api transformations list preview node types sample
 `?category=ml` narrows the list) from
 [`app/engine/registry.py`](https://github.com/ciaren-labs/Ciaren/blob/main/backend/app/engine/registry.py).
 `POST /api/transformations/preview` runs one node's config on a sample of a
-dataset (`{"type", "dataset_id", "config"}`) — this powers the editor's live preview without saving a run.
+dataset (`{"type", "dataset_id", "config"}`); this powers the editor's live preview without saving a run.
 
 :::tip Full node metadata
 `GET /api/transformations` returns only type names. For the complete node catalog
-(labels, categories, handles, default config — including plugin-contributed
+(labels, categories, handles, default config, including plugin-contributed
 nodes), use [`GET /api/catalog/nodes`](./catalog.md).
 :::
 
 ## See also
 
-- [Catalog & Plugins API](./catalog.md) — full node metadata + plugin introspection
-- [Transformations Reference](/transformations/overview) — every node and its config
+- [Catalog & Plugins API](./catalog.md): full node metadata + plugin introspection
+- [Transformations Reference](/transformations/overview): every node and its config
 - [Flows API](./flows.md)

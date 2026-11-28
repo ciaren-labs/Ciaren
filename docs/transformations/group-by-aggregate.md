@@ -4,7 +4,7 @@ search: group by aggregate sum mean count min max median nunique std var first l
 description: Group Ciaren rows by keys and compute sums, counts or other aggregates. Understand output fields and order with pandas and Polars exports.
 ---
 
-# Group by + aggregate — `groupByAggregate`
+# Group by + aggregate: `groupByAggregate`
 
 Group rows and compute aggregates.
 
@@ -66,7 +66,7 @@ df_2 = df_1.group_by('region', maintain_order=True).agg(pl.col('amount').sum())
 ## Tips & common mistakes
 
 - **The result has one row per group**; non-grouped, non-aggregated columns are
-  dropped — list everything you need under `aggregations`.
+  dropped, so list everything you need under `aggregations`.
 - `count` counts non-null values in the column; `nunique` counts distinct values.
 - To reshape grouped results into a matrix, use [Pivot](./pivot.md).
 

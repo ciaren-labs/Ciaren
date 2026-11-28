@@ -11,11 +11,11 @@ Input and five legacy single-format file inputs), **66 transformation nodes** fo
 cleaning, reshaping, combining, validating, charting, analytics, and scripting
 data, and 6 output nodes (File Output, SQL Output, Storage Output and three
 legacy single-format file outputs). Each node maps to one clear dataframe
-operation and contributes to the exported Python — in the **pandas**, **polars**,
+operation and contributes to the exported Python, in the **pandas**, **polars**,
 or **lazy polars** version.
 
 This page is the map. **Each node also has its own reference page** with use
-cases, full configuration, generated code, and tips — follow the links below or
+cases, full configuration, generated code, and tips. Follow the links below or
 use the sidebar.
 
 ::: info Source of truth
@@ -50,7 +50,7 @@ a single input handle (`in`) and output handle (`out`). Two are special:
 - **[Union / Concat](./union-concat.md)** accepts any number of inputs.
 
 A minimal complete pipeline always starts with at least one **Input** node and
-ends with at least one **Output** node — or a terminal that persists a result on
+ends with at least one **Output** node, or a terminal that persists a result on
 its own, like an ML train node or a [chart node](./charts.md). Everything in
 between is optional cleaning and transformation.
 
@@ -139,7 +139,7 @@ runtime behavior.
 | Join takes two inputs at a time | Chain multiple join nodes |
 | `rank`/`dense_rank` rank by a single order column | Pre-sort, or use a calculated key |
 | `calculatedColumn` evaluates arithmetic expressions | For complex logic, use [Conditional column](./conditional-column.md), [Python transform](./python-transform.md), or export and edit the Python |
-| `pythonTransform` scripts run without sandboxing | Ciaren is local-first — only run scripts from sources you trust |
+| `pythonTransform` scripts run without sandboxing | Ciaren is local-first; only run scripts from sources you trust |
 
 ## Custom transformations
 
@@ -153,6 +153,6 @@ and `to_polars_code`, and is registered in `app/engine/registry.py` with tests.
 
 ## Next steps
 
-- [Examples](/examples/sales-analysis) — sample workflows end to end
-- [Engines](/guide/engines) — polars vs. pandas and code export
-- [REST API](/api/rest-api) — driving flows programmatically
+- [Examples](/examples/sales-analysis): sample workflows end to end
+- [Engines](/guide/engines): polars vs. pandas and code export
+- [REST API](/api/rest-api): driving flows programmatically

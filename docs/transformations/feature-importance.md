@@ -4,7 +4,7 @@ description: "Rank a trained model's features in Ciaren by tree importances or l
 search: feature importance coefficients ranking top n trained model machine learning
 ---
 
-# Feature Importance — `featureImportance`
+# Feature Importance: `featureImportance`
 
 Inspect which features a trained tree or linear model uses most.
 

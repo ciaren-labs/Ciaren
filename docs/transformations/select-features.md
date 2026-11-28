@@ -8,7 +8,7 @@ search:
   target
 ---
 
-# Select Features — `selectFeatures`
+# Select Features: `selectFeatures`
 
 Remove numeric fields using variance, correlation or relevance to a target.
 

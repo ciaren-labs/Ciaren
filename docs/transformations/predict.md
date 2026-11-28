@@ -4,7 +4,7 @@ description: "Score held-out rows in Ciaren with a trained machine learning mode
 search: predict score inference probabilities trained model batch machine learning
 ---
 
-# Predict — `mlPredict`
+# Predict: `mlPredict`
 
 Add predictions to new rows while keeping their original columns and order.
 

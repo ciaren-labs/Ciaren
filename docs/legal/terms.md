@@ -58,17 +58,17 @@ availability, data integrity, or fitness for production use**. In particular:
 
 You are responsible for reviewing, testing, and securing any deployment of
 Ciaren, for the pipelines you build with it, and for the data you process
-through it. Nothing on this site — including documentation, examples, and
-security pages — is a certification, guarantee, or professional advice of any
+through it. Nothing on this site (including documentation, examples, and
+security pages) is a certification, guarantee, or professional advice of any
 kind.
 
 ## Limitation of liability
 
 To the maximum extent permitted by applicable law, the authors, maintainers,
 and contributors of Ciaren shall not be liable for any claim, damages, or other
-liability — including any direct, indirect, incidental, special, exemplary, or
-consequential damages, loss of data, loss of profits, or business interruption
-— arising from the use of this website or the software, even if advised of the
+liability (including any direct, indirect, incidental, special, exemplary, or
+consequential damages, loss of data, loss of profits, or business interruption)
+arising from the use of this website or the software, even if advised of the
 possibility of such damage.
 
 ## Website content

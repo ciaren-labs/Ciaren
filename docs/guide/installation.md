@@ -26,10 +26,10 @@ Every install of release 0.4.0 or later. See
 
 | Install method | You need |
 | --- | --- |
-| [PyPI package](#recommended-pypi-package) (recommended) | **Python 3.12+** — [Download Python](https://www.python.org/downloads/) |
+| [PyPI package](#recommended-pypi-package) (recommended) | **Python 3.12+** ([Download Python](https://www.python.org/downloads/)) |
 | [Docker](#alternative-docker) | **Docker** with Compose, and **Git** to clone the repository |
 | [GitHub Codespaces](#no-install-github-codespaces) | A **GitHub account**; nothing installed locally |
-| [From source](#run-from-source) | **Python 3.12+**, **Node.js 22.22.2+ (22.x), 24.15.0+ (24.x), or 26+** for the frontend — [Download Node.js](https://nodejs.org/en/download) — and **Git** — [Download Git](https://git-scm.com/) |
+| [From source](#run-from-source) | **Python 3.12+**, **Node.js 22.22.2+ (22.x), 24.15.0+ (24.x), or 26+** for the frontend ([Download Node.js](https://nodejs.org/en/download)), and **Git** ([Download Git](https://git-scm.com/)) |
 
 A database is **optional**: SQLite is the zero-setup default. PostgreSQL / MySQL
 are supported via an async driver.
@@ -178,7 +178,7 @@ Demo project; use `ciaren serve --no-demo` if you want an empty workspace.
 
 :::tip Database connectors are optional
 The core install stays lightweight. To use external databases from SQL Input /
-SQL Output nodes, install the matching connector extra — e.g.
+SQL Output nodes, install the matching connector extra, e.g.
 `pip install "ciaren[mysql]"`, or grab the connector set with
 `pip install "ciaren[all]"`. From a source checkout, use the editable form:
 `pip install -e ".[mysql]"`. These connector extras are separate from the async
@@ -188,7 +188,7 @@ database on MySQL, install `aiomysql` and use a `mysql+aiomysql://` URL. See
 :::
 
 :::tip ciaren serve vs. uvicorn
-`ciaren serve` is the recommended entry point — it boots the API and the
+`ciaren serve` is the recommended entry point: it boots the API and the
 background scheduler together. It accepts flags like `--port`, `--reload`,
 `--db-url`, `--engine`, and `--no-scheduler`. See the
 [CLI reference](/guide/cli) for all of them. (Under the hood it runs the same
@@ -233,7 +233,7 @@ cd ../backend && ciaren serve  # banner: "Open the app: http://localhost:8055"
 :::
 
 :::tip Machine Learning is built in
-The ML nodes (Train / Predict / Evaluate …) are part of the base install — no
+The ML nodes (Train / Predict / Evaluate …) are part of the base install, with no
 extra needed. `ciaren init` enables the feature and provisions a local MLflow
 store by default (`CIAREN_ML_ENABLED=true` in `.env`).
 
@@ -310,7 +310,7 @@ cd backend
 ciaren init        # writes a commented starter .env
 ```
 
-What `ciaren init` actually writes (abbreviated — see the
+What `ciaren init` actually writes (abbreviated; see the
 [CLI reference](/guide/cli#environment-variables) for every variable and its
 default):
 
@@ -355,12 +355,12 @@ alternate databases, execution tuning, and production deployment, see
 
 :::warning Async driver required
 The app runs on async SQLAlchemy. A plain `sqlite://`, `postgresql://`, or
-`mysql://` URL will fail — always use the async variant (`sqlite+aiosqlite://`,
+`mysql://` URL will fail. Always use the async variant (`sqlite+aiosqlite://`,
 `postgresql+asyncpg://`, `mysql+aiomysql://`).
 :::
 
 :::warning Don't commit `.env`
-Keep secrets out of version control — `.env` is already in `.gitignore`.
+Keep secrets out of version control; `.env` is already in `.gitignore`.
 :::
 
 When no `.env` is present, the backend defaults to
@@ -370,7 +370,7 @@ When no `.env` is present, the backend defaults to
 
 ### SQLite (default)
 
-SQLite requires no setup — it uses a local file (`ciaren.db`), and the schema
+SQLite requires no setup: it uses a local file (`ciaren.db`), and the schema
 is created automatically the first time the backend starts. Tests run against
 in-memory SQLite regardless of `DATABASE_URL`.
 
@@ -462,8 +462,8 @@ CIAREN_CORS_ORIGINS=["http://localhost:5173"]
 ## Need Help?
 
 - **[Troubleshooting Guide](/guide/troubleshooting)**
-- **[GitHub Issues](https://github.com/ciaren-labs/Ciaren/issues)** — report bugs
-- **[GitHub Discussions](https://github.com/ciaren-labs/Ciaren/discussions)** — ask questions
+- **[GitHub Issues](https://github.com/ciaren-labs/Ciaren/issues)**: report bugs
+- **[GitHub Discussions](https://github.com/ciaren-labs/Ciaren/discussions)**: ask questions
 
 ## Next Step
 

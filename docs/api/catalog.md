@@ -7,7 +7,7 @@ search: api catalog nodes connectors categories plugins diagnostics extension
 # Catalog & Plugins API
 
 The **catalog** is the backend's description of every node, connector, and
-category the editor can render — sourced from the open core and any
+category the editor can render, sourced from the open core and any
 installed plugins. The visual editor's palette is built from it, so a plugin that
 contributes a node makes it appear without a frontend rebuild.
 
@@ -65,13 +65,13 @@ Introspection **and** management of installed plugins.
 
 Each plugin reports a `status`:
 
-- `loaded` — running; its nodes/connectors are in the catalog.
-- `disabled` — the user turned it off; not loaded.
-- `needs_permissions` — it declares permissions that haven't been granted, so its
+- `loaded`: running; its nodes/connectors are in the catalog.
+- `disabled`: the user turned it off; not loaded.
+- `needs_permissions`: it declares permissions that haven't been granted, so its
   code is **not imported** until you approve them (`missing_permissions` lists
-  which). This is the trust/UX boundary — see
+  which). This is the trust/UX boundary; see
   [plugin security](/security/plugin-security).
-- `needs_license` — permissions are granted but the plugin requires a paid
+- `needs_license`: permissions are granted but the plugin requires a paid
   license that isn't active; activate one via `POST /api/plugins/{id}/license`.
 
 Plugins are discovered via the `ciaren.plugins` entry-point group and local
@@ -103,7 +103,7 @@ local marketplace JSON.
 
 ## See also
 
-- [Writing a plugin](/plugins/writing-a-plugin) — build and register one
-- [Plugin manifest](/specs/plugin-manifest) — the manifest contract
-- [`.flow` format](/specs/flow-format) — the versioned flow document
+- [Writing a plugin](/plugins/writing-a-plugin): build and register one
+- [Plugin manifest](/specs/plugin-manifest): the manifest contract
+- [`.flow` format](/specs/flow-format): the versioned flow document
 - [Transformations API](./transformations.md)

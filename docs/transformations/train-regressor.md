@@ -4,7 +4,7 @@ description: "Train regression models in Ciaren with fitted preprocessing and ML
 search: train regressor regression model fit mlflow sklearn scikit-learn preprocessing
 ---
 
-# Train Regressor — `mlTrainRegressor`
+# Train Regressor: `mlTrainRegressor`
 
 Fit a final regression model to predict a numeric target.
 

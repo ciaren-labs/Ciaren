@@ -43,7 +43,7 @@ function choose(granted: boolean) {
     >
       <p class="cookie-banner-text">
         Mind if we count your visit? Anonymous analytics help us see which
-        docs pages are useful — no ads, nothing sold or shared.
+        docs pages are useful. No ads, nothing sold or shared.
         <a :href="withBase('/legal/privacy')">Privacy policy</a>
       </p>
       <div class="cookie-banner-actions">

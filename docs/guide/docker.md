@@ -15,7 +15,7 @@ data persistence, and zero Node.js or Python tooling required on the host.
 
 - [Docker Desktop](https://docs.docker.com/get-started/get-docker/) 24+ (or Docker Engine
   - Docker Compose v2)
-- No other dependencies — the image includes Python 3.13, all backend packages,
+- No other dependencies: the image includes Python 3.13, all backend packages,
   and the pre-built frontend
 
 ## Quick start
@@ -25,7 +25,7 @@ data persistence, and zero Node.js or Python tooling required on the host.
 git clone https://github.com/ciaren-labs/Ciaren.git
 cd Ciaren
 
-# build and start (SQLite, no extras — takes ~3 min on first build)
+# build and start (SQLite, no extras; takes ~3 min on first build)
 docker compose up --build
 ```
 
@@ -42,7 +42,7 @@ the server starts, so the initial boot takes a few extra seconds.
 | ----------------------- | --------- |
 | `/app/` | Ciaren source + virtual environment (`/app/.venv/`) |
 | `/app/app/web/` | Built React frontend (served by FastAPI at runtime) |
-| `/data/` | **Persistent volume** — SQLite DB, uploads, run outputs, MLflow |
+| `/data/` | **Persistent volume**: SQLite DB, uploads, run outputs, MLflow |
 
 The `/data` volume is the only path that changes at runtime. Mount it as a
 named volume (default) or a bind-mount to control where data lives on the host.
@@ -51,7 +51,7 @@ named volume (default) or a bind-mount to control where data lives on the host.
 The image sets `CIAREN_MLFLOW_TRACKING_URI=/data/mlruns` by default so trained
 models and run history survive container recreation. If you override this
 variable, use an **absolute path under `/data`** (or a remote tracking server
-URI) — a relative path resolves against the container's working directory
+URI). A relative path resolves against the container's working directory
 (`/app`), which is *not* part of the `/data` volume and is discarded the next
 time the container is recreated.
 :::
@@ -63,7 +63,7 @@ Every `CIAREN_*` setting can be passed as an environment variable. The
 with sensible defaults, so you can override without editing the file:
 
 ```bash
-# examples — pass on the command line
+# examples: pass on the command line
 CIAREN_DEFAULT_ENGINE=pandas docker compose up
 CIAREN_MAX_UPLOAD_SIZE_MB=500 docker compose up
 CIAREN_SCHEDULER_ENABLED=false docker compose up
@@ -112,22 +112,22 @@ variables, the other providers and the data that leaves the server are in
 Extras are installed at **build time** via the `EXTRAS` build argument. Pass a
 comma-separated list:
 
-scikit-learn, MLflow, and joblib ship in every image — the ML nodes work with
+scikit-learn, MLflow, and joblib ship in every image, so the ML nodes work with
 no extra. `EXTRAS` only adds:
 
 | Extra | Adds |
 | ------- | ------ |
-| `ml` | XGBoost, LightGBM — extra gradient-boosting model choices |
-| `postgres` | asyncpg + psycopg — PostgreSQL support |
-| `mysql` | pymysql — MySQL SQL-node connector support |
-| `mongo` | pymongo — MongoDB support |
-| `mssql` | pyodbc — MSSQL support *(also installs the `unixodbc` driver manager and Microsoft's `msodbcsql18` driver)* |
-| `duckdb` | duckdb — DuckDB support |
-| `snowflake` | snowflake-sqlalchemy — Snowflake support |
-| `s3` | boto3 — AWS S3 storage connections |
-| `gcs` | google-cloud-storage — Google Cloud Storage connections |
-| `azure` | azure-storage-blob — Azure Blob Storage connections |
-| `signing` | cryptography — verify plugin package signatures instead of skipping them |
+| `ml` | XGBoost, LightGBM: extra gradient-boosting model choices |
+| `postgres` | asyncpg + psycopg: PostgreSQL support |
+| `mysql` | pymysql: MySQL SQL-node connector support |
+| `mongo` | pymongo: MongoDB support |
+| `mssql` | pyodbc: MSSQL support *(also installs the `unixodbc` driver manager and Microsoft's `msodbcsql18` driver)* |
+| `duckdb` | duckdb: DuckDB support |
+| `snowflake` | snowflake-sqlalchemy: Snowflake support |
+| `s3` | boto3: AWS S3 storage connections |
+| `gcs` | google-cloud-storage: Google Cloud Storage connections |
+| `azure` | azure-storage-blob: Azure Blob Storage connections |
+| `signing` | cryptography: verify plugin package signatures instead of skipping them |
 | `all-connectors` | postgres + mysql + mongo + mssql + duckdb + snowflake + s3 + gcs + azure |
 | `all` | alias for `all-connectors` (same set of packages) |
 
@@ -249,19 +249,19 @@ docker build --build-arg EXTRAS=ml,postgres -t ciaren:full .
 
 ## Production checklist
 
-- **Set `CIAREN_ENVIRONMENT=production`** — already the default in
+- **Set `CIAREN_ENVIRONMENT=production`**: already the default in
   `docker-compose.yml`; disables debug output and activates the `db reset`
   guard (`ciaren db reset` then refuses to run unless `--force` is also passed).
-- **Mount `/data` as a named volume or bind-mount** — so data survives
+- **Mount `/data` as a named volume or bind-mount**, so data survives
   container replacement.
 - **Set `CIAREN_CORS_ORIGINS`** if your frontend and API are on different
   origins (unnecessary when both are served from the same port).
-- **Pin the image tag** — build with a version tag such as
+- **Pin the image tag**: build with a version tag such as
   `docker build -t ciaren:0.4.1 .` and use it, rather than `latest`, in
   production compose files.
 - **Run behind a reverse proxy** (nginx, Caddy, Traefik) for TLS and
   compression. The image does not include TLS termination.
-- **Back up `/data`** regularly — it contains the database and all uploaded
+- **Back up `/data`** regularly; it contains the database and all uploaded
   files.
 
 ## Image size notes
@@ -274,7 +274,7 @@ in the final layer:
   MLflow, and joblib in the base image
 
 To further reduce size, avoid installing extras you don't need. The `ml` extra
-now only adds XGBoost and LightGBM, so its footprint is smaller than before —
+now only adds XGBoost and LightGBM, so its footprint is smaller than before;
 the base image itself is correspondingly larger since core ML libraries moved
 into it.
 
@@ -303,7 +303,7 @@ probe so a hung process is restarted without being masked by a transient DB blip
 ### ML nodes not visible
 
 The base image already includes scikit-learn, MLflow, and joblib, so the ML
-nodes only go missing if `CIAREN_ML_ENABLED=false` — or the image is somehow
+nodes only go missing if `CIAREN_ML_ENABLED=false`, or the image is somehow
 broken/stripped-down. XGBoost/LightGBM model *choices* specifically need the
 `ml` extra baked in at build time. Verify with:
 
@@ -312,7 +312,7 @@ docker compose exec ciaren ciaren check
 ```
 
 A `[warn] ml: ...` line means either `CIAREN_ML_ENABLED` is off, or the image
-wasn't built normally — rebuild without a custom `--no-deps`-style override.
+wasn't built normally. Rebuild without a custom `--no-deps`-style override.
 Missing XGBoost/LightGBM specifically means rebuild with `EXTRAS=ml`.
 
 ### Trained models / MLflow run history disappeared after a redeploy
@@ -327,7 +327,7 @@ external MLflow tracking server) and re-train.
 ### SQL Server connection fails with "no default driver specified"
 
 The image only ships the `msodbcsql18` driver when built with `EXTRAS=mssql`
-(or `all-connectors`/`all`) — `unixodbc` alone is just the driver manager, with
+(or `all-connectors`/`all`); `unixodbc` alone is just the driver manager, with
 nothing registered in it. Rebuild with the extra:
 
 ```bash
@@ -342,5 +342,5 @@ CIAREN_PORT=9001 docker compose up
 
 ## See also
 
-- [CLI Reference](./cli.md) — all `ciaren` sub-commands and flags
-- [Advanced Setup](./advanced-setup.md) — environment variables, database config
+- [CLI Reference](./cli.md): all `ciaren` sub-commands and flags
+- [Advanced Setup](./advanced-setup.md): environment variables, database config

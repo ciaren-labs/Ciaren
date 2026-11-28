@@ -6,7 +6,7 @@ search: output csv tsv excel parquet json jsonl text write save result dataset f
 
 # File output
 
-Write the upstream frame to a file. This is usually the last node in a pipeline —
+Write the upstream frame to a file. This is usually the last node in a pipeline:
 the terminal step that produces a downloadable, versionable dataset.
 
 The single **File Output** node replaces the old per-format output nodes: pick the
@@ -202,7 +202,7 @@ df_source.write_csv('result.txt', include_header=False, separator='\t')
 
 ## See also
 
-- [SQL output](./sql-output.md) — write to a database table instead of a file
-- [Storage output](./storage-output.md) — write to S3 / GCS / Azure Blob
+- [SQL output](./sql-output.md): write to a database table instead of a file
+- [Storage output](./storage-output.md): write to S3 / GCS / Azure Blob
 - [Projects & Runs](/guide/projects-and-runs)
 - Recipe: [Convert Excel to Parquet](/recipes/convert-excel-to-parquet)

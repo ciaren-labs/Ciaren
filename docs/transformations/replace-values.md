@@ -4,7 +4,7 @@ search: replace values substitute regex find to_replace value
 description: Replace exact values or regex matches in a Ciaren column. Configure substitutions and see matching pandas and Polars code examples.
 ---
 
-# Replace values — `replaceValues`
+# Replace values: `replaceValues`
 
 Substitute values in a column.
 

@@ -4,7 +4,7 @@ description: "Fit clustering models in Ciaren and save them to MLflow. Learn mod
 search: train clustering kmeans k-means cluster model mlflow unsupervised
 ---
 
-# Train Clustering — `mlTrainClustering`
+# Train Clustering: `mlTrainClustering`
 
 Fit and save an unsupervised clustering model.
 

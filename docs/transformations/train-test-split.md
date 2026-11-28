@@ -6,7 +6,7 @@ description:
 search: train test split holdout seed stratify classification evaluation sklearn
 ---
 
-# Train / Test Split — `trainTestSplit`
+# Train / Test Split: `trainTestSplit`
 
 Reserve separate rows for training and evaluation before fitting a model.
 

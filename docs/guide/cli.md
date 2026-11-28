@@ -7,7 +7,7 @@ search: cli ciaren serve init info check command env variables flags
 # CLI Reference
 
 Installing Ciaren (`pip install ciaren`, or `pip install -e .` from a
-source checkout) exposes a `ciaren` command — the
+source checkout) exposes a `ciaren` command, the
 setup surface for running and configuring Ciaren. It uses only the standard
 library, so there's nothing extra to install.
 
@@ -33,15 +33,15 @@ ciaren serve --no-scheduler
 | `--host` | `127.0.0.1` | Bind host |
 | `--port` | `8055` | Bind port |
 | `--reload` | off | Auto-reload on code changes (development only) |
-| `--db-url` | — | Async database URL; overrides `CIAREN_DATABASE_URL` |
-| `--data-dir` | — | Uploads/outputs directory; overrides `CIAREN_DATA_DIR` |
-| `--engine` | — | Default engine `polars` \| `pandas`; overrides `CIAREN_DEFAULT_ENGINE` |
-| `--execution-mode` | — | `thread` \| `process`; overrides `CIAREN_EXECUTION_MODE` |
-| `--log-level` | — | uvicorn log level (`critical`…`trace`) |
+| `--db-url` | None | Async database URL; overrides `CIAREN_DATABASE_URL` |
+| `--data-dir` | None | Uploads/outputs directory; overrides `CIAREN_DATA_DIR` |
+| `--engine` | None | Default engine `polars` \| `pandas`; overrides `CIAREN_DEFAULT_ENGINE` |
+| `--execution-mode` | None | `thread` \| `process`; overrides `CIAREN_EXECUTION_MODE` |
+| `--log-level` | None | uvicorn log level (`critical`…`trace`) |
 | `--no-scheduler` | off | Start the API without the background scheduler |
 | `--no-demo` | off | Skip seeding the built-in Demo project on first boot |
 | `--run-seed-flows` | off | Run every newly seeded demo flow once after first-boot seeding |
-| `--env-file` | — | Load environment variables from this file before resolving settings |
+| `--env-file` | None | Load environment variables from this file before resolving settings |
 
 Flags are translated into the matching environment variables before the app is
 imported, so they take precedence over your `.env`.
@@ -101,7 +101,7 @@ Ciaren resolved configuration:
 
 ## `ciaren check`
 
-Validate the environment and exit non-zero on failure — useful in setup scripts
+Validate the environment and exit non-zero on failure, useful in setup scripts
 and CI. It checks that:
 
 - the data directory is writable,
@@ -109,7 +109,7 @@ and CI. It checks that:
 - the database is reachable,
 - the dataframe engines are importable, and
 - (Windows) the MLflow tracking path is short enough to log models under the
-  260-character path limit — see the `ml_path` line below.
+  260-character path limit; see the `ml_path` line below.
 
 ```bash
 ciaren check
@@ -129,7 +129,7 @@ All checks passed.
 On Windows without long-path support, a deeply nested `mlruns` directory can push
 MLflow's model-artifact paths past the legacy 260-character limit, so training
 runs finish green but the model comes back **untracked**. When the tracking store
-is a local folder, `ciaren check` adds an `ml_path` line — `[ok]` when the path
+is a local folder, `ciaren check` adds an `ml_path` line: `[ok]` when the path
 has room, or a non-fatal `[warn]` telling you to enable long paths or set a
 shorter `CIAREN_MLFLOW_TRACKING_URI`. See
 [Troubleshooting](/guide/troubleshooting#ml-training-succeeds-but-the-model-isn-t-tracked-windows).
@@ -167,7 +167,7 @@ All three accept `--env-file` so you can target a specific environment's config.
 `ciaren serve` creates any missing tables on startup, so an existing
 Ciaren database has the full schema but no migration history. The first
 `ciaren db upgrade` detects this and **adopts** the schema (records the
-current revision) instead of trying to re-create existing tables — so adopting
+current revision) instead of trying to re-create existing tables, so adopting
 Alembic never destroys or rewrites your data. From then on, upgrades apply only
 the new migrations.
 :::
@@ -185,7 +185,7 @@ environments. It refuses to run in production unless you pass `--force`.
 
 ## `ciaren transformations`
 
-Inspect the transformation node types the engine supports — the same set the
+Inspect the transformation node types the engine supports: the same set the
 visual editor exposes.
 
 ```bash
@@ -203,7 +203,7 @@ ciaren transformations list --output json
 
 ## `ciaren flow`
 
-Validate and migrate [`.flow` document](/specs/flow-format) files — the portable,
+Validate and migrate [`.flow` document](/specs/flow-format) files: the portable,
 versioned description of a flow. Useful in CI to catch a malformed or outdated
 project before importing it.
 
@@ -228,7 +228,7 @@ writing the migrated version.
 ## `ciaren secret`
 
 Manage connection secrets in the **OS keychain** (Windows Credential Manager,
-macOS Keychain, Secret Service on Linux desktops) — the **recommended** secret
+macOS Keychain, Secret Service on Linux desktops), the **recommended** secret
 source on a desktop install. Keychain support is part of the base install.
 
 ```bash
@@ -236,18 +236,18 @@ ciaren secret set pg-main      # prompts for the value (hidden, confirmed)
 ciaren secret unset pg-main    # removes it from the keychain
 ```
 
-Headless servers and containers have no keychain daemon — use `env:` or
+Headless servers and containers have no keychain daemon; use `env:` or
 `file:` references there.
 
 A stored secret is referenced from a connection's secret field as
 `keyring:pg-main`. The value never touches Ciaren's database, the API, or your
-shell history — see [Connections](/guide/connections#security-model) for the
+shell history. See [Connections](/guide/connections#security-model) for the
 full secret-reference model (`env:`, `keyring:`, `file:`).
 
 ## Plugin tooling: `ciaren-plugin`
 
 Installing, inspecting, and (for publishers) signing plugins is a separate
-command — `ciaren-plugin`, from the same `ciaren` distribution — so the
+command (`ciaren-plugin`, from the same `ciaren` distribution), so the
 everyday `ciaren` CLI doesn't carry the plugin-authoring surface. See the
 [Plugin CLI Reference](/plugins/cli-reference) for every subcommand, and
 [Packaging & Distribution](/plugins/packaging-and-distribution) for the full
@@ -279,14 +279,14 @@ All settings use the `CIAREN_` prefix and can be set via the environment or a
 | `CIAREN_MAX_UPLOAD_SIZE_MB` | `100` | Maximum upload size |
 | `CIAREN_ENVIRONMENT` | `development` | Environment label |
 | `CIAREN_DEBUG` | `false` | Extra debug behavior |
-| `CIAREN_API_TOKEN` | — | Optional bearer token required for `/api/*` requests |
-| `CIAREN_WEBHOOK_SECRET` | — | Enables `POST /api/flows/{id}/trigger` webhook auth |
+| `CIAREN_API_TOKEN` | None | Optional bearer token required for `/api/*` requests |
+| `CIAREN_WEBHOOK_SECRET` | None | Enables `POST /api/flows/{id}/trigger` webhook auth |
 | `CIAREN_PYTHON_TRANSFORM_STRICT` | `false` | Enable stricter static checks for Python Transform scripts |
 | `CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS` | `false` | Block connector endpoints that resolve to private/internal addresses |
 | `CIAREN_STORAGE_ALLOWED_ROOTS` | `[]` | Restrict Local Storage connector roots to these directories |
 | `CIAREN_SECRET_ENV_ALLOWLIST` | `[]` | Env vars (or `PREFIX*` patterns) a connection's `env:` secret reference may name |
 | `CIAREN_SECRET_FILE_DIRS` | `[]` | Folders `file:` secret references may read (default: `<DATA_DIR>/secrets` and `/run/secrets`) |
-| `CIAREN_FRONTEND_DIST` | — | Explicit path to a built frontend to serve from `ciaren serve` |
+| `CIAREN_FRONTEND_DIST` | None | Explicit path to a built frontend to serve from `ciaren serve` |
 | `CIAREN_DATASET_RETENTION_DAYS` | `30` | Days to retain soft-deleted dataset files before purge |
 | `CIAREN_SEED_DEMO` | `true` | Seed the built-in Demo project on first boot |
 | `CIAREN_SEED_RUN_FLOWS` | `false` | Run newly seeded demo flows once |
@@ -298,7 +298,7 @@ All settings use the `CIAREN_` prefix and can be set via the environment or a
 | `CIAREN_SCHEDULER_MAX_CONSECUTIVE_FAILURES` | `5` | Failures before auto-disable (0 = never) |
 | `CIAREN_ML_ENABLED` | `true` | Enable ML routes/nodes (built in; set `false` to disable) |
 | `CIAREN_MLFLOW_TRACKING_URI` | `./mlruns` | Default MLflow tracking URI |
-| `CIAREN_MLFLOW_REGISTRY_URI` | — | Optional MLflow registry URI; defaults to tracking URI |
+| `CIAREN_MLFLOW_REGISTRY_URI` | None | Optional MLflow registry URI; defaults to tracking URI |
 | `CIAREN_ML_ARTIFACT_DIR` | `ml_artifacts` | Local model artifact root, under `DATA_DIR` when relative |
 | `CIAREN_ML_MAX_MODEL_SIZE_MB` | `500` | Maximum model artifact size accepted by ML guardrails |
 | `CIAREN_ML_MAX_TRAINING_ROWS` | `5000000` | Maximum rows accepted for one training job |
@@ -307,8 +307,8 @@ All settings use the `CIAREN_` prefix and can be set via the environment or a
 | `CIAREN_MARKETPLACE_INDEX` | bundled catalog | Local marketplace index JSON path for Explore catalog; set `none` to disable |
 | `CIAREN_MARKETPLACE_LICENSE_ISSUER_KEYS` | unset | Registers a `TokenLicenseProvider` per configured issuer key, for validating plugin license tokens at startup |
 | `CIAREN_REQUIRE_TRUSTED_PLUGINS` | `false` | Require trusted signatures for marketplace/UI installs |
-| `CIAREN_PLUGINS_DIR` | — | Extra plugin directories to scan (`os.pathsep`-separated); see [Writing a plugin](/plugins/writing-a-plugin) |
-| `CIAREN_PLUGIN_PERMISSION_ENFORCEMENT` | `off` | Runtime enforcement of plugin permissions: `off` / `warn` / `enforce` — see [Advanced Setup](/guide/advanced-setup#environment-variables) |
+| `CIAREN_PLUGINS_DIR` | None | Extra plugin directories to scan (`os.pathsep`-separated); see [Writing a plugin](/plugins/writing-a-plugin) |
+| `CIAREN_PLUGIN_PERMISSION_ENFORCEMENT` | `off` | Runtime enforcement of plugin permissions: `off` / `warn` / `enforce`; see [Advanced Setup](/guide/advanced-setup#environment-variables) |
 | `CIAREN_ASSISTANT_ENABLED` | `true` | Set `false` to turn the [flow assistant](/guide/flow-assistant) off on the server |
 | `CIAREN_ASSISTANT_PROVIDER` | `off` | Server-managed assistant provider: `openai`, `anthropic`, `deepseek`, `opencode` or `off` |
 | `CIAREN_ASSISTANT_<PROVIDER>_MODEL` / `_EFFORT` / `_KEY_SOURCE` / `_API_KEY` | see [Flow assistant](/guide/flow-assistant#server-managed-keys) | Per-provider model, reasoning effort, key source (`env` or `file`) and key |
@@ -328,7 +328,7 @@ non-async URL.
 
 ## See also
 
-- [Installation](/guide/installation) — first-time setup
-- [Engines](/guide/engines) — `--engine`, `--execution-mode`, run timeouts
-- [Scheduling](/guide/scheduling) — the background scheduler
-- [Flow assistant](/guide/flow-assistant) — server-side assistant configuration
+- [Installation](/guide/installation): first-time setup
+- [Engines](/guide/engines): `--engine`, `--execution-mode`, run timeouts
+- [Scheduling](/guide/scheduling): the background scheduler
+- [Flow assistant](/guide/flow-assistant): server-side assistant configuration

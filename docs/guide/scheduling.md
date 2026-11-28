@@ -7,7 +7,7 @@ search: scheduling cron schedule retries catch up auto-disable timezone
 # Scheduling
 
 Ciaren includes a lightweight, **in-process** scheduler that runs a flow
-automatically on a cron schedule — no broker, no extra services. It is meant for
+automatically on a cron schedule, with no broker, no extra services. It is meant for
 simple recurring jobs, not heavy orchestration; Ciaren is not an Airflow/dbt
 replacement.
 
@@ -22,9 +22,9 @@ the API without it using `ciaren serve --no-scheduler` (or
 
 Click **Schedule** in the flow editor toolbar (or go to the **Schedules** page) to open the schedule builder:
 
-![New schedule dialog — frequency picker (Minutes/Hourly/Daily/Weekly/Monthly/Custom cron), time of day, timezone, engine, and Enabled toggle](/screenshots/schedule-create.png)
+![New schedule dialog: frequency picker (Minutes/Hourly/Daily/Weekly/Monthly/Custom cron), time of day, timezone, engine, and Enabled toggle](/screenshots/schedule-create.png)
 
-![Schedules page — list of saved schedules with cron expressions, next run times, recent run history, and status](/screenshots/schedules.png)
+![Schedules page: list of saved schedules with cron expressions, next run times, recent run history, and status](/screenshots/schedules.png)
 
 The **Recent runs** column shows each schedule's last five runs as status icons
 (oldest to newest), so you can spot a flaky or failing schedule at a glance.
@@ -32,7 +32,7 @@ Click an icon to open that run in the [run detail view](/guide/projects-and-runs
 
 The frequency picker updates its human-readable summary and cron expression live as you switch between presets and Custom (cron). **Minutes** fires every N minutes (1-59) for sub-hourly cadences; **Hourly** fires once an hour at a chosen minute past:
 
-![Switching the schedule frequency across Minutes, Daily, Weekly, Monthly, and Custom (cron) — the human-readable summary and cron expression update live](/screenshots/schedule-frequency-picker.gif)
+![Switching the schedule frequency across Minutes, Daily, Weekly, Monthly, and Custom (cron): the human-readable summary and cron expression update live](/screenshots/schedule-frequency-picker.gif)
 
 In the UI, open a flow (or the **Schedules** page) and add a schedule with a cron
 expression and timezone. Over the API:
@@ -53,7 +53,7 @@ curl -X POST http://localhost:8055/api/flows/{flow_id}/schedules \
 
 | Field | Default | Description |
 | --- | --- | --- |
-| `cron` | — (required) | Standard 5-field cron expression |
+| `cron` | None (required) | Standard 5-field cron expression |
 | `timezone` | `UTC` | IANA timezone used to interpret the cron |
 | `name` / `description` | null | Optional labels |
 | `engine` | null | Engine for scheduled runs; falls back to the server default |
@@ -73,7 +73,7 @@ list, applies from the next slot.
 ::: tip Parameterized flows
 If the flow declares [parameters](./parameters.md), the schedule form shows a
 **Parameter values** section. Values you set there apply to every run this
-schedule fires; blanks fall back to each parameter's default — so one flow can
+schedule fires; blanks fall back to each parameter's default, so one flow can
 back several schedules that differ only by their parameter values.
 :::
 
@@ -109,7 +109,7 @@ Scheduled runs are recorded like any other run, tagged with their
   runs (default 5) a schedule is **disabled** with a `disabled_reason`.
   Re-enabling it clears the failure streak.
 - **Orphan recovery.** On startup, runs left in `running` (interrupted by a crash)
-  are marked `failed` — a single process can't resume them.
+  are marked `failed`, since a single process can't resume them.
 - **Manual run-now.** `POST /api/schedules/{id}/run-now` triggers an immediate
   one-off run that stays **outside** the retry/auto-disable machinery.
 
@@ -132,5 +132,5 @@ Scheduled runs are recorded like any other run, tagged with their
 ## See also
 
 - [REST API: Schedules](/api/schedules)
-- [Projects & Runs](/guide/projects-and-runs) — where scheduled runs show up
-- [CLI Reference](/guide/cli) — `--no-scheduler` and scheduler env vars
+- [Projects & Runs](/guide/projects-and-runs): where scheduled runs show up
+- [CLI Reference](/guide/cli): `--no-scheduler` and scheduler env vars

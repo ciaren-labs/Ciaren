@@ -17,7 +17,7 @@ aggregate analytics.
 
 Ciaren is **local-first**. The application:
 
-- runs entirely on your machine — there is no Ciaren-hosted backend it needs to
+- runs entirely on your machine; there is no Ciaren-hosted backend it needs to
   talk to;
 - sends **no telemetry, usage statistics, or crash reports** to us or anyone
   else;
@@ -51,7 +51,7 @@ We do not have access to those raw logs.
 ### Analytics (opt-in only)
 
 This site uses **Google Analytics** to understand aggregate traffic (pages
-visited, referrers, approximate geography) — but **only if you say yes**. On
+visited, referrers, approximate geography), but **only if you say yes**. On
 your first visit a small banner asks for permission:
 
 - Until you accept, **no analytics script is loaded and no analytics cookies

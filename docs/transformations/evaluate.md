@@ -4,7 +4,7 @@ description: "Evaluate held-out predictions in Ciaren with classification, regre
 search: evaluate metrics model evaluation classification regression clustering predictions machine learning
 ---
 
-# Evaluate — `mlEvaluate`
+# Evaluate: `mlEvaluate`
 
 Turn scored rows into a metrics table you can inspect or save as CSV.
 

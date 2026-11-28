@@ -4,7 +4,7 @@ search: difference delta pct change growth rate diff consecutive rows
 description: Calculate Ciaren row differences or growth rates within ordered groups. Preserve original row order and compare pandas and Polars exports.
 ---
 
-# Row difference — `rowDifference`
+# Row difference: `rowDifference`
 
 Compute the difference (or percent change) between consecutive rows of a column,
 within an optional partition and order. Great for deltas and growth rates.

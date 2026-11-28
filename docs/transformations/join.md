@@ -4,10 +4,10 @@ search: join merge left right inner outer semi anti on left_on right_on suffixes
 description: Join Ciaren inputs on shared or differently named keys. Understand duplicate and null matches, join modes, and generated pandas and Polars exports.
 ---
 
-# Join — `join`
+# Join: `join`
 
 Combine two inputs (`left`, `right`) on a key. Join is one of two multi-input
-nodes — connect one upstream node to its **left** handle and another to its
+nodes: connect one upstream node to its **left** handle and another to its
 **right** handle.
 
 ## Use cases
@@ -20,7 +20,7 @@ nodes — connect one upstream node to its **left** handle and another to its
 ## What it does
 
 Join combines the **left** and **right** inputs on a shared key. The `how` parameter
-controls which rows survive — `inner` keeps only matches, `left` keeps all rows from
+controls which rows survive: `inner` keeps only matches, `left` keeps all rows from
 the left input (filling nulls for unmatched right-side columns), `semi` keeps left
 rows with a match, and `anti` keeps left rows without a match. Semi and anti joins
 return only the left input's columns.
@@ -94,7 +94,7 @@ df_3 = df_1.join(df_2, on='customer_id', how='left', suffix='_y', coalesce=True)
 - pandas applies both configured suffixes to overlapping columns; Polars keeps
   left names and applies only the right suffix (`suffixes[1]`).
 - A shared-key (`on=`) outer join produces a **single** key column (the keys are
-  coalesced), matching pandas — verified across both engines.
+  coalesced), matching pandas, verified across both engines.
 - Join takes two inputs at a time; chain join nodes to combine three or more.
 
 ## See also

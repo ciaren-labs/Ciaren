@@ -4,7 +4,7 @@ description: "Check Train Forecaster availability in Ciaren: why the built-in fo
 search: train forecaster forecasting time series model availability
 ---
 
-# Train Forecaster — `mlTrainForecaster`
+# Train Forecaster: `mlTrainForecaster`
 
 Check the node's availability before planning a forecasting flow.
 

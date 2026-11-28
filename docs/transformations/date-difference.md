@@ -6,7 +6,7 @@ description:
   seconds or weeks. Handle negative and null durations; compare both exports.
 ---
 
-# Date difference — `dateDifference`
+# Date difference: `dateDifference`
 
 Compute the difference between two date columns (end − start) as a number, in a
 chosen unit.

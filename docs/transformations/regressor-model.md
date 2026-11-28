@@ -4,7 +4,7 @@ description: Configure an unfitted regressor in Ciaren for cross-validation. Lea
 search: regressor model unfitted regression model definition cross validation
 ---
 
-# Regressor Model — `mlRegressorModel`
+# Regressor Model: `mlRegressorModel`
 
 Compare regression algorithms and their error on held-out folds before fitting a final model.
 
@@ -265,5 +265,5 @@ df_1.write_csv('regressor-model-scores.csv')
 
 - [Cross-Validate](./cross-validate.md)
 - [Classifier Model](./classifier-model.md)
-- [Machine Learning nodes](./machine-learning.md#train-nodes) — final training
+- [Machine Learning nodes](./machine-learning.md#train-nodes): final training
 - [ML Quick Start](../guide/ml-quickstart.md)

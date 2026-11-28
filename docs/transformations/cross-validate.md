@@ -4,7 +4,7 @@ description: "Cross-validate classifier or regressor definitions in Ciaren: conf
 search: cross validate cross validation kfold stratified group time series model scores
 ---
 
-# Cross-Validate — `mlCrossValidate`
+# Cross-Validate: `mlCrossValidate`
 
 Measure how a classifier or regressor performs on held-out folds without
 creating a final trained model.

@@ -1,5 +1,5 @@
 ---
-title: Quick Start Without AI — Build an ETL Flow by Hand
+title: Quick Start Without AI: Build an ETL Flow by Hand
 description: "Use the visual pipeline builder without an API key: connect nodes manually, clean a CSV, run locally and export a Python script in five minutes."
 search: quick start tutorial first flow editor api
 ---
@@ -9,7 +9,7 @@ search: quick start tutorial first flow editor api
 **For:** first-time users who have Ciaren running. **You get:** your first flow,
 built, run, and exported as Python in about five minutes.
 
-In Ciaren, a saved pipeline is called a **flow** — you'll see that word
+In Ciaren, a saved pipeline is called a **flow**; you'll see that word
 everywhere in the editor and the API. This walkthrough uses the visual editor;
 an API-only version is at the bottom for developers who want to inspect the
 REST surface.
@@ -33,7 +33,7 @@ To have Ciaren propose the nodes from a prompt instead, follow the [AI quick sta
   installed from PyPI or used Docker, open `http://localhost:8055`. If you run
   from source in development mode, open `http://localhost:5173`.
 - Either the built-in Demo project or a small CSV. Any file with a header row
-  works — for example `sales.csv`:
+  works, for example `sales.csv`:
 
   ```csv
   order_id,region,amount,notes
@@ -52,7 +52,7 @@ start without it, is on [Demo Project & Tutorials](/guide/demo-project).
 ## What you'll build
 
 By the end of this walkthrough you will have a running pipeline that cleans,
-aggregates, and outputs a summary CSV — plus the equivalent Python script.
+aggregates, and outputs a summary CSV, plus the equivalent Python script.
 
 <FlowPipeline :nodes='[
   {"type":"input","label":"File Input","detail":"upload sales.csv"},
@@ -71,12 +71,12 @@ To upload your own file:
 
 1. Open the app and go to **Datasets**. The drop zone is visible immediately,
    with the **Upload to project** dropdown defaulted to your first project
-   (e.g. "Default") — change it if you want the file to land somewhere else.
+   (e.g. "Default"); change it if you want the file to land somewhere else.
 2. Drag your file onto the drop zone, or click it to browse and select one. It
    accepts CSV, TSV, Excel, Parquet, JSON, JSON Lines, or plain text.
 
 Ciaren infers the column schema and stores a sample. Datasets are
-**versioned** — re-uploading a file with the same name adds a new version rather
+**versioned**: re-uploading a file with the same name adds a new version rather
 than overwriting the old one, so existing flows stay reproducible.
 
 ## 2. Create a flow
@@ -88,12 +88,12 @@ than overwriting the old one, so existing flows stay reproducible.
 2. Drag a **File Input** node from the palette, select the dataset you
    uploaded, and set its **File type** to CSV.
 3. Add a few transformation nodes and connect them in order:
-   - **Drop Nulls** — remove rows missing an `amount`.
-   - **Remove Duplicates** — drop repeated rows.
-   - **Group By Aggregate** — group by `region`, sum `amount`.
+   - **Drop Nulls**: remove rows missing an `amount`.
+   - **Remove Duplicates**: drop repeated rows.
+   - **Group By Aggregate**: group by `region`, sum `amount`.
 4. Add a **File Output** node at the end and connect it.
 
-![Building the flow on the canvas — drag nodes from the palette, connect them in order, and auto-arrange the pipeline](/screenshots/build-flow-from-scratch.gif)
+![Building the flow on the canvas: drag nodes from the palette, connect them in order, and auto-arrange the pipeline](/screenshots/build-flow-from-scratch.gif)
 
 Each node has a config panel on the side. As you edit a node, the **live
 preview** updates on a sample of your data, so you can confirm each step before
@@ -164,8 +164,8 @@ ready-made flows step by step, from a linear cleanup to a three-input join.
 
 Other places to go from here:
 
-- [Set up the AI flow assistant](flow-assistant-quick-start.md) — describe a flow, review it, save it and reverse a saved change
-- [Interface Tour](/guide/interface) — learn the editor
-- [Transformations Reference](/transformations/overview) — all node types
-- [Examples](/examples/sales-analysis) — real-world, end-to-end walkthroughs
-- [REST API Reference](/api/rest-api) — every endpoint
+- [Set up the AI flow assistant](flow-assistant-quick-start.md): describe a flow, review it, save it and reverse a saved change
+- [Interface Tour](/guide/interface): learn the editor
+- [Transformations Reference](/transformations/overview): all node types
+- [Examples](/examples/sales-analysis): real-world, end-to-end walkthroughs
+- [REST API Reference](/api/rest-api): every endpoint

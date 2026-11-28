@@ -29,8 +29,8 @@ new immutable version, so flows pinned to an earlier version stay reproducible.
 `POST /api/datasets/upload` uses multipart form data. Accepted extensions are
 `.csv`, `.tsv`, `.xlsx`, `.xls`, `.parquet`, `.json`, `.jsonl`, and `.txt`.
 Re-uploading under an existing name appends a version rather than replacing the
-file. CSV/text uploads accept optional dialect overrides — `delimiter`,
-`encoding`, and `decimal` — and Excel uploads accept `sheet` to pick a
+file. CSV/text uploads accept optional dialect overrides (`delimiter`,
+`encoding`, and `decimal`), and Excel uploads accept `sheet` to pick a
 non-default worksheet; omitted values fall back to auto-detection.
 
 Soft deletes retain files for `CIAREN_DATASET_RETENTION_DAYS` days by default.
@@ -39,7 +39,7 @@ Immediate purge refuses if a Production model was trained from the dataset unles
 
 Deleting or disabling a dataset **disables every flow that reads from it**, so a
 stale dataset can't be run by mistake. Those flows are tagged as disabled *by the
-dataset*, which means re-enabling the parent project alone won't revive them —
+dataset*, which means re-enabling the parent project alone won't revive them:
 restore the dataset (`POST .../restore`) and re-enable the flows explicitly. A run
 whose input resolves to a deleted or disabled dataset is refused with a validation
 error rather than reading stale data.

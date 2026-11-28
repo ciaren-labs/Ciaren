@@ -7,7 +7,7 @@ search: cli ciaren-plugin install uninstall verify enable disable keygen pack si
 # Plugin CLI Reference
 
 Installing Ciaren (`pip install ciaren`, or `pip install -e .` from a
-source checkout) exposes a `ciaren-plugin` command —
+source checkout) exposes a `ciaren-plugin` command,
 a separate entry point from `ciaren` for the plugin lifecycle (install,
 enable/disable) and, for publishers, authoring tooling (signing, packaging,
 manifest generation, marketplace indexing, license issuance). It's split out
@@ -71,7 +71,7 @@ ciaren-plugin licenses --flagged-only --fail-on-flagged   # CI gate
 
 ## See also
 
-- [`ciaren` CLI Reference](/guide/cli) — the main command that runs the app
+- [`ciaren` CLI Reference](/guide/cli): the main command that runs the app
 - [Installing & Managing Plugins](/plugins/managing-plugins)
-- [Packaging & Distribution](/plugins/packaging-and-distribution) — the full publishing workflow
+- [Packaging & Distribution](/plugins/packaging-and-distribution): the full publishing workflow
 - [Plugin Security & Permissions](/security/plugin-security)

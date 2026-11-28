@@ -4,7 +4,7 @@ search: bin column bucket cut quantile equalwidth bands labels histogram
 description: Bucket a numeric column into equal-width or quantile bins in Ciaren. Configure labels and compare the generated pandas and Polars code.
 ---
 
-# Bin column — `binColumn`
+# Bin column: `binColumn`
 
 Bucket a numeric column into labeled bins (a new column).
 
@@ -81,7 +81,7 @@ df_2 = df_1.with_columns(pl.col('amount').cut(_breaks).cast(pl.Utf8).alias('amou
 - **Default labels show the bin edges** and each engine formats them its own
   way, for example `(-inf, 100.0]` on pandas and `(-inf, 100]` on Polars. Set
   `labels` when a later step depends on the text.
-- The result is a text/category column — feed it into
+- The result is a text/category column; feed it into
   [Group by + aggregate](./group-by-aggregate.md) to count per band.
 
 ## See also

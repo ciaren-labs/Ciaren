@@ -540,7 +540,7 @@ export default defineConfig({
         `<a href="${docsOrigin}/legal/privacy">Privacy</a><br>` +
         'Released under the <a href="https://github.com/ciaren-labs/Ciaren/blob/main/LICENSE" target="_blank" rel="noreferrer">AGPL-3.0 license</a> ' +
         '(public Plugin API under <a href="https://github.com/ciaren-labs/Ciaren/blob/main/LICENSES/Apache-2.0.txt" target="_blank" rel="noreferrer">Apache-2.0</a>). ' +
-        'No warranty — provided “as is”. Created by ' +
+        'No warranty: provided “as is”. Created by ' +
         '<a href="https://www.rodrigo-arenas.com/" target="_blank" rel="noreferrer">Rodrigo Arenas</a> ' +
         '(<a href="https://github.com/rodrigo-arenas" target="_blank" rel="noreferrer">GitHub</a>).',
       copyright:
