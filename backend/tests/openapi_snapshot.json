@@ -2085,7 +2085,7 @@
         "key": "string(password)",
         "model": "string",
         "name": "string",
-        "provider": "string{anthropic,deepseek,openai,opencode}"
+        "provider": "string{anthropic,bedrock,deepseek,gemini,openai,opencode}"
       },
       "required": [
         "acknowledged",
@@ -2104,7 +2104,7 @@
         "is_enabled": "boolean",
         "model": "string",
         "name": "string",
-        "provider": "string{anthropic,deepseek,openai,opencode}",
+        "provider": "string{anthropic,bedrock,deepseek,gemini,openai,opencode}",
         "updated_at": "string(date-time)"
       },
       "required": [
@@ -2961,7 +2961,7 @@
     "ProviderModels": {
       "properties": {
         "efforts": "array<string>",
-        "id": "string{anthropic,deepseek,openai,opencode}",
+        "id": "string{anthropic,bedrock,deepseek,gemini,openai,opencode}",
         "label": "string",
         "models": "array<string>"
       },
@@ -3206,7 +3206,7 @@
         "dataset_id": "anyOf(null|string)",
         "graph": "anyOf(null|object)",
         "mode": "string{build,diagnose,docs}",
-        "provider": "string{anthropic,deepseek,openai,opencode}",
+        "provider": "string{anthropic,bedrock,deepseek,gemini,openai,opencode}",
         "question": "string",
         "request_id": "string(uuid)",
         "revision": "string(date-time)",
