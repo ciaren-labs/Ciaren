@@ -76,13 +76,6 @@ features:
     details: Package plugins as portable .ciarenplugin files, sign them, audit permissions, and install only what you trust.
 ---
 
-:::info The assistant is newer than the 0.3.1 release
-The AI flow assistant is in the source tree but not in the published 0.3.1
-package. `pip install ciaren` gives you the full manual editor. To use the
-assistant today, run a source checkout or the Docker build. See the
-[AI quick start](/guide/flow-assistant-quick-start).
-:::
-
 <div class="ciaren-proof-grid">
   <div class="ciaren-proof-card">
     <strong>72 nodes</strong>
@@ -192,9 +185,9 @@ ciaren serve
 ```
 
 Open `http://localhost:8055`, then open **Projects → Demo**. You can inspect,
-preview, run, and export working flows before uploading your own data. This
-package is release 0.3.1, so it does not include the AI assistant yet; for the
-assistant, follow the [AI quick start](/guide/flow-assistant-quick-start).
+preview, run, and export working flows before uploading your own data. To
+build flows from a prompt, install `ciaren[keyring]` and follow the
+[AI quick start](/guide/flow-assistant-quick-start).
 
 Prefer an isolated container instead?
 

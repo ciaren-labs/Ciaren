@@ -1,5 +1,5 @@
 ---
-title: Manual quick start — build a visual ETL pipeline without a model API key
+title: Quick Start Without AI — Build an ETL Flow by Hand
 description: "Use the visual pipeline builder without an API key: connect nodes manually, clean a CSV, run locally and export a Python script in five minutes."
 search: quick start tutorial first flow editor api
 ---
@@ -17,8 +17,8 @@ REST surface.
 :::tip Prefer to describe the flow?
 With your own provider API key, the AI flow assistant can propose a flow like the
 one below from a sentence, and you edit it on the canvas afterwards. Follow the
-[AI quick start](flow-assistant-quick-start.md). It is available from a source
-build, not from the published 0.3.1 package.
+[AI quick start](flow-assistant-quick-start.md). It is available from
+release 0.4.0.
 :::
 
 ## Do I need an API key to use Ciaren?

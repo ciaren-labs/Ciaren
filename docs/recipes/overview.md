@@ -6,10 +6,10 @@ search: recipes how to tasks convert excel parquet remove duplicates pivot fill 
 
 # Recipes
 
-Each recipe solves one small task in a few nodes. It includes sample data, the
-exact node settings, the expected result, a way to check it, and the
-exported pandas and Polars code. For end-to-end projects, see the
-[Examples](/examples/sales-analysis).
+Each recipe solves one small data-preparation task in a few Ciaren nodes. It
+includes sample data, the exact node settings, the expected result, a way to
+check it, and the exported pandas and Polars code. For end-to-end projects, see
+the [Examples](/examples/sales-analysis).
 
 The steps place each node by hand, and that stays the reference. If you have the
 [Flow assistant](/guide/flow-assistant) set up, you can instead upload the sample

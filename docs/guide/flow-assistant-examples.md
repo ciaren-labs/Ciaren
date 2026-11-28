@@ -6,7 +6,7 @@ search: ai assistant prompt examples natural language etl data pipeline builder 
 
 # Prompt examples
 
-Each prompt on this page was sent to the [Flow assistant](./flow-assistant.md) on the sample data of a tutorial. The proposal was applied, run and exported to Python, and every flow ran without errors. Use the prompts as a starting point, or compare a result with the tutorial that builds the same flow by hand.
+Each prompt on this page was sent to the Ciaren [Flow assistant](./flow-assistant.md) on the sample data of a tutorial. The proposal was applied, run and exported to Python, and every flow ran without errors. Use the prompts as a starting point, or compare a result with the tutorial that builds the same flow by hand.
 
 ::: info How these results were measured
 Measured on 2026-11-28 with a source build of `main`, DeepSeek `deepseek-flash` and column names not shared with the provider (the default). Each prompt started on an empty canvas with the tutorial's sample data. The median prompt took 5.5 provider calls and 11 seconds; the slowest took 30 seconds. Results depend on the provider and model, and the same prompt can produce a slightly different flow on another run.

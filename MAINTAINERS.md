@@ -52,7 +52,7 @@ this until there's a real backport request.
 
 ## Release Policy
 
-Ciaren is currently alpha software. Releases should include:
+Ciaren is pre-1.0 software. Releases should include:
 
 - A short changelog or release notes.
 - Passing CI for backend, frontend, docs, packaging, and security checks.

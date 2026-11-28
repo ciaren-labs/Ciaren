@@ -18,10 +18,9 @@ You can run the backend on its own and drive it through the
 [REST API](/api/rest-api), or run both for the full visual experience.
 
 :::info Which install includes the AI flow assistant?
-The AI flow assistant is in the source tree but not in the published 0.3.1
-package. A PyPI install or a Codespace gives you 0.3.1: the full manual editor
-without an **Assistant** button. A source checkout or the Docker build from
-`main` includes it. See [Use the AI flow assistant](#use-the-ai-flow-assistant).
+Every install of release 0.4.0 or later. To save a provider key on the
+**Connections** page, install the `keyring` extra. See
+[Use the AI flow assistant](#use-the-ai-flow-assistant).
 :::
 
 ## Requirements
@@ -61,7 +60,7 @@ For repeatable tutorials, CI jobs, or controlled internal evaluation, pin the
 exact version:
 
 ```bash
-python -m pip install "ciaren==0.3.1"
+python -m pip install "ciaren==0.4.0"
 ```
 
 :::
@@ -121,7 +120,7 @@ Use Codespaces to try Ciaren in your browser without installing anything. Open
 codespace.
 
 The repository's `.devcontainer/` setup installs the released Ciaren package
-from PyPI (currently 0.3.1, without the AI assistant), starts `ciaren serve` on port 8055 in the codespace terminal, and
+from PyPI (currently 0.4.0), starts `ciaren serve` on port 8055 in the codespace terminal, and
 opens the editor in a new browser tab with the **Demo project** loaded. The
 first start takes about two minutes; restarting a stopped codespace is faster.
 If your browser blocks the new tab, click the link printed in the terminal, or
@@ -254,13 +253,13 @@ to date. See the [ML Quick Start](/guide/ml-quickstart).
 
 ## Use the AI flow assistant
 
-The assistant needs a build that includes it and a provider API key (OpenAI,
+The assistant needs release 0.4.0 or later and a provider API key (OpenAI,
 Anthropic, DeepSeek or OpenCode Console). Building manually needs neither.
 
-- **Source build.** Build the editor, then install the local package with the
-  keychain extra so you can save a key on the **Connections** page. The commands
-  are in the [AI quick start](/guide/flow-assistant-quick-start#open-an-editor-with-assistant).
-- **Docker.** `docker compose up --build` from a `main` checkout includes the
+- **PyPI.** `python -m pip install "ciaren[keyring]"` adds the keychain support
+  that lets you save a key on the **Connections** page. The steps are in the
+  [AI quick start](/guide/flow-assistant-quick-start#open-an-editor-with-assistant).
+- **Docker.** `docker compose up --build` includes the
   assistant. A container has no OS keychain, so supply the key through a
   server secret instead. See
   [Deployment and credentials](/guide/flow-assistant#deployment-and-credentials).

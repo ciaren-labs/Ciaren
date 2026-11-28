@@ -1,5 +1,5 @@
 ---
-title: Scale Features with Standard, Min-Max or Robust Scaling
+title: Scale Features — Standard, Min-Max or Robust
 description:
   Scale selected numeric features in Ciaren with standard, min-max or robust
   scaling. Learn fitting limits and run pandas or Polars exports.
