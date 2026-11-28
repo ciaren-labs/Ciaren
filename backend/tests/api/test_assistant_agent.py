@@ -324,16 +324,20 @@ async def test_three_invalid_calls_end_the_turn(client, scripted):
     assert issues == ["bad_arguments"] and "everything" not in json.dumps(sent[-1])
 
 
-async def test_finish_requires_a_validate_of_the_final_graph(client, scripted):
+async def test_finish_requires_a_validated_final_graph(client, scripted):
+    # Each successful edit is validated on the spot; finish needs the final graph to pass.
     dataset = await upload(client, "f.csv", "a\n1\n")
-    ops = LIMITED
     sent = scripted(
-        [("propose_edit", {"ops": ops}), ("finish", {"summary": "Early."})],
-        [("validate", {}), ("propose_edit", {"ops": [{"op": "update_config", "node": "lim", "set": {"n": 2}}]})],
-        [("finish", {"summary": "Stale."})],
-        *VALIDATE_FINISH,
+        [("propose_edit", {"ops": [*LIMITED[:2], wire("src", "lim")]}), ("finish", {"summary": "Early."})],
+        [("propose_edit", {"ops": [LIMITED[2], wire("lim", "out")]})],
+        [("propose_edit", {"ops": [{"op": "remove_node", "node": "out"}]}), ("finish", {"summary": "Stale."})],
+        [
+            ("propose_edit", {"ops": [add("again", "fileOutput", dataset_name="Limited"), wire("lim", "again")]}),
+            ("finish", {"summary": "Done."}),
+        ],
     )
     _, _, reply = await turn(client, "Limit", dataset_id=dataset["id"])
+    assert [r["validated"] for r in results(sent[-1], "propose_edit")] == [False, True, False]
     refused = [r for r in results(sent[-1], "finish")]
     assert [r["issues"][0]["code"] for r in refused] == ["not_validated", "not_validated"]
     assert "proposal" in reply and reply["message"] == "Done." and "reason" not in reply
@@ -609,6 +613,20 @@ async def test_expressions_accept_guessed_names_only_when_shared(client, db_sess
         ops[1] = add("f", "filterExpression", expression="wages > 1")
         _, unknown = await propose_edit(ctx, edit_of(*ops), start({}))
         assert unknown["issues"] == result["issues"]
+        assert "c0, c1" in result["issues"][0]["message"]
+
+
+@pytest.mark.parametrize(("share_names", "listed"), [(False, "c0, c1"), (True, "price, qty")])
+async def test_a_wrong_column_lists_the_input_columns(client, db_session, share_names, listed):
+    # The refusal names what the input offers, so the model fixes the edit without another
+    # tool call; names appear only when they are shared.
+    dataset = await upload(client, "w.csv", "price,qty\n2,3\n")
+    ctx = ToolContext(db_session, dataset["project_id"], {}, datasets={"d0": dataset["id"]}, share_names=share_names)
+    ops = [*LIMITED[:1], add("srt", "sortRows", columns=["c7"]), wire("src", "srt")]
+    _, result = await propose_edit(ctx, edit_of(*ops), start({}))
+    message = result["issues"][0]["message"]
+    assert result["issues"][0]["code"] == "missing_column" and listed in message
+    assert share_names or "price" not in message
 
 
 async def test_names_already_bound_in_the_stored_config_stay_usable(client, db_session):

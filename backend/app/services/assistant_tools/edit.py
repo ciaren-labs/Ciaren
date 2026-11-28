@@ -70,7 +70,7 @@ def _bind_expression(text: str, columns: dict[str, str], node: str, shared: bool
         if token in real or not (shared or token in _EXPRESSION_WORDS):
             # Guessed names that exist and names that do not are refused alike, so the
             # refusal cannot confirm a hidden column name.
-            raise refused("missing_column", "Use column refs such as c0 in expressions.")
+            raise refused("missing_column", _column_hint(columns, False))
         return token  # Functions, keywords and (when shared) unknown names: the guard decides.
 
     parts[::2] = [_IDENTIFIER.sub(name, code) for code in parts[::2]]
@@ -80,6 +80,8 @@ def _bind_expression(text: str, columns: dict[str, str], node: str, shared: bool
 _EXPRESSION_WORDS = EXPRESSION_FUNCTIONS | {"and", "or", "not", "True", "False"}
 
 DEFAULT_OUTPUT = "assistant_output"
+#: Columns a missing-column issue lists before it summarises the rest.
+HINTED_COLUMNS = 24
 
 
 def _with_defaults(op: AddNode) -> AddNode:
@@ -203,7 +205,7 @@ async def _bind(ctx: ToolContext, work: Working, touched: set[str], prior: Worki
                 return value
             if value in columns:
                 return columns[value]
-            raise EditRejected([Issue("missing_column", "Use a column ref from the input schema.", ref, field)])
+            raise EditRejected([Issue("missing_column", _column_hint(columns, ctx.share_names), ref, field)])
 
         for field, kind in fields.items():
             value = cfg.get(field)
@@ -215,6 +217,14 @@ async def _bind(ctx: ToolContext, work: Working, touched: set[str], prior: Worki
                 cfg[field] = [name(v, field) for v in value]
             else:
                 cfg[field] = name(value, field)
+
+
+def _column_hint(columns: dict[str, str], shared: bool) -> str:
+    """Names the input's columns, so a wrong ref is corrected without another tool call.
+    Refs reveal nothing; names are listed only when they are shared."""
+    listed = list(columns.values() if shared else columns)
+    more = f" and {len(listed) - HINTED_COLUMNS} more" if len(listed) > HINTED_COLUMNS else ""
+    return f"Use a column of this node's input: {', '.join(listed[:HINTED_COLUMNS])}{more}."
 
 
 async def propose_edit(ctx: ToolContext, args: ProposeEdit, work: Working) -> tuple[Working, dict[str, Any]]:

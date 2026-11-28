@@ -53,12 +53,14 @@ description]. get_node_schema gives the settings of up to 6 types; use only thos
 in add_node "as". Columns are refs c0, c1, stable for the whole turn: a column keeps its ref \
 at every node and a new column gets a new one. In a node's settings use only columns of the \
 node feeding its input (get_dataset_schema for an input's dataset, propose_edit, validate or \
-preview for any node), also inside expressions such as "c0 * c1 > 10". Use real column names \
-only when names are shared.
+preview for any node), also inside expressions such as "c0 * c1 > 10". When names are \
+shared, tools list node columns by name: use those names, also in expressions.
 - propose_edit applies a whole batch of ops or none. add_node starts from the node's defaults. \
 Input nodes use fileInput with dataset_id as a dataset ref. Connect ports by id; most nodes \
 read "in" and write "out". A successful edit lists the output columns of the nodes it \
-touched. An edit may be incomplete; validate and finish need a complete flow with an output.
+touched. A successful edit is also validated: "validated" true means finish may follow \
+directly; otherwise its issues say what is still wrong. An edit may be incomplete; \
+validation and finish need a complete flow with an output.
 - validate runs every check plus a preview and lists each node's columns. Previews run on \
 placeholder rows with the real schema, so they check types and wiring, not values; data \
 checks run when the user runs the flow. Columns named after data values (one-hot, pivot) \
@@ -66,8 +68,8 @@ have no refs and are counted as value_named_columns; a later node uses them impl
 for example an ML node with empty feature_columns uses every column except the target.
 - preview and profile_columns describe one node or dataset.
 
-Finish rule: call validate after your last edit and call finish only when validate returned \
-ok. If the request cannot be met with these tools, call abstain. Never guess which ref is a \
+Finish rule: call finish only when your last edit returned validated true or a later \
+validate returned ok. If the request cannot be met with these tools, call abstain. Never guess which ref is a \
 column the user named: when names are not shared and types do not settle it, call ask_user \
 with the candidate dataset column refs as options; the user sees them by name. Use ask_user \
 for any other choice that settles the request, and abstain only when no option would. \
@@ -249,8 +251,21 @@ class _Turn:
             self.draft = self.work
             self.sync()
             changed = {n["id"] for n in self.work.graph["nodes"] if before.get(n["id"]) != n}
-            # The model needs these refs for its next edit; listing them saves a preview call.
-            result["columns"] = await verify.columns_of(self.ctx, self.work, changed)
+            # Validating here lets the model finish without a separate validate call, which
+            # would resend the whole transcript once more.
+            try:
+                checked = await self.validate(verify.Validate())
+            except ToolError as exc:
+                # The edit stands; the model sees the failure as when it calls validate.
+                checked = {"ok": False, "issues": [{"code": exc.code, "message": str(exc)}]}
+            result["validated"] = checked["ok"]
+            if checked["ok"]:
+                refs = {self.work.ref_of(i) for i in changed}
+                result["columns"] = {r: v["columns"] for r, v in checked["nodes"].items() if r in refs}
+            else:
+                result["issues"] = checked["issues"]
+                # The model needs these refs for its next edit; listing them saves a preview call.
+                result["columns"] = await verify.columns_of(self.ctx, self.work, changed)
         return result
 
     async def validate(self, args: verify.Validate) -> dict[str, Any]:
@@ -317,7 +332,9 @@ TOOLS: dict[str, _Tool] = {
         True,
     ),
     # Ending tools are decided by the loop itself.
-    "finish": _Tool(Finish, "End the turn with a short summary. Requires a successful validate.", None, False, False),
+    "finish": _Tool(
+        Finish, "End the turn with a short summary. Requires the last edit to be validated.", None, False, False
+    ),
     "abstain": _Tool(Abstain, "End the turn without a proposal.", None, False, False),
     "ask_user": _Tool(
         AskUser, "End the turn with one question and 2-6 options the user picks from.", None, False, False
