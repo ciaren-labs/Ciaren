@@ -32,6 +32,9 @@ MAX_CALLS = assistant_provider.MAX_CALLS
 MAX_TOOL_CALLS = 40
 WALL_SECONDS = 120.0
 TOOL_SECONDS = 15.0
+#: Share of a propose_edit's time limit kept free after its checks, so their own deadline
+#: fires before the tool's.
+CHECK_MARGIN = 0.1
 PARALLEL = 6
 MAX_INVALID = 3
 FIRST_MESSAGE_BYTES = 12 * 1024
@@ -247,28 +250,40 @@ class _Turn:
         self.ctx.graph, self.ctx.refs = self.work.graph, self.work.refs
 
     async def propose(self, args: edit.ProposeEdit) -> dict[str, Any]:
+        started = monotonic()
         before = {n["id"]: n for n in self.work.graph["nodes"]}
         self.work, result = await edit.propose_edit(self.ctx, args, self.work)
         if result["ok"]:
             self.draft = self.work
             self.sync()
             changed = {n["id"] for n in self.work.graph["nodes"] if before.get(n["id"]) != n}
-            # Validating here lets the model finish without a separate validate call, which
-            # would resend the whole transcript once more.
+            # The edit is applied from here on: the checks get their own deadline inside the
+            # tool's, so running out of time reports an unvalidated edit, never a refused one.
+            deadline = TOOL_SECONDS * (1 - CHECK_MARGIN) - (monotonic() - started)
             try:
-                checked = await self.validate(verify.Validate())
-            except ToolError as exc:
-                # The edit stands; the model sees the failure as when it calls validate.
-                checked = {"ok": False, "issues": [{"code": exc.code, "message": str(exc)}]}
-            result["validated"] = checked["ok"]
-            if checked["ok"]:
-                refs = {self.work.ref_of(i) for i in changed}
-                result["columns"] = {r: v["columns"] for r, v in checked["nodes"].items() if r in refs}
-            else:
-                result["issues"] = checked["issues"]
-                # The model needs these refs for its next edit; listing them saves a preview call.
-                result["columns"] = await verify.columns_of(self.ctx, self.work, changed)
+                async with asyncio.timeout(max(deadline, 0)):
+                    result |= await self._checked(changed)
+            except TimeoutError:
+                self.validated = None
+                issue = {"code": "limit", "message": "The edit was applied; checks ran out of time. Call validate."}
+                result |= {"validated": False, "issues": [issue], "columns": {}}
         return result
+
+    async def _checked(self, changed: set[str]) -> dict[str, Any]:
+        """Validating after each edit lets the model finish without a separate validate
+        call, which would resend the whole transcript once more."""
+        try:
+            checked = await self.validate(verify.Validate())
+        except ToolError as exc:
+            # The edit stands; the model sees the failure as when it calls validate.
+            checked = {"ok": False, "issues": [{"code": exc.code, "message": str(exc)}]}
+        if checked["ok"]:
+            refs = {self.work.ref_of(i) for i in changed}
+            columns = {r: v["columns"] for r, v in checked["nodes"].items() if r in refs}
+            return {"validated": True, "columns": columns}
+        # The model needs these refs for its next edit; listing them saves a preview call.
+        columns = await verify.columns_of(self.ctx, self.work, changed)
+        return {"validated": False, "issues": checked["issues"], "columns": columns}
 
     async def validate(self, args: verify.Validate) -> dict[str, Any]:
         result = await verify.validate(self.ctx, args, self.work)

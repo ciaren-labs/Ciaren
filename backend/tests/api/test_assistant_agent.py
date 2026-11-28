@@ -343,6 +343,30 @@ async def test_finish_requires_a_validated_final_graph(client, scripted):
     assert "proposal" in reply and reply["message"] == "Done." and "reason" not in reply
 
 
+async def test_slow_checks_report_an_applied_unvalidated_edit(client, scripted, monkeypatch):
+    # Running out of time after the edit is applied must not read as a refused edit, or
+    # the model repeats ops that already changed the working graph.
+    from app.services.assistant_tools import verify
+
+    dataset = await upload(client, "s.csv", "a\n1\n")
+    monkeypatch.setattr(assistant_agent, "TOOL_SECONDS", 1.0)
+    real, calls = verify.validate, []
+
+    async def slow_once(*args):
+        calls.append(1)
+        if len(calls) == 1:
+            await asyncio.sleep(5)
+        return await real(*args)
+
+    monkeypatch.setattr(verify, "validate", slow_once)
+    sent = scripted([("propose_edit", {"ops": LIMITED})], [("finish", {"summary": "Early."})], *VALIDATE_FINISH)
+    _, _, reply = await turn(client, "Limit", dataset_id=dataset["id"])
+    edited = results(sent[1], "propose_edit")[0]
+    assert edited["ok"] and edited["validated"] is False and edited["issues"][0]["code"] == "limit", edited
+    assert results(sent[2], "finish")[0]["issues"][0]["code"] == "not_validated"
+    assert "proposal" in reply and reply["message"] == "Done."
+
+
 async def test_no_tools_provider_uses_fallbacks_or_explains(client, scripted, structured_planner, monkeypatch):
     dataset = await upload(client, "g.csv", "a\n1\n")
     sent = scripted()
