@@ -77,7 +77,7 @@ event and closes with an `event: done` frame:
 
 data: {"level":"info","message":"Flow executed in 420 ms, wrote 1 output(s)","duration_ms":420}
 
-data: {"level":"info","message":"Resolved dataset versions","versions":{...}}
+data: {"level":"info","message":"Resolved dataset versions","versions":[{"dataset_id":"ds-1","version_number":2,"dataset_name":"sales.csv"}]}
 
 event: done
 data: {"status":"success","run_id":"run-abc123"}

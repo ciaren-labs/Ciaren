@@ -181,7 +181,7 @@ computes the same bin edges explicitly and writes the same file.
   a customer to another tier, so check the preview.
 - **Labels must match the bin count.** Three bins need exactly three labels,
   listed from the lowest bin to the highest. With two labels for three bins the
-  node fails when it runs.
+  run is refused before it starts: `needs one label per bin: 3 bins, 2 labels`.
 - **Keys with different names.** If the key is `customer_id` on one side and
   `id` on the other, tick **Keys have different names on each side** and set
   **Left key(s)** and **Right key(s)**.

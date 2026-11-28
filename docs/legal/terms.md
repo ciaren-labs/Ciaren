@@ -6,7 +6,7 @@ search: legal terms of use disclaimer warranty liability license
 
 # Terms of Use
 
-Last updated: **November 27, 2026**
+Last updated: **November 28, 2026**
 
 These terms cover your use of this website (the Ciaren documentation site) and
 restate, in plain language, the legal terms under which the Ciaren software is

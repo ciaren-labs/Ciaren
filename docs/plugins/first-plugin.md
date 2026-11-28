@@ -186,6 +186,10 @@ After the manifest exists, `--entrypoint` is optional — later runs reuse the
 entrypoint already recorded in `ciaren-plugin.json`, so regenerating after a code
 change is just `ciaren-plugin manifest ./my-greeting-plugin`.
 
+The generated file also lists `license`, `dependencies`, `license_required`
+and `ui.nodeCategories`, and leaves `capabilities` empty: capabilities are not
+inferred from the code, so add them by hand if you declare any.
+
 The manifest is still shipped in the package and validated **before** any code
 runs — generating it just keeps a single source of truth in Python. It stamps
 `api_version` with the SDK version you built against, which is what you want while the

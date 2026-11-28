@@ -15,8 +15,8 @@ search: api transformations list preview node types sample
 (66 in this release, ML ones only when ML is enabled; `?category=etl` or
 `?category=ml` narrows the list) from
 [`app/engine/registry.py`](https://github.com/ciaren-labs/Ciaren/blob/main/backend/app/engine/registry.py).
-`POST /api/transformations/preview` runs one node's config against supplied sample
-rows — this powers the editor's live preview without saving a run.
+`POST /api/transformations/preview` runs one node's config on a sample of a
+dataset (`{"type", "dataset_id", "config"}`) — this powers the editor's live preview without saving a run.
 
 :::tip Full node metadata
 `GET /api/transformations` returns only type names. For the complete node catalog

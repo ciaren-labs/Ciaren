@@ -77,7 +77,7 @@ missing, it uses `>` instead of `>=`.
 ## Pitfalls
 
 - **Use `==` and quote text.** `status == 'paid'` compares with a text value;
-  with a single `=` the node fails.
+  with a single `=` the run fails.
 - **Text must match exactly.** `Paid` or `paid` with a trailing space does not
   equal `'paid'`, so those orders are dropped. Clean the column first, see
   [Clean Messy Text](/recipes/clean-messy-text).

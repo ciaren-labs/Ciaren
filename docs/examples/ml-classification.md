@@ -58,7 +58,7 @@ customer_id,tenure,monthly_charges,support_calls,churn
 
 ::: tip Why 16 rows
 Training needs at least 10 rows after the test rows are set aside. With fewer,
-Train / Test Split stops the run with `the training set would have ~N rows; at
+Train / Test Split stops the run with `the training set has only N rows; at
 least 10 are required`. Sixteen rows with a test size of 0.25 leave 12 for
 training.
 :::

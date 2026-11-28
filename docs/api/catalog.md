@@ -91,7 +91,7 @@ appear in the catalog without a restart.
 | `POST` | `/api/marketplace/{id}/install` | Install a locally available catalog artifact after digest/signature verification. |
 
 By default, Explore is configured from Ciaren's bundled community catalog, which
-includes Hello Plugin and MLP Classifier example packages as `installable: true`
+includes the Hello Plugin, MLP Classifier and HTTPS Input Connector example packages as `installable: true`
 and `installed: false`. Installing one uses the same verification and
 permission-gated path as uploading a `.ciarenplugin`; the plugin is not imported
 until the user approves it. Plugin and marketplace responses include

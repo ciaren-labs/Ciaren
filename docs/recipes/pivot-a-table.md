@@ -88,6 +88,9 @@ gives 100.
   and `count` write 0 there. To show 0 in the empty cells too, add
   [Fill Nulls](/transformations/fill-nulls) after the pivot with **Strategy**
   Zero.
+- **An empty month can drop out on pandas.** With `mean` or `first`, pandas
+  leaves out a month column whose values are all empty; Polars keeps it as
+  null. `sum` and `count` keep it on both engines.
 - **Column names come from the data.** A month that appears in the next file
   adds a column, and a downstream node that names a missing month fails.
 - **Pick the aggregation on purpose.** `sum` adds repeated rows; `mean`

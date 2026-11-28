@@ -196,11 +196,13 @@ client.run_schedule_now(schedule["id"])
 providers = client.list_connection_providers()  # what the provider picker shows
 
 # Test a config before saving it (no connection is created)
-result = client.test_connection_config(provider="postgres", host="...", database="...")
+result = client.test_connection_config(
+    name="Warehouse", provider="postgresql", host="...", database="..."
+)
 
 connection = client.create_connection(
     name="Warehouse",
-    provider="postgres",
+    provider="postgresql",
     host="...",
     database="...",
 )
@@ -220,7 +222,7 @@ print(secret["reference"])  # "keyring:warehouse-password"
 
 connection = client.create_connection(
     name="Warehouse",
-    provider="postgres",
+    provider="postgresql",
     host="...",
     database="...",
     password_env=secret["reference"],
