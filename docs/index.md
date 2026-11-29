@@ -107,6 +107,30 @@ features:
 
 ## From a Prompt to a Running Pipeline
 
+<div style="margin: 1.5rem 0 2rem; border-radius: 14px; overflow: hidden; border: 1px solid var(--vp-c-divider);">
+  <video controls muted loop playsinline preload="none" aria-label="Recording of the Ciaren flow assistant: one request becomes a proposed flow in the chat, Apply creates it on the canvas, and the run draws a chart" poster="/screenshots/flow-assistant-build-poster.jpg" style="display:block; width:100%; height:auto;">
+    <source src="/screenshots/flow-assistant-build.mp4" type="video/mp4" />
+  </video>
+</div>
+
+Write one request for the whole flow. A prompt that works well names three
+things:
+
+- **The inputs**: the datasets, and the key that joins them.
+- **The steps, in order**: filters, calculated columns, groupings, sorting, or
+  the model to train and the column it predicts.
+- **The result**: a chart, a file to write, or the metric to check.
+
+The request in the recording:
+
+```text
+Join orders and customers on customer_id. Keep completed orders from 2025.
+Sum revenue by region and order_month, sorted by revenue, highest first.
+Add a bar chart of revenue by region and write the result to a CSV.
+```
+
+Then:
+
 1. **Describe.** In a flow, open **Assistant → Build** and write the result you
    want, for example "join orders with customers, compute revenue per country and
    chart it" or "train a random forest with 5-fold cross validation and show
