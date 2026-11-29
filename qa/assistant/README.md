@@ -94,4 +94,31 @@ Use the same test environment as above. The following command uses a simulated p
 & $python qa/assistant/provider_walkthrough.py --demo-gif docs/public/screenshots/flow-assistant-join.gif
 ```
 
+### Record the showcase video
+
+The showcase uses synthetic orders and customers CSVs. It builds a ten-node flow from one request, reviews and saves the proposal, then asks for a change and shows the conversation's usage total. It previews a reversal in Activity and runs the flow to a chart. It also answers a guide question with a citation. Next, a new orders export renames a column, and the run fails. The assistant diagnoses the failure and repairs the flow in Build, and the run passes again. Each scene checks the proposal, the saved state and the downloaded output. A scene whose reply abstains, asks for a choice, hits the step limit or fails its check is retried up to twice with a more explicit request; the recording keeps only the last attempt.
+
+A take records raw frames only: `frames/` holds the screenshots, their timestamps and a journal of scene marks, captions, pointer moves, provider waits and the on-screen rects of the elements the edit highlights. FFmpeg must be on PATH for the next two steps.
+
+Use the **simulated** mode to adjust selectors and timing at no cost. It scripts DeepSeek's tool calls in `fixture_server.py`. In simulated mode, a failed check also writes the page text to `failure.txt`.
+
+```powershell
+& $python qa/assistant/provider_walkthrough.py --showcase-video "$env:TEMP/showcase-sim"
+```
+
+The **paid** take uses direct DeepSeek and writes no request or response dumps. It stops before any turn that could take its provider calls past `--max-provider-calls`, 100 by default, counting the server's limit of 14 calls per turn. A take without retries uses about 15 calls. Let the local credential manager inject `CIAREN_ASSISTANT_DEEPSEEK_API_KEY` into this process, as for the paid smoke above. The video shows no Connections or settings screen.
+
+```powershell
+& $python qa/assistant/provider_walkthrough.py --paid-showcase-video "$env:TEMP/showcase" --max-provider-calls 100
+```
+
+Keep the unedited take before you edit it. `archive` writes a CRF 12 4:4:4 master at 30 fps with one video frame per captured frame, the journal with the original timestamps, the rects and the scene marks; it keeps no PNG frames and refuses a folder that is not empty. `edit` decodes the frames from that master and renders the annotated cut without provider calls. It opens on the product: the poster frame under a headline, then a time-lapse up to it. It adds a chapter progress bar and wipes, word-by-word captions, highlights and zooms, click ripples, the sent request as an inset, new nodes highlighted in order, usage figures counting up, and an outro over the product. Every position comes from the journaled rects, clicks and events; a take recorded before node and usage journaling simply lacks those two. It writes `showcase-full.mp4`, the landing `showcase.mp4` and `showcase.webm`, the README `showcase.gif`, `showcase-poster.jpg`, sample frames, `edit-params.json` and a copy of the edit scripts to a new folder. It then prints the annotation state at sample times and fails when a highlight leaves the frame or its element, or when the landing MP4 passes 4 MB, the WebM 3 MB or the GIF 6 MB. Pass a font file such as Inter, or set `CIAREN_SHOWCASE_FONT`; otherwise it uses Segoe UI. `--cut build` renders the six scenes from "Describe the flow" through "Run and check", with the README GIF. `--cut diagnose` renders "Ask the guides", "Diagnose a failure" and "Repair" with their own headline and poster and no GIF. Either cut works on any take with the same scene marks.
+
+```powershell
+& $python qa/assistant/showcase_edit.py archive "$env:TEMP/showcase" "<keep folder>/raw"
+& $python qa/assistant/showcase_edit.py edit "<keep folder>/raw" "<keep folder>/edited/v2/build" "<path to Inter.ttf>" --cut build
+& $python qa/assistant/showcase_edit.py edit "<keep folder>/raw" "<keep folder>/edited/v2/diagnose" "<path to Inter.ttf>" --cut diagnose
+& $python qa/assistant/test_showcase_edit.py
+```
+
 On Linux, substitute the test environment's `bin/python` for `$python`. The database bootstrap regression runs with that environment using `python qa/assistant/test_database_bootstrap.py`.

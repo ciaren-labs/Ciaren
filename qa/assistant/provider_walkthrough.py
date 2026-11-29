@@ -122,14 +122,17 @@ def stop_server(proc):
         proc.wait(timeout=5)
 
 
-def server(work, paid, key, token, defer, *, regression=False):
-    provider, model = ("deepseek", "deepseek-flash") if paid else ("openai", "gpt-5-mini")
+def server(work, paid, key, token, defer, *, regression=False, showcase=False):
+    """``showcase`` selects DeepSeek, simulated unless paid; the take itself caps its calls."""
+    deepseek = paid or showcase
+    provider, model = ("deepseek", "deepseek-flash") if deepseek else ("openai", "gpt-5-mini")
     env = fixture_env(work)
     env.update(
         CIAREN_API_TOKEN=token,
         CIAREN_DATA_DIR=str(work / "data"),
         CIAREN_ASSISTANT_PROVIDER=provider,
-        CIAREN_ASSISTANT_TURNS_PER_HOUR="1" if regression else "4",
+        # A showcase take retries scenes; its harness enforces --max-provider-calls instead.
+        CIAREN_ASSISTANT_TURNS_PER_HOUR="1" if regression else ("300" if showcase else "4"),
         CIAREN_ML_ENABLED="true" if regression else "false",
         CIAREN_MLFLOW_TRACKING_URI=str(work / "mlruns"),
         MLFLOW_ENABLE_ASYNC_LOGGING="false",
@@ -141,7 +144,7 @@ def server(work, paid, key, token, defer, *, regression=False):
     )
     prefix = "CIAREN_ASSISTANT_" + provider.upper()
     env.update({prefix + "_MODEL": model, prefix + "_KEY_SOURCE": "env", prefix + "_API_KEY": key})
-    if paid:
+    if deepseek:
         env[prefix + "_EFFORT"] = "none"
     with socket.socket() as available:
         available.bind(("127.0.0.1", 0))
@@ -410,9 +413,31 @@ def main():
         action="store_true",
         help="Verify the ML tutorial with at most one paid direct DeepSeek call",
     )
+    modes.add_argument(
+        "--showcase-video",
+        type=Path,
+        metavar="DIR",
+        help="Record the showcase video with simulated inference",
+    )
+    modes.add_argument(
+        "--paid-showcase-video",
+        type=Path,
+        metavar="DIR",
+        help="Record the showcase video with direct DeepSeek",
+    )
+    parser.add_argument(
+        "--max-provider-calls",
+        type=int,
+        default=100,
+        help="Provider call cap for a showcase take; it stops before a turn that could pass it",
+    )
     args = parser.parse_args()
     regression = bool(args.regression_gif or args.paid_deepseek_regression)
-    paid = args.paid_deepseek or args.paid_deepseek_regression
+    showcase = args.showcase_video or args.paid_showcase_video
+    paid = bool(args.paid_deepseek or args.paid_deepseek_regression or args.paid_showcase_video)
+    if showcase:
+        require(not (showcase / "frames").exists(), "Remove the frames folder left by an earlier take.")
+        showcase.mkdir(parents=True, exist_ok=True)
     import app
 
     require(
@@ -468,11 +493,20 @@ def main():
             durations.append(duration)
 
     token = secrets.token_urlsafe(32)
+    marks = None
     with managed_run() as (stage, defer):
         directory = tempfile.TemporaryDirectory(prefix="ciaren-walkthrough-")
         defer("temporary workspace", lambda: remove_workspace(directory))
         stage("server startup")
-        base, provider, model = server(Path(directory.name), paid, key, token, defer, regression=regression)
+        base, provider, model = server(
+            Path(directory.name),
+            paid,
+            key,
+            token,
+            defer,
+            regression=regression,
+            showcase=bool(showcase),
+        )
         stage("Playwright startup")
         pw = sync_playwright().start()
         defer("Playwright", pw.stop)
@@ -484,7 +518,7 @@ def main():
         browser = pw.chromium.launch(executable_path=os.environ.get("CIAREN_TEST_CHROMIUM"))
         defer("browser", browser.close)
         context = browser.new_context(
-            viewport={"width": 1280, "height": 840},
+            viewport={"width": 1280, "height": 800 if showcase else 840},
             reduced_motion="reduce",
             extra_http_headers={"Authorization": "Bearer " + token},
             service_workers="block",
@@ -498,6 +532,12 @@ def main():
             from regression_walkthrough import walkthrough as regression_walkthrough
 
             regression_walkthrough(context, base, provider, model, args.regression_gif, Path(directory.name), stage)
+        elif showcase:
+            from showcase_video import walkthrough as showcase_walkthrough
+
+            marks = showcase_walkthrough(
+                context, base, provider, model, showcase, stage, debug=not paid, max_calls=args.max_provider_calls
+            )
         elif args.build_gif:
             from build_recording import record_build
 
@@ -516,6 +556,10 @@ def main():
                 optimize=True,
                 disposal=1,
             )
+    if marks is not None:
+        # showcase_edit.py archives and edits the take after the browser and server stop.
+        for name, seconds in sorted(marks.items(), key=lambda m: m[1]):
+            print(f"SCENE {seconds:6.1f}s {name}")
 
 
 if __name__ == "__main__":
