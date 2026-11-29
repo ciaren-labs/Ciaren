@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.db.models.run import FlowRun
 from app.services import assistant_agent, assistant_provider, assistant_scope
 from app.services.assistant_diagnosis import diagnose
+from app.services.assistant_service import AssistantService
 
 pytestmark = pytest.mark.usefixtures("structured_planner")
 
@@ -150,6 +151,39 @@ async def test_fix_request_changes_only_the_failing_column_without_a_model(
     url = f"/api/assistant/flows/{flow['id']}"
     assert (await client.post(url + "/apply", json={"proposal": reply["proposal"]})).status_code == 200
     assert (await client.post(f"/api/flows/{flow['id']}/runs", json={})).json()["status"] == "success"
+
+
+@pytest.mark.parametrize("case", ["edited_request", "column_already_changed"])
+async def test_other_fix_shaped_requests_go_to_the_model(client, enabled, monkeypatch, case):
+    """Only the exact request for a column setting that still holds the missing column is
+    served locally; anything else takes the normal Build route."""
+    orders = (await client.post("/api/datasets/upload", files={"file": ("orders.csv", ORDERS)})).json()
+    await client.post("/api/datasets/upload", files={"file": ("orders.csv", RENAMED)})
+    flow = (
+        await client.post("/api/flows", json={"name": "Orders", "graph_json": renamed_flow(orders["id"], True)})
+    ).json()
+    assert (await client.post(f"/api/flows/{flow['id']}/runs", json={})).json()["status"] == "failed"
+    question = FIX
+    if case == "edited_request":
+        question = FIX.replace("to order_status", "to revenue")
+    else:
+        graph = flow["graph_json"]
+        graph["nodes"][1]["data"]["config"]["column"] = "order_status"
+        flow = (await client.put(f"/api/flows/{flow['id']}", json={"graph_json": graph})).json()
+    monkeypatch.setattr(assistant_scope, "tool_calling", lambda provider: True)
+    agent = AsyncMock(return_value={"message": "agent"})
+    monkeypatch.setattr(AssistantService, "_tool_turn", agent)
+    body = {
+        "mode": "build",
+        "provider": "openai",
+        "question": question,
+        "revision": flow["updated_at"],
+        "graph": flow["graph_json"],
+    }
+    reply = await client.post(f"/api/assistant/flows/{flow['id']}/turn", json=body)
+    assert reply.status_code == 200, reply.text
+    assert reply.json() == {"message": "agent"}
+    agent.assert_awaited_once()
 
 
 async def test_pinned_input_suggests_update_to_latest(client, enabled, monkeypatch):
