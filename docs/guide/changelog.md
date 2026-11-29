@@ -14,6 +14,17 @@ breaking changes may still happen between `0.x` releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Diagnose column fix.** When the missing column is a column setting of the
+  failing node, submitting the Build request that **Use** *column* fills in no
+  longer calls the model. Ciaren proposes the change itself, and the proposal
+  changes only that setting. A tool-calling model could rebind columns in other
+  nodes too.
+- **Named SQL and storage outputs.** A `dataset_name` on an SQL or storage
+  output now registers the run's copy as a Parquet dataset. Before, the copy
+  was read as CSV, so registration failed and the run only logged a warning.
+
 ## [0.5.0] - 2026-11-29
 
 This release diagnoses failed runs on the Flow assistant panel, shows what each

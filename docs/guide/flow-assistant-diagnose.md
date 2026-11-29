@@ -28,7 +28,7 @@ For a column that is missing from the node's input, the card names the column, l
 
 - When a step before it removed or renamed the column, the card names that step.
 - When the dataset version the run read lacked the column and another version has it, the card suggests **Update to latest** or pinning that version.
-- **Use** *column* fills in a Build request that changes only that node's column. Nothing is sent until you submit it, and the request contains the node label and both column names.
+- **Use** *column* fills in a Build request that changes only that node's column. Nothing is sent until you submit it. When the column is one of the node's column settings and you submit the request unchanged, your Ciaren server answers it without a model call, and the proposal changes only that setting. Otherwise, for example when the column appears in an expression or you edit the text, the request goes to the model like any other Build request, with the node label and both column names in it.
 - Names are shown without invisible formatting characters and are cut at 96 characters. When that changes a name, no fix button is offered.
 
 ### Other failure kinds

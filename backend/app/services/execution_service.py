@@ -27,7 +27,7 @@ from app.engine.cancellation import (
 )
 from app.engine.executor import FlowExecutor, RunResult
 from app.engine.graph import GraphValidationError, validate_graph, validate_node_configs
-from app.engine.node_kinds import FILE_OUTPUT_TYPE, output_source_type
+from app.engine.node_kinds import output_source_type
 from app.engine.parameters import ParameterError, apply_parameters
 from app.engine.process_pool import (
     defer_pool_recycle,
@@ -371,10 +371,9 @@ class ExecutionService:
                             config = node.get("data", {}).get("config", {})
                             dataset_name = (config.get("dataset_name") or "").strip()
                             if dataset_name:
-                                node_type = node.get("type", "")
-                                src_type = (
-                                    output_source_type(node_type, config) if node_type == FILE_OUTPUT_TYPE else "csv"
-                                )
+                                # The local copy's format: the fileOutput format, or
+                                # Parquet for the SQL/storage outputs.
+                                src_type = output_source_type(node.get("type", ""), config)
                                 try:
                                     # Savepoint so a DB-level failure (e.g. an
                                     # IntegrityError while flushing the new dataset

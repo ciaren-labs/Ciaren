@@ -34,7 +34,7 @@ from app.services.assistant_provider import BudgetExhausted
 from app.services.assistant_tools import gates
 from app.services.assistant_tools.context import ToolContext
 from app.services.assistant_tools.edit import expression_columns, start
-from app.services.assistant_tools.ops import EditRejected, diff
+from app.services.assistant_tools.ops import EditRejected, UpdateConfig, diff
 from app.services.flow_revision import next_revision, update_one
 
 TTL = 180
@@ -114,6 +114,8 @@ class AssistantService:
             return await assistant_docs.answer(body.provider, body.question)
         if route.kind == "tools":
             return await self._tool_turn(flow, body, route)
+        if route.kind == "fix" and route.diagnosis is not None:
+            return await self._column_fix(flow, body, route, route.diagnosis)
         base, nodes, edges, message = route.base, route.nodes, route.edges, route.failure
         if route.kind == "training":
             training = await assistant_training.propose(self.db, flow.project_id, body, base)
@@ -191,6 +193,25 @@ class AssistantService:
         graph, delta = compile_plan(base, plan, column_types, source.binding(), source.version.fmt)
         reply = self._remember(flow, base, body, graph, delta, [source.version], message, set(column_types))
         return reply | usage | ({"diagnosis": diagnosis.reply()} if diagnosis else {})
+
+    async def _column_fix(self, flow: Flow, body: Turn, route: assistant_scope.Route, diagnosis: Diagnosis) -> Graph:
+        """Propose a Diagnose fix without a model: the failing node's column setting changes
+        to the closest column, and no other setting or node changes."""
+        index = next(i for i, n in enumerate(route.base["nodes"]) if n["id"] == diagnosis.node_id)
+        changes = diagnosis.column_fix(route.base["nodes"][index]) or {}
+        try:
+            graph, delta = gates.build(route.base, [UpdateConfig(node=f"n{index}", set=changes)])
+        except EditRejected:
+            return diagnosis.explain()
+        versions = [
+            (await resolve_input(self.db, flow.project_id, None, n)).version
+            for n in graph["nodes"]
+            if n["type"] in INPUTS
+        ]
+        message = (
+            f"Change the column {diagnosis.missing} to {diagnosis.closest} in {diagnosis.label or 'the failing step'}."
+        )
+        return self._remember(flow, route.base, body, graph, delta, versions, message)
 
     async def _tool_turn(self, flow: Flow, body: Turn, route: assistant_scope.Route) -> Graph:
         """Build mode with a tool-calling model: run the agent and propose its graph."""

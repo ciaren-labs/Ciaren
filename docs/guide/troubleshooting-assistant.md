@@ -86,4 +86,5 @@ result is wrong, such as rows missing after a Join, describe the change you want
 in **Build** instead. Diagnose proposes a fix only for an inner Join that drops
 left rows and for simple cleaning flows. For other failures it names the failing
 node and the next step. When a column is missing, **Use** *column* fills in a
-Build request for that node.
+Build request for that node. For a column setting, Ciaren answers it without a
+model call.

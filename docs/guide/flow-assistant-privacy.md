@@ -12,7 +12,7 @@ The assistant calls the model provider you configured with your own API key. Thi
 
 ## Your request text
 
-Every request includes the text you enter, as you entered it. That includes a request that Diagnose fills in for you: **Use** *column* writes the node label and both column names into the request text, so they are sent without the opt-in below. Keep credentials and confidential row values out of that text. A column name you type in a request is matched to its column, and the model receives that name only as part of your text plus a reference for the column.
+Every request includes the text you enter, as you entered it. That includes a request that Diagnose fills in for you: **Use** *column* writes the node label and both column names into the request text, so they are sent without the opt-in below. The exception is an unchanged request for one of the node's column settings: your Ciaren server answers it and sends nothing. Keep credentials and confidential row values out of that text. A column name you type in a request is matched to its column, and the model receives that name only as part of your text plus a reference for the column.
 
 ## Build
 
