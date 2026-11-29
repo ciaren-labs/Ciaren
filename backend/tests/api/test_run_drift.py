@@ -8,6 +8,7 @@ import io
 from typing import Any
 
 import pandas as pd
+import pytest
 from httpx import AsyncClient
 
 from app.services.execution_service import compute_node_drift
@@ -238,3 +239,13 @@ def test_compute_drift_missing_rows_stays_silent() -> None:
     prev = [{"node_id": "a", "label": "a", "rows": None, "columns": ["x"]}]
     cur = [{"node_id": "a", "label": "a", "rows": None, "columns": ["x"]}]
     assert compute_node_drift(cur, prev) is None
+
+
+@pytest.mark.parametrize("status", ["skipped", "failed"])
+def test_compute_drift_ignores_nodes_that_did_not_run(status: str) -> None:
+    # A node that a failed run never reached has no columns or rows; comparing
+    # it would report every column as added.
+    prev = [{"node_id": "a", "label": "a", "status": status, "rows": None, "columns": []}]
+    cur = [{**_result("a", 5, ["x", "y"]), "status": "success"}]
+    assert compute_node_drift(cur, prev) is None
+    assert compute_node_drift(prev, cur) is None

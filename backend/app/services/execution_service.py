@@ -88,11 +88,17 @@ def compute_node_drift(
         rows = result.get("rows") if result else None
         return rows if isinstance(rows, int) else None
 
+    def _ran(result: dict[str, Any]) -> bool:
+        # Results stored before node status was recorded have no "status" key.
+        return bool(result.get("status", "success") == "success")
+
     nodes: list[NodeDrift] = []
     for node_id, cur in cur_by_id.items():
         prev = prev_by_id.get(node_id)
         if prev is None:
             continue  # reported in nodes_added below
+        if not (_ran(prev) and _ran(cur)):
+            continue  # a node a failed run never reached has no schema to compare
         prev_cols = _cols(prev)
         cur_cols = _cols(cur)
         columns_added = sorted(cur_cols - prev_cols)
