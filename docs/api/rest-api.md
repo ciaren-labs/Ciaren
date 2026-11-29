@@ -68,9 +68,11 @@ browser-origin guard.
 
 Saving keys needs an unlocked OS keychain. For a server
 without one, configure the provider through environment variables or a secret
-file instead. See [Flow assistant](/guide/flow-assistant#deployment-and-credentials).
+file instead. See [Flow assistant](/guide/flow-assistant-server).
 
 ## Conventions
+
+![A request to /api passes the optional API token check, then the browser-origin guard, then reaches the route](/illustrations/api/request-checks.svg)
 
 - **Base URL:** `http://localhost:8055` (configurable via `--host`/`--port`).
 - **Format:** JSON request and response bodies; `POST /api/datasets/upload` uses

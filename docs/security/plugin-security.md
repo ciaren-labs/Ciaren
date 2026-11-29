@@ -82,10 +82,10 @@ logic in a remote service (see [thin-client plugins](#thin-client-plugins)). The
 
 A plugin connector's runtime (test / list / read / write) only exists once the
 plugin is approved; a gated plugin's connectors appear nowhere. The host also
-applies its [SSRF guard](/guide/advanced-setup#environment-variables) to the
+applies its [SSRF guard](/guide/configuration-reference) to the
 connection's host field before invoking a plugin runtime, and connection
 secrets keep the reference-only rule (`env:` / `keyring:` / `file:`, see
-[connection security model](/guide/connections#security-model)): the resolved
+[connection security model](/guide/connection-secrets)): the resolved
 value is passed into a single call and never stored. The same
 plaintext-credential guard the core REST connector uses also applies to plugin
 connectors: a custom header or query parameter shaped like a credential
@@ -102,7 +102,7 @@ For **drop-in** plugins (those discovered from a plugin directory with a
 - You approve via the API or UI; the registry rebuilds and the plugin loads live.
 - Revoking a required permission sends it back to pending (its code stops loading).
 - Any plugin can be disabled; a disabled plugin is never loaded.
-- In `process` [execution mode](/guide/advanced-setup#execution-tuning),
+- In `process` [execution mode](/guide/execution-tuning),
   already-spawned workers pick up a revocation on their **next** task, not
   only once the pool is recycled: each submitted task carries the current
   permission generation, and a worker behind it re-reads the saved state and

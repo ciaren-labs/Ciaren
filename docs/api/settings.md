@@ -60,5 +60,5 @@ of range, or not among `choices` is a `400` and changes nothing. Values never
 include secrets; the editable set contains none by design.
 
 Like the rest of `/api`, these endpoints honour the optional
-[`CIAREN_API_TOKEN`](/guide/advanced-setup#production-deployment) gate and the
+[`CIAREN_API_TOKEN`](/guide/production-deployment) gate and the
 browser-origin (CSRF) guard.

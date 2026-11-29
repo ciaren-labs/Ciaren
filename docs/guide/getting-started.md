@@ -6,8 +6,8 @@ search: getting started introduction what is ciaren beginner technical overview 
 
 # Getting Started with Ciaren
 
-**For:** anyone new to Ciaren. **You get:** the mental model in a few minutes,
-then a four-step path from installation to your first working flows.
+**For:** anyone new to Ciaren. **You get:** the mental model, then a four-step
+path from installation to your first working flows.
 
 Ciaren is an open-source visual workflow builder for local data engineering and
 lightweight machine-learning work. You build **flows** (Ciaren's word for a
@@ -43,7 +43,7 @@ install method. You do not need your own dataset: fresh installs seed a
 
 ![Ciaren editor with data preview, node palette, canvas, and configuration panel](/screenshots/editor-data-preview.png)
 
-Read these in order. Each page ends with a link to the next one.
+Read these in order. Each page links to the next.
 
 1. **[Installation](/guide/installation)**: get Ciaren running at
    `http://localhost:8055`.
@@ -74,7 +74,7 @@ Read these in order. Each page ends with a link to the next one.
 
 ## The Short Version
 
-Ciaren sits between three familiar tools:
+Ciaren sits between three kinds of tool you may already know:
 
 | If you know... | Ciaren feels like... |
 | --- | --- |
@@ -82,8 +82,8 @@ Ciaren sits between three familiar tools:
 | **Notebooks/scripts** | A visual way to design pipelines that still exports normal Python |
 | **Orchestrators** | A lighter local tool for building and running one flow without cluster setup |
 
-It is not trying to hide Python. It is trying to make dataframe workflows easier
-to design, inspect, teach, share, and export.
+Ciaren does not hide Python. It makes dataframe workflows easier to design,
+inspect, share, and export.
 
 ## What You Can Build
 
@@ -96,37 +96,37 @@ to design, inspect, teach, share, and export.
   {"type":"output","label":"Send it out","detail":"file · SQL · storage · Python export"}
 ]' />
 
-Each node has configuration, preview output, and generated code. That matters:
-you can explain a flow to a beginner, inspect it as an engineer, and move the
-result into a regular Python workflow when you need full control.
+Every node has its own configuration, a preview of its output, and generated
+code. You can explain a flow to a beginner, inspect it as an engineer, and move
+the result into a regular Python workflow when you need full control.
 
 ## Why Ciaren Exists
 
-Many data tools force an early tradeoff:
+Most data tools make you trade something away:
 
 - spreadsheets are approachable, but hard to reproduce and review;
-- notebooks are flexible, but can become fragile execution histories;
-- orchestration systems are powerful, but heavy for local exploration;
-- no-code tools can be fast, but often trap work inside a proprietary runtime.
+- notebooks are flexible, but their execution history gets fragile;
+- orchestrators handle scale, but are heavy for local work;
+- no-code tools are fast, but often keep your work inside a proprietary runtime.
 
-Ciaren's answer is a local, plugin-first workflow model where the visual graph is
-the product experience and Python export is the escape hatch. You can start with
-the UI and still end with code.
+Ciaren runs locally and keeps its core small, with plugins for the long tail. You
+work on the visual graph, and Python export gets you out when you need it. You can
+start in the UI and still end with code.
 
 ## Who It Is For
 
-- **Data analysts:** clean, join, validate, and export datasets without writing
+- **Data analysts** clean, join, validate, and export datasets without writing
   every operation by hand.
-- **Python learners:** see how visual dataframe operations become pandas and
+- **Python learners** see how visual dataframe operations become pandas and
   polars code.
-- **Data engineers:** prototype repeatable flows locally, review generated code,
-  and use the CLI/API for automation.
-- **ML practitioners:** move from raw data to tracked lightweight ML workflows on
+- **Data engineers** prototype repeatable flows locally, review the generated
+  code, and automate with the CLI and API.
+- **ML practitioners** go from raw data to tracked, lightweight ML workflows on
   the same canvas.
-- **Plugin authors:** add custom nodes, connectors, and ML model types without
-  changing core.
-- **Contributors:** improve the editor, execution engine, transformations,
-  examples, docs, tests, and plugin SDK.
+- **Plugin authors** add nodes, connectors, and ML model types without changing
+  core.
+- **Contributors** improve the editor, engine, transformations, examples, docs,
+  tests, and plugin SDK.
 
 ## What Ciaren Is Not
 

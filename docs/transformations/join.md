@@ -49,6 +49,10 @@ return only the left input's columns.
   :highlight='["name","country"]'
 />
 
+The same two inputs under each `how`. Yellow rows are the unmatched ones.
+
+![Join results for inner, left, outer, semi and anti joins on two three-row tables keyed by id](/illustrations/transformations/join-types.svg)
+
 ## Configuration
 
 | Config key | Type | Required | Description |

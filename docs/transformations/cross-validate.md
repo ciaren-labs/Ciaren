@@ -22,6 +22,8 @@ chosen metric columns and `fit_time_s`. Classification defaults to `accuracy`
 and `f1_weighted`; regression defaults to `r2` and `root_mean_squared_error`.
 Timing records the actual fit duration in seconds and varies across runs.
 
+![K-Fold with three splits on nine rows: each round tests a different block of three rows](/illustrations/transformations/cross-validate-folds.svg)
+
 In the application, run metadata also includes per-fold scores and their
 mean/standard deviation. No final model artifact or MLflow training run is
 created. Preview does not fit models and returns an empty score frame. This

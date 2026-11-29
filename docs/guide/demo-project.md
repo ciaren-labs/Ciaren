@@ -6,54 +6,53 @@ search: demo project sample data tutorial example flows customers orders product
 
 # Demo Project & Tutorials
 
-**For:** anyone who finished a [quick start](/guide/quick-start) or learns best
-from working examples. **You get:** four guided tutorials on flows that are
-already in your Demo project, from a linear cleanup to a three-input sales mart.
+Four guided tutorials on flows that are already in your Demo project, from a
+linear cleanup to a three-input sales mart. Do a [quick start](/guide/quick-start)
+first if you have not built a flow yet.
 
 The built-in **Demo** project contains **11 sample datasets** and **18 example
-flows**. Open each tutorial flow, preview every step, and tweak it. The other
+flows**. Open each tutorial flow, preview every step, and change it. The other
 14 flows cover more cleaning and data-quality patterns plus ML work (PCA,
-clustering, feature selection, regression, cross-validation, and more) on
-datasets like `house_prices.csv` and `iris.csv`.
+clustering, feature selection, regression, cross-validation) on datasets such
+as `house_prices.csv` and `iris.csv`. Those two datasets and the nine ML flows
+exist only while ML is enabled (the default); without ML you get 9 datasets and
+9 flows.
 
 ## Where the demo comes from
 
-The Demo project is created automatically the **first time the server starts**
-on a fresh database. You don't run anything: open the app and it's there under
-**Projects → Demo** (the emerald one).
+Ciaren creates the Demo project the **first time the server starts** on a
+fresh database. Open **Projects → Demo** (the emerald one); there is nothing to
+run.
 
-The data is generated from a fixed random seed, so **every install gets the
-exact same rows**. That's what makes these tutorials reproducible: the numbers
-you see are the numbers described here.
+The data comes from a fixed random seed, so every install gets the same rows
+and the numbers in these tutorials match what you see.
 
 ::: tip Don't want it?
-Skip seeding with `ciaren serve --no-demo`, or set
-`CIAREN_SEED_DEMO=false`. Seeding is also idempotent: once the Demo project
-exists it's never recreated, so deleting it keeps it gone.
+Skip seeding with `ciaren serve --no-demo`, or set `CIAREN_SEED_DEMO=false`.
+Seeding runs once: after the Demo project exists it is not recreated, so
+deleting it keeps it gone.
 :::
 
 ## The sample datasets
 
-The four datasets used by the tutorials below are CSVs and intentionally
-**messy**. They have nulls, outliers, duplicates, inconsistent casing, and
-dates stored as text, so the example flows have something realistic to clean.
-(The Demo project ships 11 datasets in total; the other seven,
-`house_prices.csv`, `iris.csv`, `regional_actuals.csv`, `regional_targets.csv`,
-`survey_responses.csv`, `web_events.csv`, and `leads.csv`, feed the newer
-ML-focused and data-quality flows mentioned above.)
+The four datasets used by the tutorials are CSVs and deliberately **messy**:
+nulls, outliers, duplicates, inconsistent casing, and dates stored as text.
+The other seven (`house_prices.csv`, `iris.csv`, `regional_actuals.csv`,
+`regional_targets.csv`, `survey_responses.csv`, `web_events.csv`, `leads.csv`)
+feed the ML and data-quality flows.
 
 | Dataset | Rows | Columns | What's messy |
 | --------- | ------ | --------- | -------------- |
 | `customers.csv` | 60 | `id, name, email, signup_date, country, age` | `signup_date` is **text**; `country` casing is inconsistent (`usa`/`USA`/`Usa`, `canada`/`CANADA`, `uk`/`UK`); `age` has nulls and two absurd outliers (199, 0) |
 | `orders.csv` | 123 | `order_id, customer_id, order_date, amount, status` | `order_date` is **text**; `amount` has two huge outliers; **3 duplicate rows** |
 | `products.csv` | 12 | `product_id, category, price, rating` | `price` has nulls |
-| `order_items.csv` | ~one–two per order | `order_id, product_id, quantity, unit_price` | the link table joining orders to products |
+| `order_items.csv` | 180 | `order_id, product_id, quantity, unit_price` | the link table joining orders to products |
 
 ::: tip See the mess for yourself
-Open any dataset, or drop a **File Input** node (File type: CSV) and hit **Run preview**. Switch
-the preview to **Chart → Histogram** on `amount` to *see* the outliers, or to
-**Profile** to spot the null counts. (Charts use a sample; see
-[Visualizations](./visualizations.md).)
+Open any dataset, or drop a **File Input** node (File type: CSV) and click
+**Run preview**. Switch the preview to **Chart → Histogram** on `amount` to see
+the outliers, or to **Profile** to spot the null counts. Charts use a sample;
+see [Visualizations](./visualizations.md).
 :::
 
 ![Flows list showing the Demo project's flows, from the House Prices models to the Full Sales Mart](/screenshots/flows.png)
@@ -66,7 +65,7 @@ the preview to **Chart → Histogram** on `amount` to *see* the outliers, or to
 table: fill missing ages, normalize country casing, and make the signup date a
 real date.
 
-This is the simplest shape: a straight line from input to output.
+A straight line from input to output.
 
 <FlowPipeline
   :nodes='[
@@ -186,9 +185,8 @@ meeting at a **Join**.
 the outliers leave. Preview the **Join** to see customer columns sitting next to
 their orders.
 
-**Why two branches?** Each side needs different cleaning. Independent branches
-keep that logic readable, and the Join's **left**/**right** handles make the
-join direction explicit.
+**Why two branches?** Each side needs different cleaning, and the Join's
+**left** and **right** handles make the join direction explicit.
 
 ---
 
@@ -197,7 +195,7 @@ join direction explicit.
 **Flow:** *Full Sales Mart* · **Goal:** build a per-category revenue table from
 three datasets, then label each category by revenue tier.
 
-This is the most complex flow, with three inputs and two chained joins.
+The largest tutorial: three inputs and two chained joins.
 
 <FlowPipeline
   :nodes='[
@@ -262,16 +260,13 @@ and save**, then edit anything you want to change by hand.
 
 ## Next steps
 
-You have finished the start path. Pick what fits your next task:
-
 - **Learn the editor**: the [Interface Tour](./interface.md) covers every panel.
 - **Follow an end-to-end example**: start with
   [Sales Analysis](/examples/sales-analysis).
 - **Look up a node**: the [Transformations reference](../transformations/overview.md)
   documents every node these flows use.
-- **Read the generated code**: run a flow and open its
-  [exported Python code](./engines.md#code-export-pandas-polars-and-lazy-polars);
-  the demo flows make readable, educational examples.
+- **Read the generated code**: open a flow's
+  [exported Python code](./engines.md#code-export-pandas-polars-and-lazy-polars).
 - **Describe a flow instead**: the [AI quick start](./flow-assistant-quick-start.md)
   shows how to have the assistant draft one for you to review.
 - **Try the ML flows**: open **Projects → Demo → Flows** and read the

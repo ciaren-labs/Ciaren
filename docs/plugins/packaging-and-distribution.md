@@ -29,9 +29,9 @@ A zip archive with:
 
 | Entry | Required | Purpose |
 | --- | --- | --- |
-| `ciaren-plugin.json` | ✅ | The [manifest](/specs/plugin-manifest). |
-| your package (e.g. `acme_hello/…`) | ✅ | The code the manifest `entrypoint` points at. |
-| `ciaren-signature.json` | optional | Detached signature `{algorithm, publisher, key_id, digest, signature}`. |
+| `ciaren-plugin.json` | yes | The [manifest](/specs/plugin-manifest). |
+| your package (e.g. `acme_hello/…`) | yes | The code the manifest `entrypoint` points at. |
+| `ciaren-signature.json` | no | Detached signature `{algorithm, publisher, key_id, digest, signature}`. |
 
 The **digest** is a deterministic SHA-256 over every entry except the signature
 file, so a tampered package never matches its signature.

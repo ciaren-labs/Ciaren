@@ -26,7 +26,7 @@ systems should be packaged as plugins instead of proposed as built-in core
 connectors.
 
 ::: tip Generic HTTP APIs are already covered in core
-Ciaren ships a built-in [REST API connector](/guide/connections#web-apis) with
+Ciaren ships a built-in [REST API connector](/guide/rest-api-connections) with
 auth, headers, pagination, and parsing options, so you don't need a plugin to
 read a JSON/CSV API. Build a connector plugin when you need something the
 generic connector can't express: a proprietary wire protocol, a niche database
@@ -91,7 +91,7 @@ saved connection into a plain mapping per call:
 ```python
 config = {
   "host": …, "port": …, "database": …, "username": …,
-  "password": …,   # resolved from the connection's env var for this ONE call
+  "password": …,   # resolved from the connection's secret reference for this ONE call
   "options": {...} # your config_schema fields land here
 }
 ```
@@ -120,21 +120,26 @@ nodes in the editor.
 
 ## Secrets
 
-Ciaren's rule is **env-var-only secrets** and plugin connectors inherit it: the
-connection stores the *name* of an environment variable; the resolved value is
-passed into your runtime's `config["password"]` for the duration of one call.
-Never persist it. If you need more than one secret, take env-var *names* as
-`config_schema` fields (mark them `"secret": true` so they render masked) and
-resolve them with `os.environ` yourself, and document that clearly.
+Ciaren never stores a connection password, and plugin connectors inherit that.
+The connection stores a **secret reference** (an env var name, `keyring:NAME` for
+the OS keychain, or `file:/path`). Ciaren resolves it and passes the value into
+your runtime's `config["password"]` for one call. Never persist it.
+
+If you need more than one secret, take env-var *names* as `config_schema` fields
+(mark them `"secret": true` so they render masked), resolve them with
+`os.environ` yourself, and document that clearly. For `api`-kind connectors,
+Ciaren also refuses to save plaintext credentials in options such as `headers`
+or `query_params`, the same as the built-in REST API connector.
 
 ## Security model
 
 - Your runtime only becomes reachable after the user **approved** the plugin
   and granted its manifest permissions (`network`, `credentials`,
   `database_access`, …); gated plugins are never even imported.
-- The host runs its **SSRF guard** on the connection's `host` field before
-  invoking your runtime when `CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS=true` (it is
-  off by default), the same guard the core connectors use.
+- When `CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS=true` (off by default), the host
+  runs its **SSRF guard** before invoking your runtime, on the connection's
+  `host` and on any option that looks like a URL or host (`base_url`,
+  `endpoint`, and similar). It is the same guard the core connectors use.
 - Failures in your runtime surface as clean connection-test failures or 400s;
   a broken plugin can't crash the connections API.
 
@@ -161,7 +166,7 @@ Install a connector plugin from the Plugins page (or drop one into
 appears under *From plugins*; fill the form it declares, test, and save. In a
 flow, add **SQL Input** (or **Storage Input** for storage kinds), choose the
 connection, and pick a table/endpoint. For plain HTTP APIs, reach for the
-built-in [REST API connector](/guide/connections#web-apis) first.
+built-in [REST API connector](/guide/rest-api-connections) first.
 
 ## See also
 

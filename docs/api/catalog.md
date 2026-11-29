@@ -52,7 +52,7 @@ Introspection **and** management of installed plugins.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/plugins` | Every discovered plugin with its `status` (the core is not listed). |
-| `GET` | `/api/plugins/diagnostics` | `loaded`, `gated`, and isolated load/validation `errors`. |
+| `GET` | `/api/plugins/diagnostics` | `loaded`, `gated`, and isolated load/validation `errors`, plus `plugin_api_version` (the contract this backend provides) and `permission_enforcement` (`off`, `warn` or `enforce`). |
 | `POST` | `/api/plugins/install` | Upload and install a `.ciarenplugin` package (multipart, size-limited). |
 | `POST` | `/api/plugins/{id}/enable` | Re-enable a disabled plugin. |
 | `POST` | `/api/plugins/{id}/disable` | Disable a plugin (its code stops loading). |

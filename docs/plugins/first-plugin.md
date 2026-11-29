@@ -9,21 +9,17 @@ search: plugin tutorial first plugin getting started node provider runtime hello
 **Tutorial** for Python developers new to Ciaren plugins. **You get:** a working
 plugin node that previews, runs, and exports to Python like a built-in node.
 
-Follow the steps in order; each one builds on the last. We'll build a small
-**"Add Greeting"** node that adds a constant column. When you need more than the
-steps cover, [Writing a Plugin](/plugins/writing-a-plugin) explains how the
-parts fit, and the [Plugin API Reference](/plugins/api-reference) lists every
-class and field.
+You build a small **Add Greeting** node that adds a constant column. The steps
+build on each other, so follow them in order. For how the parts fit together, read
+[Writing a Plugin](/plugins/writing-a-plugin); for every class and field, see the
+[Plugin API Reference](/plugins/api-reference).
 
-This mirrors the runnable example in the repo at
+The finished version is the example in the repo at
 [`examples/plugins/hello-node-plugin/`](https://github.com/ciaren-labs/Ciaren/tree/main/examples/plugins/hello-node-plugin).
-Open it alongside this page if you'd like the finished version.
 
-::: tip What you'll learn
-The full path a plugin travels: **`Plugin` → provider → node spec → runtime →
-discovery → canvas**. Once you've done it once, every other extension point
-(connectors, engines, exporters, …) follows the same shape.
-:::
+The path a plugin travels is **`Plugin` → provider → node spec → runtime →
+discovery → canvas**. Every other extension point (connectors, model types,
+exporters) follows the same shape.
 
 ::: warning Plugins run unsandboxed
 A plugin is Python that runs with your account's access. Install only plugins you
@@ -229,11 +225,11 @@ category.
 4. **Export → Python**: the node emits the `assign(...)` line from
    `to_python_code`, so the exported script runs without Ciaren.
 
-You just built a plugin node that runs end-to-end. 🎉
+You now have a plugin node that previews, runs and exports.
 
 ## 6. Package it (optional)
 
-To share it, add a `pyproject.toml` declaring the discovery entry point…
+To share it, add a `pyproject.toml` that declares the discovery entry point:
 
 ```toml
 [build-system]
@@ -253,7 +249,7 @@ greeting = "ciaren_greeting.plugin:GreetingPlugin"
 packages = ["ciaren_greeting"]
 ```
 
-…then build a portable, signable `.ciarenplugin` package:
+Then build a portable, signable `.ciarenplugin` package:
 
 ```bash
 ciaren-plugin keygen                                   # one-time: a signing key

@@ -6,20 +6,16 @@ search: sdk python client ciaren-client trigger run stream logs async httpx
 
 # Python SDK
 
-`ciaren-client` is a thin Python package that wraps the Ciaren REST API
-with a friendly interface. It installs independently from the full Ciaren
-application, ships both a synchronous (`Ciaren`) and an async (`AsyncCiaren`)
-client, and depends only on `httpx`.
+`ciaren-client` is a thin Python wrapper around the Ciaren REST API. It installs
+separately from the Ciaren application, provides a synchronous client (`Ciaren`)
+and an async client (`AsyncCiaren`), and depends only on `httpx`. The package is
+typed (it ships `py.typed`) and licensed under Apache-2.0. The current version
+is `0.4.1`; breaking changes are listed in the changelog.
 
-Current version: `0.4.1`. Breaking changes are listed in the changelog.
-The package is typed and ships
-`py.typed` for editors and type checkers. The SDK is licensed under
-Apache-2.0.
-
-For a read-only catalog function you can expose to your own agent, follow [Connect your own agent to Ciaren](external-agent.md).
-The SDK does not wrap the [Flow assistant](flow-assistant.md) endpoints, which belong
-to the editor. To build a flow without the editor, create it with `create_flow` from
-a graph you have written or exported.
+The SDK does not wrap the [Flow assistant](flow-assistant.md) endpoints, which
+belong to the editor. To build a flow without the editor, call `create_flow`
+with a graph you wrote or exported. To expose a read-only node catalog to your
+own agent, see [Connect your own agent to Ciaren](external-agent.md).
 
 ## Installation
 
@@ -145,8 +141,12 @@ result = client.migrate_flow_document(document_json)
 `GET /api/runs`. `started_after` and `started_before` accept either a
 `datetime` or an ISO 8601 string.
 
+`create_run` also accepts `input_dataset_id`, `timeout_seconds` and
+`parameters` (see [Flow Parameters](./parameters.md)). `download_run_output`
+returns the bytes of a node's output file, or saves it when you pass a path.
+
 ```python
-run = client.create_run("flow-id", engine="polars")
+run = client.create_run("flow-id", engine="polars", parameters={"keep": 100})
 output = client.download_run_output(run["id"], "node-id")
 ```
 

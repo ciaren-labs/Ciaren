@@ -40,7 +40,7 @@ are intentionally available. They run with the privileges of the local process.
   `.flow` documents, or generated code. Exported scripts read it at run time. A
   reference cannot name Ciaren's own configuration variables, and `file:` paths
   must sit inside the allowed secret folders. See the
-  [connection security model](/guide/connections#security-model).
+  [connection security model](/guide/connection-secrets).
 - **Model URIs can't escape the artifact root.** A local `model_uri` must resolve
   inside the configured artifact directory (no `..` traversal, no absolute paths
   elsewhere); otherwise an MLflow `runs:/` / `models:/` URI is required.
@@ -113,7 +113,7 @@ you add a provider key or an operator configures one on the server.
 The defaults are tuned for one trusted local user. These settings tighten them
 when connection configs, flow authors or network reachability are less trusted.
 All are environment-only, so changing them needs access to the server's
-environment. See [Advanced Setup](/guide/advanced-setup#environment-variables).
+environment. See [Advanced Setup](/guide/configuration-reference).
 
 | Setting | Guards against |
 | --- | --- |

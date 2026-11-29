@@ -199,7 +199,7 @@ plugin and core models interoperate in both directions.
 
 The runnable side of a plugin connector, pandas-based like `NodeRuntime`.
 `config` is the saved connection flattened to a plain mapping (`host`, `port`,
-`database`, `username`, `password` *resolved from the env var for the one call*,
+`database`, `username`, `password` *resolved from the connection's secret reference for the one call*,
 `options`); `options` on read/write carries the flow node's config plus `limit`
 for bounded preview reads. Only `read` is required; unimplemented optional
 methods surface as a clear "not supported by this connector" error.

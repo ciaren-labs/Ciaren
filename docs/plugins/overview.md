@@ -6,23 +6,19 @@ search: plugins extensibility providers nodes connectors engines exporters valid
 
 # Plugins & Extensibility
 
-Ciaren is **plugin-first**. Almost every capability (the nodes on the canvas,
-the databases you connect to, the engine your flow runs on, the code it exports)
-is defined as a **versioned provider contract** that a plugin can implement. A plugin
-is a small Python package that depends only on the public plugin API
-(`app.plugin_api`), never on Ciaren's internals.
+Ciaren is **plugin-first**. The nodes on the canvas, the databases you connect
+to, the engine a flow runs on and the code it exports are each defined as a
+**versioned provider contract** that a plugin can implement. A plugin is a small
+Python package that depends only on the public plugin API (`app.plugin_api`),
+never on Ciaren's internals.
 
-That means the core stays lean and open, while the community can extend it
-from the outside, without forking.
-
-Ciaren's open core intentionally ships a focused set of built-in capabilities.
-Long-tail connectors, SaaS-specific integrations, and organization-specific
-workflow nodes should live as plugins maintained by their authors or community,
-not as ever-growing core surface area.
+The open core ships a focused set of built-in capabilities. Long-tail connectors,
+SaaS integrations and organization-specific nodes belong in plugins, so you can
+add them without forking.
 
 :::tip In one sentence
-If Ciaren doesn't do something you need, you can add it as a plugin and ship
-it as a portable, optionally **signed** package.
+If Ciaren doesn't do something you need, add it as a plugin and ship it as a
+portable, optionally **signed** package.
 :::
 
 ## Which page do I need?
@@ -69,25 +65,27 @@ plugin. It never adds or configures plugin nodes or connectors, so build and edi
 those in the regular editor.
 :::
 
-> **Status note.** The built-in catalog ships **nodes**, **connectors**,
-> **storage**, the **polars / pandas** engines, and the ML **model catalog**;
-> plugins can execute nodes, connectors, and model types end-to-end. The
-> remaining contracts (engines beyond the defaults, custom exporters/validators,
-> AI capabilities, and auth methods) are defined extension points designed for
-> plugins: they are how Ciaren grows without bloating the core. The plugin API
-> is versioned: until it reaches 1.0, a minor bump can change the contract (a plugin declares the `api_version` it targets, and the loader rejects
-> incompatible ones before import). Always check
-> the [API reference](/api/catalog) for what the running instance currently
-> exposes.
+::: info What runs today
+Plugins can run **nodes**, **connectors** and **ML model types** end-to-end. The
+other contracts (extra engines, exporters, validators, AI capabilities, auth
+methods) are defined extension points, but the core does not call a plugin's
+implementation of them yet.
+
+The plugin API is versioned. Until it reaches 1.0, a minor bump can change the
+contract: a plugin with a manifest declares the `api_version` it targets, and
+the loader rejects an incompatible one before importing it. Plugins installed
+with pip (entry points) have no manifest and skip this check. The
+[Catalog & Plugins API](/api/catalog) shows what the running instance exposes.
+:::
 
 ## How a plugin is discovered
 
 Ciaren finds plugins two ways:
 
-1. **Local directory**: point `CIAREN_PLUGINS_DIR` at a folder of plugins
-   (great for development, no install needed).
+1. **Local directory**: point `CIAREN_PLUGINS_DIR` at a folder of plugins, or use
+   `~/.ciaren/plugins`. Needs no install, which suits development.
 2. **Installed package**: a plugin that declares the `ciaren.plugins` entry
-   point is discovered automatically once `pip install`-ed.
+   point is discovered once it is `pip install`-ed.
 
 Fresh installs also include a small **bundled Explore catalog** with the Hello
 Plugin, HTTPS Input Connector and MLP Classifier example packages. Bundled catalog entries are not
@@ -114,9 +112,12 @@ ciaren serve
 ciaren-plugin list
 ```
 
-Disabled plugins and plugins with ungranted permissions are **not imported** until
-you approve them; code never runs behind your back. See
-[Plugin Security & Permissions](/security/plugin-security).
+A plugin from a local directory or the **Plugins** page is **not imported** until
+you approve it, so its code never runs behind your back. The exception is an
+entry-point package: you installed it with `pip` on purpose, so it loads without
+approval. See [Plugin Security & Permissions](/security/plugin-security), and
+[Installing & Managing Plugins](/plugins/managing-plugins) for the step-by-step
+lifecycle.
 
 ## Packaging & signing
 
@@ -167,21 +168,12 @@ install lists them ready to install. The Validator plugin ships as source only:
   [ML Model Plugins](/plugins/ml-model-plugins).
 
 Reading plain HTTP APIs needs no plugin at all; that's the built-in
-[REST API connector](/guide/connections#web-apis). Build a
+[REST API connector](/guide/rest-api-connections). Build a
 [connector plugin](/plugins/connector-plugins) for sources beyond it.
 
-## Where this is heading
-
-These contracts are the foundation for a community ecosystem of nodes, connectors,
-execution engines, exporters, AI assistants, templates, and integrations. The core
-stays open and useful on its own; extensions install from the outside.
+## Asking for a new integration
 
 If you want Ciaren to support a new external system, start by building a plugin.
 If the Plugin API blocks that work, open an issue for the SDK gap rather than a
-request to add the system directly to core.
-
----
-
-**Built something useful?** Open a
-[Discussion](https://github.com/ciaren-labs/Ciaren/discussions) to share it
-with the community.
+request to add the system to core. Built something useful? Share it in a
+[Discussion](https://github.com/ciaren-labs/Ciaren/discussions).

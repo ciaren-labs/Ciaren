@@ -25,7 +25,11 @@ boundary. See [Plugin Security & Permissions](/security/plugin-security).
 
 ## The lifecycle at a glance
 
-```
+![From package to palette: install verifies the package, you approve it, the loader checks the install tree and compatibility, then imports and registers the plugin](/illustrations/plugins/lifecycle.svg)
+
+After install, the states you manage are:
+
+```text
 install ─▶ pending (needs approval) ─▶ approve ─▶ active
                                           │            │
                                     disable/enable ◀───┘
@@ -83,7 +87,7 @@ approve it on the Plugins page.
 ### 4. Drop-in directory (development)
 
 Point `CIAREN_PLUGINS_DIR` at a folder of plugin directories, or drop one into
-`~/.ciaren/plugins`. Great for local development, with no packaging needed. These are
+`~/.ciaren/plugins`. This needs no packaging, which suits local development. These are
 still gated: they appear as pending until you approve them.
 
 ## Approve, disable, and permissions
@@ -116,8 +120,9 @@ ciaren-plugin disable acme.hello
 ```
 
 `ciaren-plugin enable` also approves the plugin, so it is an explicit choice to
-let that code run. The CLI changes saved state only: restart `ciaren serve` to
-apply it. Changes made on the Plugins page take effect **live**: the node
+let that code run. It does not grant permissions: a plugin that requests any stays
+pending until you grant them on the Plugins page. The CLI changes saved state
+only: restart `ciaren serve` to apply it. Changes made on the Plugins page take effect **live**: the node
 catalog is rebuilt, so a plugin's nodes appear in (or leave) the editor palette
 without a restart.
 

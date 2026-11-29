@@ -6,15 +6,10 @@ search: parameters variables runtime override placeholder reusable flow date inp
 
 # Flow Parameters
 
-Parameters make a flow **reusable**: declare named, typed values once, reference
-them in any node field with `{{ name }}`, and supply different values each time
-you run, preview, schedule, or export the flow. Instead of one flow per file or
-per date, you keep a single flow and pass `{{ keep }}` or `{{ run_date }}`.
-
-::: tip What you'll learn
-How to declare parameters, reference them in node config, override them when
-running or scheduling, and what the exported Python looks like.
-:::
+Parameters make a flow reusable. Declare named, typed values once, reference
+them in any node field with `{{ name }}`, and supply different values for each
+run or schedule. Instead of one flow per file or per date, you keep one flow and
+pass `{{ keep }}` or `{{ run_date }}`.
 
 ## How parameters work
 
@@ -31,6 +26,12 @@ running or scheduling, and what the exported Python looks like.
   ]'
 />
 
+A run, schedule or API call resolves each parameter to a value before the flow
+executes. An export has no run values, so it uses the declared defaults and
+writes them as variables you can edit:
+
+![A Limit Rows node whose field holds {{ keep }}. On a run, schedule or API call, Ciaren picks the run override, then the schedule override, then the default, and substitutes a typed value. On export, it uses the default and writes keep = 100 at the top of the script](/illustrations/concepts/parameters-resolution.svg)
+
 ## Declaring parameters
 
 In the flow editor, click **Parameters** in the top bar to open the parameter editor:
@@ -41,7 +42,7 @@ Each parameter has:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| **Name** | Yes | An identifier (letters, digits, underscores; can't start with a digit). Used as `{{ name }}` and as the variable name in exported code. |
+| **Name** | Yes | Starts with a letter, then letters, digits or underscores. Used as `{{ name }}` and as the variable name in exported code. |
 | **Type** | Yes | `string`, `integer`, `number`, or `boolean`. Controls how values are coerced. |
 | **Default** | No | Used when no value is supplied. **Leave blank to make the parameter required** at run time. |
 | **Description** | No | Shown next to the field when running and as a comment in exported code. |
@@ -52,8 +53,9 @@ editing parameters marks the flow **unsaved**; click **Save** to persist them
 
 ::: warning Reserved names
 A name can't be a Python keyword (`class`, `for`, `import`, …) or one of the
-exported script's own identifiers (`pd`, `pl`, `np`, `os`, `df`), because each
-parameter becomes a top-level variable in the generated code.
+exported script's own identifiers (`pd`, `pl`, `np`, `os`, `df`, or `df_` plus a
+number), because each parameter becomes a top-level variable in the generated
+code.
 :::
 
 ## Referencing a parameter
@@ -62,7 +64,8 @@ Type `{{ name }}` into any node config field. When you select a node, the sideba
 lists the available parameters as chips and warns if a field references a name you
 haven't declared.
 
-There are two substitution styles:
+There are two substitution styles. A name that is not declared is left as
+written, so literal braces never cause an error.
 
 - **Whole-field reference**: a field whose entire value is `{{ keep }}` receives
   the **typed** value, so an `integer` parameter feeds a numeric field (e.g.
@@ -106,8 +109,8 @@ recorded on the run (visible on the run detail page) and re-used by **Retry**.
 
 ## Previewing
 
-The step preview in the editor uses each parameter's default, so what you preview
-matches what a default run would produce.
+Previews use each parameter's default, so what you preview matches a default
+run.
 
 ## Exported code
 

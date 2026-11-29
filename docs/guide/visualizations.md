@@ -6,25 +6,26 @@ search: visualization chart histogram correlation heatmap scatter bar line plot 
 
 # Visualizations
 
-While you build a flow, you can **chart the output of any node** without leaving
-the editor. Visualizations are for *inspection* (spotting distributions,
-outliers, trends, and relationships as you clean), not a pipeline output. They
-add nothing to the graph and are never written to a file.
+You can **chart the output of any node** without leaving the editor, to spot
+distributions, outliers, trends and relationships while you clean. These charts
+are for inspection only: they add nothing to the graph and are never written to
+a file.
 
 ## How to chart a node
 
 1. Open a flow in the editor and **select a node** on the canvas.
-2. Open the **Data Preview** panel at the bottom and click **Chart**.
+2. Open the **Preview** panel at the bottom, run the preview, and switch the
+   view to **Chart**.
 3. Pick a **chart type** and the **column(s)** to plot.
 
 ![Editor chart panel: histogram of pc_1 PCA column with 150 rows, showing bimodal distribution](/screenshots/editor-chart.png)
 
-The chart renders instantly. Switching chart type or columns is immediate:
-it re-draws from the data already loaded, so there's no waiting.
+Changing the chart type or columns redraws from the data already loaded, so
+there is no wait.
 
 ## Chart types
 
-The picker groups chart types the same way this reference does:
+The picker groups the types like this:
 
 | Type | What it shows | Inputs |
 | ------ | --------------- | -------- |
@@ -43,17 +44,14 @@ The picker groups chart types the same way this reference does:
 ## Charts are based on a sample
 
 :::warning Sample, not the full dataset
-Charts are computed in your browser from the node's **preview sample**: a
-capped number of rows (up to 500), not the entire dataset. Every chart shows a caption like
+Charts are computed in your browser from the node's **preview sample**: up to
+500 rows, not the entire dataset. Every chart shows a caption like
 `Based on a sample of N rows — not the full dataset.`
 
 This matters most for the **correlation heatmap**: a Pearson value on a sample
 can differ from the correlation over all the data. Treat the charts as a quick
 look for exploration, then run the flow to compute final results.
 :::
-
-The sample is the same one the **Data** preview shows, just drawn as a chart, so
-what you see lines up with the table view.
 
 ## Want the chart over ALL the data? Use a chart node
 
@@ -79,8 +77,7 @@ Pie, Histogram, Box Plot and Heatmap chart nodes, which you review before saving
 
 ## Tips
 
-- **No chart? Run a preview first.** Charts read the node's preview sample, so
-  save the flow and let the preview load.
+- **No chart?** Charts read the node's preview sample, so run the preview first.
 - **Histogram / scatter / correlation need numbers.** Non-numeric columns are
   ignored; cast a text column with **Change Types** upstream if needed.
 - **Inspect mid-pipeline.** Select an *intermediate* node (e.g. right after

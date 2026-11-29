@@ -22,6 +22,10 @@ Exact signatures and fields are in the [Plugin API Reference](/plugins/api-refer
 A complete, runnable example is
 [`examples/plugins/hello-node-plugin/`](https://github.com/ciaren-labs/Ciaren/tree/main/examples/plugins/hello-node-plugin).
 
+A plugin node has three jobs, each in its own part of the code:
+
+![A plugin node: its NodeSpec feeds the catalog so the palette entry and config form appear; its NodeRuntime runs on a pandas frame that Ciaren converts from and to the active engine; its to_python_code adds it to the exported scripts](/illustrations/plugins/node-in-engine.svg)
+
 ## 1. Implement `Plugin`
 
 A plugin module has three parts; step 2 of the

@@ -35,7 +35,7 @@ own API key for an AI provider (OpenAI, Anthropic, DeepSeek, OpenCode Console, G
 is on, the text of each request and a limited description of the flow go from
 your machine straight to that provider under the provider's own terms and
 billing, never through us. Rows, files and connection details are not sent. The
-[flow assistant guide](/guide/flow-assistant#what-leaves-the-server) lists exactly
+[flow assistant guide](/guide/flow-assistant-privacy) lists exactly
 what is shared.
 
 ## This website

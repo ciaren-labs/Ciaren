@@ -59,7 +59,7 @@ ciaren-plugin licenses --flagged-only --fail-on-flagged   # CI gate
 | `install` | Verify and install a `.ciarenplugin` (or `--dir` source). `--trusted` requires a trusted signature; a tampered package is always refused. `--force` overwrites an existing install. |
 | `uninstall` | Remove an installed plugin and forget its state. |
 | `verify` | Report a package's signature/integrity outcome (exits non-zero if `invalid`). |
-| `enable` / `disable` | Toggle whether a plugin loads. `enable` also approves it. Restart `ciaren serve` to apply. |
+| `enable` / `disable` | Toggle whether a plugin loads. `enable` marks the plugin approved but does not grant permissions, so a plugin that requests any stays `needs_permissions` until you grant them on the Plugins page. `enable` refuses an id that is not installed. Restart `ciaren serve` to apply. |
 | `keygen` / `pack` / `sign` | Publisher tooling to create and sign packages. `pack --compile` ships `.pyc` bytecode instead of source. |
 | `manifest` | Generate `ciaren-plugin.json` from a plugin's code (single source of truth). `--entrypoint module:Class` is needed the first time, `--out` sets the destination (`-` prints to stdout), `--api-version` targets an older plugin-contract minor, and `--ciaren`, `--license` and `--trust` set the compatibility specifier, license kind and trust tier. |
 | `search` | Search a local marketplace index file. |

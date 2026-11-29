@@ -1,33 +1,35 @@
 ---
 title: Troubleshooting Guide
-description: "Fix Ciaren setup and runtime errors: database URLs, busy ports, CORS, AI assistant API keys, missing modules, pandas exports, Windows paths and MLflow."
-search: troubleshooting help issues database cors port modules pandas export split assistant api key keychain provider
+description: "Fix Ciaren setup and runtime errors: database URLs, busy ports, CORS and API token errors, upload limits, missing modules, pandas exports, Windows paths and MLflow."
+search: troubleshooting help issues database cors port modules pandas export split api token 401 403 upload windows mlflow long path
 ---
 
 # Troubleshooting Guide
 
-Common issues when running Ciaren. For broader questions, see the [FAQ](/faq).
+Fixes for common setup and runtime problems. For the AI flow assistant, see
+[Troubleshoot the flow assistant](/guide/troubleshooting-assistant). For broader
+questions, see the [FAQ](/faq).
 
-:::tip
-Run `ciaren check` to validate your environment in one shot: it reports a
-non-writable data dir, a non-async database URL, an unreachable database, and the
-available engines.
+:::tip Start with `ciaren check`
+It reports a non-writable data directory, a non-async database URL, an
+unreachable database, the available engines, and (on Windows) a risky MLflow
+path.
 :::
 
 ## Database connection fails
 
-Ciaren uses async SQLAlchemy. A plain `sqlite://`, `postgresql://`, or
-`mysql://` URL will not connect. Use the async variant in
-`CIAREN_DATABASE_URL`:
+Ciaren uses async SQLAlchemy, so a plain `sqlite://`, `postgresql://`, or
+`mysql://` URL does not connect. Use the async form in `CIAREN_DATABASE_URL`:
 
 - `sqlite+aiosqlite:///./ciaren.db` (default)
 - `postgresql+asyncpg://user:pass@host/db`
 - `mysql+aiomysql://user:pass@host/db`
 
-Install the matching driver (`asyncpg`, `aiomysql`) for non-SQLite databases.
-Missing tables are created automatically on startup. After upgrading Ciaren,
-run `ciaren db upgrade` against an existing database to apply changes to
-tables that already exist. It is safe to re-run; see the
+Install the matching driver (`asyncpg` or `aiomysql`) for a non-SQLite database.
+Ciaren creates missing tables on startup. After you upgrade Ciaren, run
+`ciaren db upgrade` against an existing database to change tables that already
+exist. It is safe to re-run. See
+[Database and data directory](/guide/database-setup) and the
 [CLI reference](/guide/cli#ciaren-db).
 
 ## "Port 8055 already in use"
@@ -38,137 +40,84 @@ Start the server on another port:
 ciaren serve --port 8001
 ```
 
-## Frontend can't reach the backend
+## The dev frontend can't reach the backend
 
-The dev server proxies `/api` to `http://localhost:8055` by default. If your
-backend runs elsewhere, point the proxy at it:
+This applies to a source checkout. The Vite dev server proxies `/api` to
+`http://localhost:8055`. If your backend runs elsewhere, point the proxy at it:
 
 ```bash
 VITE_API_TARGET=http://localhost:8001 npm run dev
 ```
 
-If the frontend port `5173` is taken, change it with `VITE_PORT=3000 npm run dev`.
-Remember to add the new origin to `CIAREN_CORS_ORIGINS`.
+If port `5173` is taken, change it with `VITE_PORT=3000 npm run dev`, and add the
+new origin to `CIAREN_CORS_ORIGINS`.
 
 ## A scheduled flow stopped running
 
-A schedule is **auto-disabled** after several consecutive failed runs (default 5),
-with a `disabled_reason`. Re-enable it to clear the streak. Manual *run-now* stays
-out of the retry/auto-disable machinery. See [Scheduling](/guide/scheduling).
+A schedule disables itself after several consecutive failed runs (5 by default)
+and records a `disabled_reason`. Re-enable it to clear the failure streak. A
+manual *run now* does not count toward auto-disable. See
+[Scheduling](/guide/scheduling).
 
 ## CORS errors
 
-Add the calling origin to `CIAREN_CORS_ORIGINS` (a JSON list) in
-`backend/.env`:
+A page on a different origin than the API needs that origin in
+`CIAREN_CORS_ORIGINS` (a JSON list):
 
+```bash
+CIAREN_CORS_ORIGINS='["http://localhost:5173"]'
 ```
-CIAREN_CORS_ORIGINS=["http://localhost:5173"]
-```
 
-If API auth is enabled, browser clients can send either
-`Authorization: Bearer <token>` or `X-Ciaren-Token: <token>`; both are allowed by
-the API's CORS preflight handling.
+Browser clients can send the API token as `Authorization: Bearer <token>` or as
+`X-Ciaren-Token: <token>`. Both pass the CORS preflight.
 
-## The assistant asks me to connect a provider
+## 401 "Missing or invalid API token"
 
-The flow assistant needs one enabled API key marked **In use**. Open
-**Connections → Assistant API keys**, add a key or select an existing one, and
-check that **Enabled** is on. Disabling or removing the key in use leaves none
-selected, and Ciaren does not pick another for you. If the server is
-configured through the environment instead, the key must be present and
-`CIAREN_ASSISTANT_ENABLED` must not be `false`. The status check never
-contacts the provider, so a configured key can still be rejected later.
+`CIAREN_API_TOKEN` is set, and the request did not carry it. In the editor, open
+the app with `?api_token=<token>` on the URL. The editor keeps the token for that
+browser tab session and removes it from the address bar, so repeat this in a new
+session. Scripts send `Authorization: Bearer <token>`.
 
-## "Add API key" is disabled
+## 403 "Cross-origin request was refused"
 
-Saved keys live in the OS keychain of the computer that runs Ciaren, so the
-button is disabled, with a note, when Ciaren finds no supported keychain
-(Windows Credential Manager, macOS Keychain or Secret Service). Unlock the
-keychain and reload the page.
-On a headless server or container, configure the key with an environment
-variable or a mounted file instead, as described in
-[Flow assistant: server-managed keys](/guide/flow-assistant#server-managed-keys).
-
-## The assistant fails with a keychain or provider error
-
-"The OS keychain is unavailable" means the keychain is locked or was removed;
-unlock it and retry. "The assistant's API key is missing" means the keychain
-entry or the server's key source no longer holds a key, so add it again.
-"Provider returned HTTP 401" or "403" points to a rejected key, and other
-`4xx` codes to the model name or quota. A model you typed must exist at the
-provider and support tool calling. Ciaren never retries a provider call, so
-choose **Regenerate** to try again.
-
-## "Save your changes first" or "Proposal expired"
-
-The assistant reads the saved flow, never the unsaved canvas. Choose **Save
-and send**, or save the canvas and send the request again. A proposal expires
-three minutes after it appears and cannot be applied if the flow, one of its
-input versions changed or the assistant was turned off in the meantime. Generate a
-new proposal. If another tab saved the flow, reload the editor and keep your
-local work first.
-
-## "This model cannot edit flows" or a request is declined
-
-Charts, machine learning and most multi-step flows need a model with tool
-calling. The listed OpenAI, Anthropic, DeepSeek, Google Gemini and AWS Bedrock
-models qualify. The listed OpenCode Console models use guided plans in Ciaren. Choose another
-key in **Connections**. Other replies are explanations, not errors: **The
-assistant was not confident** asks for a more specific request, **The proposal
-did not pass checks** means a draft failed validation and nothing was proposed,
-and **Too many steps for one request** means you should split the request into
-smaller changes. A draft marked **this draft was not checked** ran out of
-steps, time or provider connection, so review it with extra care.
-
-## "Request budget used up"
-
-Each application process allows 60 provider calls per rolling hour by default,
-and one complex Build can use up to 14. Wait for the window to pass, or raise
-`CIAREN_ASSISTANT_TURNS_PER_HOUR` and restart. "Another assistant turn is
-active" appears when eight requests are already running in the process, or the
-same request is repeated; wait a moment and send it again.
-
-## Diagnose says there is no failed run
-
-Diagnose explains the latest failed run of the flow. When a run succeeded but
-the result is wrong, such as rows missing after a Join, describe the change you
-want in **Build** instead. Diagnose proposes a fix only for an inner Join that
-drops left rows and for simple cleaning flows. For other failures it names the
-failing node and the next step. When a column is missing, **Use** *column* fills
-in a Build request for that node.
+You open Ciaren by a non-local hostname and no API token is set, so Ciaren refuses
+browser writes from an origin it does not trust. Add the hostname to
+`CIAREN_TRUSTED_HOSTS`, or set `CIAREN_API_TOKEN`. See
+[Production deployment](/guide/production-deployment#reverse-proxy-and-origins).
 
 ## Upload rejected as too large
 
-The default upload limit is 100 MB. Raise it with
-`CIAREN_MAX_UPLOAD_SIZE_MB` in `backend/.env`.
+The default upload limit is 100 MB. Raise it on the **Settings** page or with
+`CIAREN_MAX_UPLOAD_SIZE_MB`. Behind nginx, also raise `client_max_body_size`, which
+defaults to 1 MB. See
+[Production deployment](/guide/production-deployment#reverse-proxy-and-origins).
 
 ## Module not found errors
 
-Activate the environment you use to run Ciaren, then check whether the package
-is installed in that interpreter:
+Activate the environment you use to run Ciaren, then check that the package is
+installed in that interpreter:
 
 ```bash
 python -m pip show ciaren
 ```
 
-For a PyPI installation, run `python -m pip install ciaren` in that environment.
-For a source checkout, run `python -m pip install -e .` from the `backend/`
-directory instead. Using `python -m pip` keeps installation tied to the selected
-interpreter; a bare `pip` command can belong to a different environment.
+For a PyPI install, run `python -m pip install ciaren` in that environment. For a
+source checkout, run `python -m pip install -e .` from `backend/`. Use
+`python -m pip` so the install goes to the selected interpreter. A bare `pip` can
+belong to a different environment.
 
-For optional connector drivers, check the extras listed in
-[Installation](./installation.md#recommended-pypi-package) and
-[Connections](./connections.md). For an async database driver such as `aiomysql`,
-follow [Database connection fails](#database-connection-fails) above instead;
-the `mysql` connector extra installs `pymysql`, not `aiomysql`. Reinstalling the
-base package does not add every optional driver. You do not need to delete your
-existing virtual environment.
+Reinstalling the base package does not add the optional drivers. For connector
+drivers, see the extras in [Installation](./installation.md#optional-extras) and
+[Connections](./connections.md#supported-databases). For an async database driver
+such as `aiomysql`, see [Database connection fails](#database-connection-fails):
+the `mysql` extra installs `pymysql`, not `aiomysql`. You do not need to delete
+your virtual environment.
 
 ## Exported pandas code fails after Split column
 
 **Symptom:** the flow runs in Ciaren, but an older exported pandas script fails
 with `KeyError: 1` at `_parts[1]`. For example, splitting `['EU', None]` on `|`
-into `region` and `city` produces no second field in any row.
+into `region` and `city` gives no second field in any row.
 
 **Cause:** pandas only creates split columns that exist in the data. An older
 export can index a column that was never created, while Ciaren's runtime leaves
@@ -189,7 +138,7 @@ df_2 = df_1.assign(
 ```
 
 The result keeps `region` as `['EU', null]` and `city` as `[null, null]`. Apply
-the same check to each additional output; do not drop rows to avoid the error.
+the same check to each additional output, and do not drop rows to avoid the error.
 If your export already includes these checks, missing trailing fields are
 expected nulls rather than an error. See the
 [Split column reference](../transformations/split-column.md) and the
@@ -199,13 +148,13 @@ expected nulls rather than an error. See the
 
 A `pip install` can fail on Windows with an error like
 `OSError: [Errno 2] No such file or directory: '...\mlflow\store\db_migrations\versions\...'`
-and a hint about enabling *long-path support*. Ciaren bundles MLflow, whose
-internal file paths are long, so installing into a deeply nested folder can push
-the full path past Windows' legacy 260-character limit.
+and a hint about *long-path support*. Ciaren bundles MLflow, whose internal paths
+are long, so installing into a deeply nested folder can push the full path past
+the 260-character Windows limit.
 
 Fix it either way:
 
-- **Enable long paths (recommended, one-time).** In an Administrator PowerShell:
+- **Enable long paths (recommended, one time).** In an Administrator PowerShell:
 
   ```powershell
   Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' LongPathsEnabled 1
@@ -213,40 +162,39 @@ Fix it either way:
 
   Reopen your terminal, then reinstall. See the
   [pip long-paths note](https://pip.pypa.io/warnings/enable-long-paths).
-- **Or install into a shorter path**: create the virtual environment close to
-  the drive root (for example `C:\ciaren\.venv`) instead of a deeply nested
-  directory.
+- **Install into a shorter path.** Create the virtual environment close to the
+  drive root, for example `C:\ciaren\.venv`.
 
 ## ML training fails because the model could not be saved (Windows)
 
 A training node fails even though the model trained, with an error like:
 
-```
+```text
 mlTrainClassifier: the model trained successfully but could not be saved to
 MLflow ([WinError 206] The filename or extension is too long: '...'). No model
 was persisted, so downstream nodes cannot load it.
 ```
 
-This is the same Windows 260-character path limit as the install error above, but
-at **run time**: MLflow writes artifacts under your tracking directory
-(`CIAREN_MLFLOW_TRACKING_URI`, default `./mlruns` inside the working directory),
-and its nested `mlruns/<exp>/<run>/models/...` layout can push the full path over
-the limit when Ciaren runs from a deeply nested folder. Training itself is
-in-memory and succeeds; saving the model fails, so Ciaren fails the node rather
-than report a run with no model behind it.
+This is the same 260-character limit as the install error above, hit at **run
+time**. MLflow writes artifacts under your tracking directory
+(`CIAREN_MLFLOW_TRACKING_URI`, default `./mlruns` in the working directory), and
+its nested `mlruns/<exp>/<run>/models/...` layout can pass the limit when Ciaren
+runs from a deeply nested folder. Training happens in memory and succeeds, but
+saving the model fails. Ciaren fails the node rather than report a run with no
+model behind it.
 
-`ciaren check` catches this ahead of time: when the tracking store is a local
-folder and long paths are off, it prints an `ml_path` line: `[warn]` (with the
-fix) if the path is long enough to be at risk, `[ok]` otherwise.
+`ciaren check` catches this ahead of time. When the tracking store is a local
+folder and long paths are off, it prints an `ml_path` line: `[warn]` with the fix
+if the path is at risk, `[ok]` otherwise.
 
 Fix it either way:
 
-- **Enable long paths** (recommended, one-time): the same
-  `LongPathsEnabled` registry setting shown in the install section above.
-- **Point the tracking store somewhere short**: set an absolute, shallow
-  `CIAREN_MLFLOW_TRACKING_URI` (for example `CIAREN_MLFLOW_TRACKING_URI=C:\mlruns`),
+- **Enable long paths** (recommended, one time): the same `LongPathsEnabled`
+  setting shown for the install error above.
+- **Point the tracking store somewhere short.** Set an absolute, shallow
+  `CIAREN_MLFLOW_TRACKING_URI`, for example `CIAREN_MLFLOW_TRACKING_URI=C:\mlruns`,
   or run Ciaren from a directory close to the drive root. You can also edit the
-  **Local MLflow** connection's Tracking URI in the **Connections** page.
+  **Local MLflow** connection's Tracking URI on the **Connections** page.
 
 ## Still stuck?
 

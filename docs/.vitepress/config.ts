@@ -43,6 +43,7 @@ const guideSidebar = [
     items: [
       { text: 'Introduction', link: '/guide/getting-started' },
       { text: 'Installation', link: '/guide/installation' },
+      { text: 'Install from Source', link: '/guide/install-from-source' },
     ],
   },
   {
@@ -50,7 +51,15 @@ const guideSidebar = [
     items: [
       { text: 'AI Quick Start', link: '/guide/flow-assistant-quick-start' },
       { text: 'Prompt Examples', link: '/guide/flow-assistant-examples' },
-      { text: 'What It Can Build, Providers & Privacy', link: '/guide/flow-assistant' },
+      { text: 'Assistant Overview', link: '/guide/flow-assistant' },
+      { text: 'Build, Review & Apply', link: '/guide/flow-assistant-build' },
+      { text: 'What It Can Build', link: '/guide/flow-assistant-capabilities' },
+      { text: 'Walkthroughs', link: '/guide/flow-assistant-walkthroughs' },
+      { text: 'Guides, Diagnose & Canvas Tools', link: '/guide/flow-assistant-diagnose' },
+      { text: 'Activity & Reversal', link: '/guide/flow-assistant-activity' },
+      { text: 'What Is Sent to the Provider', link: '/guide/flow-assistant-privacy' },
+      { text: 'Providers, Models & API Keys', link: '/guide/flow-assistant-providers' },
+      { text: 'Run It on a Server', link: '/guide/flow-assistant-server' },
       { text: 'Connect Your Own Agent', link: '/guide/external-agent' },
     ],
   },
@@ -67,6 +76,8 @@ const guideSidebar = [
     items: [
       { text: 'Projects & Runs', link: '/guide/projects-and-runs' },
       { text: 'Database Connections', link: '/guide/connections' },
+      { text: 'Connection Secrets', link: '/guide/connection-secrets' },
+      { text: 'REST API Connections', link: '/guide/rest-api-connections' },
       { text: 'Engines (polars / pandas)', link: '/guide/engines' },
       { text: 'Flow Parameters', link: '/guide/parameters' },
       { text: 'Scheduling', link: '/guide/scheduling' },
@@ -79,6 +90,7 @@ const guideSidebar = [
     text: 'Machine Learning',
     items: [
       { text: 'ML Quick Start', link: '/guide/ml-quickstart' },
+      { text: 'MLflow & Models Page', link: '/guide/ml-mlflow' },
       { text: 'Visualizations', link: '/guide/visualizations' },
     ],
   },
@@ -88,6 +100,10 @@ const guideSidebar = [
     items: [
       { text: 'Docker', link: '/guide/docker' },
       { text: 'Advanced Setup', link: '/guide/advanced-setup' },
+      { text: 'Configuration Reference', link: '/guide/configuration-reference' },
+      { text: 'Database & Data Directory', link: '/guide/database-setup' },
+      { text: 'Execution Tuning', link: '/guide/execution-tuning' },
+      { text: 'Production Deployment', link: '/guide/production-deployment' },
     ],
   },
   {
@@ -95,6 +111,7 @@ const guideSidebar = [
     collapsed: true,
     items: [
       { text: 'Troubleshooting', link: '/guide/troubleshooting' },
+      { text: 'Troubleshoot the Assistant', link: '/guide/troubleshooting-assistant' },
       { text: 'FAQ', link: '/faq' },
     ],
   },

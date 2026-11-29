@@ -7,19 +7,13 @@ search: design system brand colors palette typography spacing motion
 # Design System
 
 Ciaren uses a **purple-based, minimalist** visual language. This page is the
-single source of truth for colour, type, spacing, motion and component style;
-the web app and this documentation site share the same palette.
+reference for colour, type, spacing and motion; the web app (`frontend/`) and
+this documentation site share the same palette.
 
-::: info
-This page is the single source of truth for the Ciaren visual language. The
-web app (`frontend/`) and this documentation site share the same purple palette.
-Token references point at the live implementation in `frontend/src/`.
-:::
-
-> For contributors: tokens live in `frontend/src/index.css` as CSS variables and
-> are exposed to Tailwind in `frontend/tailwind.config.js`. Never hard-code hex
-> values in components; use the semantic token (`bg-primary`, `text-muted-foreground`,
-> `border-border`, `bg-brand-50`, …).
+For contributors: tokens live in `frontend/src/index.css` as CSS variables and
+are exposed to Tailwind in `frontend/tailwind.config.js`. Never hard-code hex
+values in components; use the semantic token (`bg-primary`,
+`text-muted-foreground`, `border-border`, `bg-brand-50`, …).
 
 ## Brand palette (purple)
 
@@ -77,9 +71,9 @@ file/SQL/storage nodes):
 | --- | --- | --- |
 | **Inputs** | emerald | File Input, SQL Input, Storage Input |
 | **Cleaning** | sky | drop/fill nulls, remove duplicates, filter rows, sort rows |
-| **Columns** | indigo | rename, select, drop, split, map values, string transform |
-| **Reshape** | violet | group by, join, pivot/unpivot, concat rows |
-| **Analytics** | fuchsia | calculated column, window function, bin column, parse dates |
+| **Columns** | indigo | rename, select, drop, split, map values, calculated column |
+| **Reshape** | violet | group by, join, pivot, unpivot, concat rows |
+| **Analytics** | fuchsia | remove outliers, bin column, parse dates, window function, Python transform |
 | **Data Quality** | orange | assert not-null/unique/range/expression/row-count |
 | **Charts** | rose | bar, line, area, scatter, pie, histogram, box plot, correlation heatmap |
 | **Machine Learning** | purple | train/predict/evaluate, feature engineering, cross-validate |

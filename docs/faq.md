@@ -22,7 +22,7 @@ and the [AI quick start](/guide/flow-assistant-quick-start).
 ### Do I need an API key to use Ciaren?
 
 No. The assistant is optional and needs your own provider API key (OpenAI,
-Anthropic, DeepSeek or OpenCode Console). Add it under **Connections →
+Anthropic, DeepSeek, OpenCode Console, Google Gemini or AWS Bedrock). Add it under **Connections →
 Assistant API keys**; Ciaren stores it in the OS keychain. The manual editor,
 runs, scheduling and Python export need no model key. A ChatGPT or Claude chat
 subscription does not include an API key, and the provider can bill API calls.
@@ -41,8 +41,8 @@ It does not write Python Transform nodes, SQL or cloud-storage connectors,
 format-specific outputs, forecasting models or plugin nodes, and it cannot change
 data connections, credentials or file paths. A request that needs any of those ends
 with an explanation instead of a proposal; add those nodes in the editor.
-Complete proposals need a model with tool calling, which covers the listed
-OpenAI, Anthropic, DeepSeek, Google Gemini and AWS Bedrock models.
+Complete proposals need a model with tool calling; use one of the models listed
+in the key form.
 
 ### What does the assistant send to the provider?
 
@@ -50,7 +50,7 @@ By default: your request text, supported node types, the wiring, and column
 types, row counts and null and distinct counts from the stored profile. Dataset
 rows, file paths, connection details and credentials stay on the server. Column
 names are shared only when you opt in for a request. Details are in
-[What leaves the server](/guide/flow-assistant#what-leaves-the-server).
+[What leaves the server](/guide/flow-assistant-privacy).
 
 ## General Questions
 
@@ -142,7 +142,7 @@ You can run the backend on its own and drive it through the
 
 ### Can I run Ciaren on Windows?
 
-Yes! Ciaren works on Windows, macOS, and Linux.
+Yes. Ciaren runs on Windows, macOS and Linux.
 
 ### Can I deploy Ciaren to the cloud?
 
@@ -171,44 +171,40 @@ data directory, so there's no system-level uninstall step.
 
 ### Do I need to know Python?
 
-Not to build and run flows: the visual editor guides you through each step,
-and previews show you the result of every node. But Ciaren is **Python-native
-by design**: it gets most valuable when you (or a teammate) read, review, and
-reuse the exported pandas/polars code. If you know some Python, you'll feel at
-home; if you don't, the exported code is a good way to learn what your
-pipeline actually does.
+Not to build and run flows: the editor previews the result of every node. The
+exported pandas or polars code is the part that rewards some Python: you or a
+teammate can read, review and reuse it. If you don't know Python yet, it is a
+good way to learn what your pipeline does.
 
 ### Can I load data from a database?
 
-Yes, via the **SQL input** node and a reusable [Connection](/guide/connections).
-PostgreSQL, MySQL, SQLite, DuckDB, SQL Server, Snowflake, and MongoDB are
-supported. S3, Azure Blob, and GCS are
-also available as storage input/output nodes. Plain file formats (CSV, TSV,
-Excel, Parquet, JSON/JSONL, text) are supported via file input nodes.
-For other systems, use or build a connector plugin rather than expecting every
-integration to become part of the open core.
+Yes, with the **SQL Input** node and a reusable [Connection](/guide/connections).
+PostgreSQL, MySQL, SQLite, DuckDB, SQL Server, Snowflake and MongoDB are
+supported. S3, Azure Blob and GCS work through the storage input and output
+nodes, and plain files (CSV, TSV, Excel, Parquet, JSON/JSONL, text) through
+**File Input**. For other systems, use or build a connector plugin.
 
 ### What's the maximum dataset size?
 
-Ciaren is designed for **small-to-medium datasets** (up to a few GB). Exact limits depend on your available RAM.
+Ciaren is designed for **small-to-medium datasets**, up to a few GB. The limit is
+your available RAM. Uploads are capped at 100 MB by default; raise it with
+`CIAREN_MAX_UPLOAD_SIZE_MB`.
 
 ### Can I schedule flows to run automatically?
 
-Yes. Ciaren has a built-in cron scheduler: attach a `Schedule` (cron
-expression + timezone, optional engine) to a flow and it runs automatically. The
-scheduler handles retries, catch-up for missed slots, overlap protection, and
-auto-disable on repeated failures. See [Scheduling](/guide/scheduling). (For
-heavier orchestration, you can still export the Python and run it with your own
-scheduler.)
+Yes. Attach a schedule (cron expression, timezone, optional engine) to a flow
+and the built-in scheduler runs it. It handles retries, catch-up for missed
+slots, overlap protection, and auto-disable after repeated failures. See
+[Scheduling](/guide/scheduling). For heavier orchestration, export the Python
+and run it with your own scheduler.
 
 ### Can I run flows via command line?
 
-Ciaren ships a `ciaren` CLI for running the server and managing config
-(`ciaren serve | init | info | check`, among others); see the
-[CLI reference](/guide/cli).
-There isn't a "run this flow id" subcommand; to run a flow headlessly, either
-call the REST API (`POST /api/flows/{id}/runs`) or export it as Python and run
-that script:
+The `ciaren` CLI runs the server and manages configuration (`serve`, `init`,
+`info`, `check`, `db`, `flow`, `transformations`, `secret`); see the
+[CLI reference](/guide/cli). It has no subcommand that runs a flow by id. To run
+a flow headlessly, call the REST API (`POST /api/flows/{id}/runs`), use the
+[Python SDK](/guide/sdk), or export the flow as Python and run the script:
 
 ```bash
 python my_flow.py
@@ -223,21 +219,21 @@ and no telemetry. Data only leaves your machine when *you* configure it to:
 a SQL/Mongo connection talks to your database, S3/Azure/GCS nodes talk to
 your storage, and, if you add a provider API key, the AI flow assistant sends
 requests to that provider (it does not send dataset rows; see
-[What leaves the server](/guide/flow-assistant#what-leaves-the-server)).
+[What leaves the server](/guide/flow-assistant-privacy)).
 All of these use credentials you control.
 
-Two honest caveats: Ciaren stores data unencrypted at rest, and it assumes a trusted local environment (no authentication by
-default). Read the [security policy](https://github.com/ciaren-labs/Ciaren/blob/main/SECURITY.md)
+Two caveats: Ciaren stores data unencrypted at rest, and it assumes a trusted
+local environment (no authentication by default). Read the [security policy](https://github.com/ciaren-labs/Ciaren/blob/main/SECURITY.md)
 and the [local-first trust model](/security/local-first-trust-model) before
 using it with sensitive data.
 
 ### Can I see what Ciaren does with my data?
 
-Yes! Export the Python code and read it. You'll see exactly what operations run on your data.
+Yes. Export the Python code and read it to see which operations run on your data.
 
 ### Can I use Ciaren offline?
 
-Yes! The editor, runs, scheduling and Python export work completely offline once
+Yes. The editor, runs, scheduling and Python export work offline once Ciaren is
 installed. The AI flow assistant is the exception: it needs network access to
 the provider you choose.
 
@@ -252,14 +248,16 @@ driver).
 
 ### What transformations are available?
 
-The editor palette shows **72 built-in nodes**: 66 transformation nodes plus
-file, SQL, and storage input and output nodes, including:
+The editor palette shows **72 built-in nodes** in 9 categories:
 
-- Cleaning: drop/rename/select columns, fill/drop nulls, remove duplicates, filter rows, cast types, replace values, string ops, round, remove outliers
-- Rows: sort, limit, sample
-- Reshape, analytics & quality: calculated columns, group by + aggregate, join, union/concat, pivot, unpivot, rolling/window operations, date differences, and assertion nodes
-- Charts: bar, line, area, scatter, pie, histogram, box plot, correlation heatmap, computed over full run data and stored on the run
-- ML: train/test split, preprocessing, model training and evaluation nodes with optional MLflow tracking
+- Inputs and outputs: File, SQL and Storage nodes (3 each)
+- Cleaning: drop and fill nulls, remove duplicates, filter, sort, change types, limit, sample
+- Columns: rename, select, drop, combine, coalesce, replace values, string transform, calculated column, split, map values
+- Reshape: group by, join, concat rows, pivot, unpivot, split to rows
+- Analytics: remove outliers, bin, parse and extract dates, window, rolling and difference functions, conditional column, Python transform
+- Data Quality: six assert nodes
+- Charts: bar, line, area, scatter, pie, histogram, box plot, correlation heatmap, computed over the full run data
+- Machine Learning: split, preprocessing, training, prediction and evaluation nodes, tracked in MLflow
 
 [See full list →](/transformations/overview)
 
@@ -295,14 +293,11 @@ requests and responses directly.
 
 ### My changes aren't taking effect
 
-Try:
-
-1. Re-save the flow (`PUT /api/flows/{id}`) before running it
-2. Restart the backend server if you changed code (or use `--reload`)
+1. Save the flow before you run it. Previews and runs use the last saved
+   version.
+2. If you changed backend code, restart the server (or start it with `--reload`).
 
 ### Database connection fails
-
-Check:
 
 1. `CIAREN_DATABASE_URL` uses an **async** driver
    (`sqlite+aiosqlite://`, `postgresql+asyncpg://`, `mysql+aiomysql://`)
@@ -330,9 +325,10 @@ ciaren serve --port 8001
 
 ### Export doesn't work
 
-1. Save the flow first (`POST`/`PUT /api/flows`)
-2. Make sure the graph has a valid input node and connected edges
-3. Call `POST /api/flows/{id}/export/python` and read the returned code
+1. Save the flow first; export uses the saved graph.
+2. Make sure the graph has an input node and connected edges.
+3. Run **Check canvas** in the assistant panel, or call
+   `POST /api/flows/{id}/export/python` and read the error it returns.
 
 ## Contributing
 
@@ -351,7 +347,7 @@ ciaren serve --port 8001
 
 ### Can I contribute code?
 
-Yes! See the [Contributing Guide](https://github.com/ciaren-labs/Ciaren/blob/main/CONTRIBUTING.md) for:
+Yes. See the [Contributing Guide](https://github.com/ciaren-labs/Ciaren/blob/main/CONTRIBUTING.md) for:
 
 - How to set up development environment
 - Code standards

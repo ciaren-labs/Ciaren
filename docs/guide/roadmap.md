@@ -6,9 +6,9 @@ search: roadmap direction future plugins ecosystem status connectors exporters d
 
 # Roadmap
 
-This page describes where Ciaren is heading, not
-a dated release schedule. For exactly what's shipped, the code is authoritative and
-releases are tracked on **[GitHub](https://github.com/ciaren-labs/Ciaren/releases)**.
+This page describes where Ciaren is heading. It is not a release schedule. For
+what has shipped, the code is authoritative, and releases are listed on
+**[GitHub](https://github.com/ciaren-labs/Ciaren/releases)**.
 
 ## Where it is today
 
@@ -31,12 +31,10 @@ The core platform works end to end:
 
 ## The direction
 
-Ciaren is built to become a stable, **local-first** workflow platform with an
-extensible ecosystem around it. The plugin
-[provider contracts](/plugins/overview) are the foundation for growing the
-platform from the outside, without bloating or forking the core.
-
-These are roadmap themes, not promises of specific dated features.
+Ciaren aims to be a stable, **local-first** workflow platform with an ecosystem
+around it. The plugin [provider contracts](/plugins/overview) let the platform
+grow from the outside, without bloating or forking the core. These are themes, not
+promises of dated features.
 
 ### Stable foundation
 
@@ -152,10 +150,10 @@ See [How Ciaren Compares](/guide/comparison) for where it fits.
 
 ## Shape the roadmap
 
-Ciaren is built in the open, and the direction is decided in public. The best
-way to influence it is to get involved:
+Ciaren is built in the open, and the direction is decided in public. To
+influence it, get involved:
 
-- 💬 [Discussions](https://github.com/ciaren-labs/Ciaren/discussions): propose features and ideas
-- 🐛 [Issues](https://github.com/ciaren-labs/Ciaren/issues): report bugs or focused core/SDK gaps
-- 🧩 [Build a plugin](/plugins/overview): extend the platform yourself
-- 🤝 [Contribute](https://github.com/ciaren-labs/Ciaren/blob/main/CONTRIBUTING.md): good first issues are labelled
+- [Discussions](https://github.com/ciaren-labs/Ciaren/discussions): propose features and ideas
+- [Issues](https://github.com/ciaren-labs/Ciaren/issues): report bugs or focused core and SDK gaps
+- [Build a plugin](/plugins/overview): extend the platform yourself
+- [Contribute](https://github.com/ciaren-labs/Ciaren/blob/main/CONTRIBUTING.md): good first issues are labeled
