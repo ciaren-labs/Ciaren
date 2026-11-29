@@ -135,12 +135,16 @@ async def test_pinned_input_suggests_update_to_latest(client, enabled, monkeypat
     )
 
 
-async def test_column_dropped_upstream_points_at_that_node(client, enabled, monkeypatch):
+@pytest.mark.parametrize(
+    "label, named",
+    [("Keep ids", "Keep ids (Select Columns)"), ("", "Select Columns")],
+)
+async def test_column_dropped_upstream_points_at_that_node(client, enabled, monkeypatch, label, named):
     orders = (await client.post("/api/datasets/upload", files={"file": ("orders.csv", ORDERS)})).json()
     await client.post("/api/datasets/upload", files={"file": ("orders.csv", ORDERS)})
     graph = renamed_flow(orders["id"], branched=True)
     graph["nodes"].append(
-        {"id": "pick", "type": "selectColumns", "data": {"label": "Keep ids", "config": {"columns": ["order_id"]}}}
+        {"id": "pick", "type": "selectColumns", "data": {"label": label, "config": {"columns": ["order_id"]}}}
     )
     graph["edges"][0] = {"id": "a", "source": "in", "target": "pick"}
     graph["edges"].append({"id": "d", "source": "pick", "target": "keep"})
@@ -157,8 +161,7 @@ async def test_column_dropped_upstream_points_at_that_node(client, enabled, monk
     reply = (await client.post(f"/api/assistant/flows/{flow['id']}/turn", json=body)).json()
     # Every version has the column, so no version change is suggested.
     assert reply["diagnosis"]["next_step"] == (
-        "Open the node and choose a column that exists in its input. "
-        "Keep ids (Select Columns) before this step drops or renames status."
+        f"Open the node and choose a column that exists in its input. {named} before this step drops or renames status."
     )
 
 

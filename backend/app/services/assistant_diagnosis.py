@@ -439,7 +439,8 @@ async def diagnose(db: AsyncSession, project: str, run: FlowRun, nodes: list[Gra
             # The input had the column; a step in between removed it, so no version helps.
             step = located("missing_column", dropper)
             kind = type_label(step.node_type or "")
-            found.alternative = f"{step.label or kind} ({kind}) before this step drops or renames {visible(missing)}."
+            name = f"{step.label} ({kind})" if step.label else kind
+            found.alternative = f"{name} before this step drops or renames {visible(missing)}."
         else:
             read = {
                 d["dataset_id"]: d["version_number"]
