@@ -137,6 +137,8 @@ _TYPE_LABELS = {m.type: m.label for m in BUILTIN_NODE_META}
 #: Names shown to the user are capped like the planner's schema names.
 NAME = 96
 SHOWN_COLUMNS = 24
+#: Ends the Build request a fix suggestion sends; the server serves that request itself.
+FIX_TAIL = "Change no other node."
 
 
 def type_label(node_type: str) -> str:
@@ -268,9 +270,27 @@ class Diagnosis:
             action="build_request",
             target=(
                 f'In the {kind} node "{self.label or kind}", change the column {self.missing} to {self.closest}. '
-                "Change no other node."
+                f"{FIX_TAIL}"
             ),
         )
+
+    def column_fix(self, node: Graph) -> Graph | None:
+        """The failing node's settings with the missing column changed to the closest one,
+        in its column fields only; None when no column field holds it (an expression does)."""
+        if self.fix() is None or node.get("type") not in MODELS:
+            return None
+        old, new = self.missing, self.closest
+        cfg = _config(node)
+        changes: Graph = {}
+        for name, shape in column_fields(node["type"]).items():
+            value = cfg.get(name)
+            if shape == "column_keys" and isinstance(value, dict) and old in value:
+                changes[name] = {(new if k == old else k): v for k, v in value.items()}
+            elif isinstance(value, list) and old in value:
+                changes[name] = [new if v == old else v for v in value]
+            elif value == old:
+                changes[name] = new
+        return changes or None
 
 
 def _config_columns(node: Graph) -> list[str]:
