@@ -89,8 +89,8 @@ describe("NodePalette recently used section", () => {
   it("lists recent catalog nodes with an empty query and hides them while searching", () => {
     localStorage.setItem(
       RECENT_NODES_KEY,
-      // An unknown (uninstalled plugin) type and a palette-hidden legacy type are skipped.
-      JSON.stringify(["sortRows", "ghostPlugin.node", "csvInput", "fileInput"]),
+      // An unknown (uninstalled plugin) type is skipped.
+      JSON.stringify(["sortRows", "ghostPlugin.node", "fileInput"]),
     );
     renderPalette();
 

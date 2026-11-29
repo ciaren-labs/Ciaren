@@ -692,11 +692,9 @@ async def test_shared_names_win_over_refs(client, db_session, share_names, bound
     assert next(n for n in work.graph["nodes"] if n["type"] == "sortRows")["data"]["config"]["columns"] == [bound]
 
 
-async def test_catalog_in_the_first_message_and_legacy_inputs_hidden(client, scripted):
+async def test_catalog_in_the_first_message(client, scripted):
     dataset = await upload(client, "c.csv", "a\n1\n")
-    legacy = [add("src", "csvInput", dataset_id="d0"), add("lim", "limitRows", n=1), wire("src", "lim")]
     sent = scripted(
-        [("propose_edit", {"ops": legacy}), ("get_node_schema", {"types": ["csvInput", "fileInput"]})],
         # A fileOutput without a name gets a default one.
         [("propose_edit", {"ops": [*LIMITED[:2], add("out", "fileOutput"), wire("src", "lim"), wire("lim", "out")]})],
         *VALIDATE_FINISH,
@@ -704,31 +702,15 @@ async def test_catalog_in_the_first_message_and_legacy_inputs_hidden(client, scr
     flow, url, reply = await turn(client, "Limit", dataset_id=dataset["id"])
     first = json.loads(sent[0][0]["content"])
     types = {entry[0] for entry in first["catalog"]}
-    assert {"fileInput", "join", "mlCrossValidate", "chartBar"} <= types and not types & {"csvInput", "parquetInput"}
+    assert {"fileInput", "join", "mlCrossValidate", "chartBar"} <= types
     assert len(sent[0][0]["content"].encode()) <= assistant_agent.FIRST_MESSAGE_BYTES
     # The unchanging catalog leads, so a prefix cache covers it on every turn.
     assert sent[0][0]["content"].startswith('{"catalog": ')
-    refused, schema = results(sent[1], "propose_edit")[0], results(sent[1], "get_node_schema")[0]
-    assert refused["issues"][0]["code"] == "policy" and schema["csvInput"] == {"error": "policy"}
     # A successful edit reports the columns of the nodes it touched, so no preview call is needed.
-    proposed = results(sent[2], "propose_edit")[-1]
+    proposed = results(sent[1], "propose_edit")[-1]
     assert proposed["ok"] and proposed["columns"]["lim"] == {"c0": "integer"}, proposed
     nodes, _ = await applied(client, flow, url, reply)
     assert nodes["fileOutput"]["data"]["config"]["dataset_name"] == "assistant_output"
-
-
-async def test_existing_legacy_inputs_stay_editable(client, db_session):
-    dataset = await upload(client, "l.csv", "a\n1\n")
-    ctx = ToolContext(db_session, dataset["project_id"], {}, datasets={"d0": dataset["id"]})
-    base = {
-        "nodes": [
-            {"id": "i" * 32, "type": "csvInput", "data": {"label": "In", "config": {"dataset_id": dataset["id"]}}}
-        ],
-        "edges": [],
-    }
-    ops = [add("lim", "limitRows", n=1), add("out", "fileOutput"), wire("n0", "lim"), wire("lim", "out")]
-    _, result = await propose_edit(ctx, edit_of(*ops), start(base))
-    assert result["ok"], result
 
 
 @pytest.mark.parametrize(

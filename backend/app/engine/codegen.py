@@ -57,7 +57,6 @@ from app.engine.codegen_common import (
 from app.engine.graph import topological_sort, validate_graph
 from app.engine.ingest import PANDAS_EXCEL_KEEP_TEXT, PANDAS_EXCEL_READ_KWARGS, config_parse_options
 from app.engine.node_kinds import (
-    FILE_INPUT_TYPE,
     FILE_OUTPUT_TYPE,
     SQL_INPUT_TYPE,
     SQL_OUTPUT_TYPE,
@@ -71,13 +70,6 @@ from app.engine.node_kinds import OUTPUT_TYPES as _OUTPUT_TYPES
 from app.engine.registry import get_transformation
 from app.engine.sql_codegen import graph_has_sql, sql_secret_imports
 
-_READ_FUNCS = {
-    "fileInput": "pd.read_csv",
-    "csvInput": "pd.read_csv",
-    "excelInput": "pd.read_excel",
-    "parquetInput": "pd.read_parquet",
-    "jsonInput": "pd.read_json",
-}
 _READ_FUNCS_BY_FORMAT = {
     "csv": "pd.read_csv",
     "tsv": "pd.read_csv",
@@ -85,13 +77,6 @@ _READ_FUNCS_BY_FORMAT = {
     "parquet": "pd.read_parquet",
     "json": "pd.read_json",
     "jsonl": "pd.read_json",
-}
-# Legacy single-format outputs. (method, kwargs, default filename) — the
-# default must match the node's format, not blanket "output.csv".
-_WRITE_FUNCS = {
-    "csvOutput": ("to_csv", "index=False", "output.csv"),
-    "excelOutput": ("to_excel", "index=False", "output.xlsx"),
-    "parquetOutput": ("to_parquet", "index=False", "output.parquet"),
 }
 # fileOutput writes by its configured format. (method, kwargs, extension)
 _FILE_OUTPUT_WRITE = {
@@ -227,11 +212,7 @@ class CodeGenerator:
                     # "input.csv" stem says nothing about the data.
                     name_hint = dataset_paths.get(config.get("dataset_id", ""))
                     path = name_hint or placeholder_input_path(source_type)
-                    func = (
-                        _READ_FUNCS_BY_FORMAT.get(source_type)
-                        if node_type == FILE_INPUT_TYPE
-                        else _READ_FUNCS.get(node_type)
-                    )
+                    func = _READ_FUNCS_BY_FORMAT.get(source_type)
                     dialect = (dataset_parse_options or {}).get(config.get("dataset_id", ""))
                 var = input_var(name_hint)
                 node_outputs[node_id] = {"out": var}
@@ -260,12 +241,6 @@ class CodeGenerator:
                 src_var = edge_source_var(node_outputs, incoming[node_id][0])
                 method, extra, suffix = _FILE_OUTPUT_WRITE[output_source_type(node_type, config)]
                 out_path = file_output_path(config, suffix)
-                body.append(f"{src_var}.{method}({out_path!r}, {extra})")
-
-            elif node_type in _WRITE_FUNCS:
-                src_var = edge_source_var(node_outputs, incoming[node_id][0])
-                method, extra, default_path = _WRITE_FUNCS[node_type]
-                out_path = config.get("path") or default_path
                 body.append(f"{src_var}.{method}({out_path!r}, {extra})")
 
             elif node_type in _OUTPUT_TYPES:

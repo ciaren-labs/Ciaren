@@ -272,7 +272,7 @@ def test_executor_runs_cv_as_terminal(tmp_path):
     # No output node: a cross-validation node is a valid flow terminal.
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "model",
                 "type": "mlClassifierModel",

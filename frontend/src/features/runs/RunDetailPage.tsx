@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import type { InputDatasetRef, NodeResult, RunDrift } from "@/features/runs/types";
 import type { ParameterValues } from "@/lib/types/shared";
 
-const OUTPUT_NODE_TYPES = new Set(["fileOutput", "csvOutput", "excelOutput", "parquetOutput"]);
+const OUTPUT_NODE_TYPES = new Set(["fileOutput"]);
 
 export function RunDetailPage() {
   const { runId } = useParams<{ runId: string }>();

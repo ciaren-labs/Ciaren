@@ -1,7 +1,7 @@
 """End-to-end ML pipeline through the executor:
 
-csvInput -> trainTestSplit -> mlTrain (train branch)
-                           -> mlPredict (test branch + model) -> mlEvaluate -> csvOutput
+fileInput -> trainTestSplit -> mlTrain (train branch)
+                           -> mlPredict (test branch + model) -> mlEvaluate -> fileOutput
 
 Exercises multi-output routing (split, train), the optional model input on
 mlPredict, the metadata channel, and reproducibility across two runs.
@@ -17,7 +17,7 @@ from tests.ml.conftest import classification_df
 def _graph():
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "split",
                 "type": "trainTestSplit",
@@ -40,7 +40,7 @@ def _graph():
                     }
                 },
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "split"},

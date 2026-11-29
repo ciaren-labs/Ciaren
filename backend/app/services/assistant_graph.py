@@ -11,8 +11,8 @@ from app.plugins import get_registry
 from app.schemas.assistant import Plan, Step
 
 Graph = dict[str, Any]
-INPUTS = {"fileInput", "csvInput", "excelInput", "parquetInput", "textInput", "jsonInput"}
-OUTPUTS = {"fileOutput", "csvOutput", "excelOutput", "parquetOutput"}
+INPUTS = {"fileInput"}
+OUTPUTS = {"fileOutput"}
 STEPS = {"limitRows", "sortRows", "dropNulls", "removeDuplicates", "selectColumns", "dropColumns", "filterRows"}
 SAFE = INPUTS | OUTPUTS | STEPS
 MAX_NODES, MAX_EDGES = 80, 160

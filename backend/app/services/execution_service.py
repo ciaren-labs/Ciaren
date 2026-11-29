@@ -47,7 +47,6 @@ from app.services.storage_resolver import materialize_storage_inputs, push_stora
 
 logger = logging.getLogger("ciaren.execution")
 
-_OUTPUT_TYPE_MAP = {"csvOutput": "csv", "excelOutput": "excel", "parquetOutput": "parquet"}
 # StrEnum members compare equal to their str value, so this works for `x in ...`
 # checks against the raw EXECUTION_MODE setting string.
 _EXECUTION_MODES = tuple(ExecutionMode)
@@ -367,10 +366,9 @@ class ExecutionService:
                             dataset_name = (config.get("dataset_name") or "").strip()
                             if dataset_name:
                                 node_type = node.get("type", "")
-                                if node_type == FILE_OUTPUT_TYPE:
-                                    src_type = output_source_type(node_type, config)
-                                else:
-                                    src_type = _OUTPUT_TYPE_MAP.get(node_type, "csv")
+                                src_type = (
+                                    output_source_type(node_type, config) if node_type == FILE_OUTPUT_TYPE else "csv"
+                                )
                                 try:
                                     # Savepoint so a DB-level failure (e.g. an
                                     # IntegrityError while flushing the new dataset

@@ -20,8 +20,8 @@ from app.services.assistant_inputs import InputSchema, InputVersion, resolve_inp
 from app.services.assistant_tools import gates
 from app.services.assistant_tools.ops import AddNode, AnyOp, Connect, EditRejected, UpdateConfig
 
-CSV_INPUTS = {"fileInput", "csvInput"}
-CSV_OUTPUTS = {"fileOutput", "csvOutput"}
+CSV_INPUTS = {"fileInput"}
+CSV_OUTPUTS = {"fileOutput"}
 JOIN_NODES = CSV_INPUTS | CSV_OUTPUTS | {"join", "sortRows", "conditionalColumn"}
 KEY_TYPES = {"integer", "string", "float", "boolean", "datetime"}
 

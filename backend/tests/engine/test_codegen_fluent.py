@@ -325,7 +325,7 @@ def test_fused_multi_ref_start_computes_same_frame() -> None:
 def _sales_graph() -> dict:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
             {"id": "f", "type": "filterRows", "data": {"config": {"column": "amount", "operator": ">", "value": 0}}},
             {
                 "id": "g",
@@ -334,7 +334,7 @@ def _sales_graph() -> dict:
             },
             {"id": "r", "type": "renameColumns", "data": {"config": {"mapping": {"amount": "total_sales"}}}},
             {"id": "s", "type": "sortRows", "data": {"config": {"columns": ["total_sales"], "ascending": False}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "f"},

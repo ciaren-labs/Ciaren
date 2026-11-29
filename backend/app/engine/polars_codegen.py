@@ -90,20 +90,6 @@ def _decoded_csv_read_lines(var: str, path: Any, source_type: str, dialect: dict
     ]
 
 
-_INPUT_READ = {
-    "fileInput": "pl.read_csv",
-    "csvInput": "pl.read_csv",
-    "excelInput": "pl.read_excel",
-    "parquetInput": "pl.read_parquet",
-    "jsonInput": "pl.read_json",
-}
-# Lazy scan equivalents. Excel has no scanner, so it is read eagerly and
-# converted with ``.lazy()`` (handled below).
-_INPUT_SCAN = {
-    "fileInput": "pl.scan_csv",
-    "csvInput": "pl.scan_csv",
-    "parquetInput": "pl.scan_parquet",
-}
 _INPUT_READ_BY_FORMAT = {
     "csv": "pl.read_csv",
     "tsv": "pl.read_csv",
@@ -117,16 +103,6 @@ _INPUT_SCAN_BY_FORMAT = {
     "tsv": "pl.scan_csv",
     "parquet": "pl.scan_parquet",
     "jsonl": "pl.scan_ndjson",
-}
-# Extra keyword args appended to a read call, per input type. Excel reads via
-# openpyxl to match the engine and Ciaren's shipped deps (no fastexcel needed).
-_INPUT_READ_KWARGS = {"excelInput": ', engine="openpyxl"'}
-# Legacy single-format outputs. (method, default filename) — the default must
-# match the node's format, not blanket "output.csv".
-_OUTPUT_WRITE = {
-    "csvOutput": ("write_csv", "output.csv"),
-    "excelOutput": ("write_excel", "output.xlsx"),
-    "parquetOutput": ("write_parquet", "output.parquet"),
 }
 # fileOutput writes by its configured format. (method, kwargs, extension)
 _FILE_OUTPUT_WRITE_PL = {
@@ -199,7 +175,7 @@ class PolarsCodeGenerator:
         # For the lazy collect-once rule: each node's consumer edges with their
         # position and whether that consumer is a write sink. Edges are kept (not
         # just positions) so a multi-output node's handles are judged per variable.
-        sink_types = {SQL_OUTPUT_TYPE, FILE_OUTPUT_TYPE, STORAGE_OUTPUT_TYPE, *_OUTPUT_WRITE}
+        sink_types = {SQL_OUTPUT_TYPE, FILE_OUTPUT_TYPE, STORAGE_OUTPUT_TYPE}
         position = {nid: i for i, nid in enumerate(order)}
         consumer_edges: dict[str, list[tuple[int, dict[str, Any], bool]]] = {}
         for edge in graph.get("edges", []):
@@ -384,9 +360,7 @@ class PolarsCodeGenerator:
                     f"{frame}.write_database({config.get('table', '')!r}, "
                     f"connection={eng}, if_table_exists={if_exists!r})"
                 )
-            elif node_type == "textInput" or (
-                node_type == FILE_INPUT_TYPE and input_source_type(node_type, config) == "text"
-            ):
+            elif node_type == FILE_INPUT_TYPE and input_source_type(node_type, config) == "text":
                 name_hint = dataset_paths.get(config.get("dataset_id", ""))
                 path = name_hint or placeholder_input_path("text")
                 var = input_var(name_hint)
@@ -424,7 +398,7 @@ class PolarsCodeGenerator:
                     if source_type == "excel":
                         extra = ', engine="openpyxl"'
                     lines.append(f"{var} = {read}({path!r}{extra}{storage_dialect_kwargs}){suffix}")
-            elif node_type in _INPUT_READ:
+            elif node_type == FILE_INPUT_TYPE:
                 source_type = input_source_type(node_type, config)
                 # Semantic names only for resolved datasets — a placeholder's
                 # "input.csv" stem says nothing about the data.
@@ -437,11 +411,11 @@ class PolarsCodeGenerator:
                 # repr() the path so Windows backslashes / spaces / quotes stay valid.
                 if dialect is not None and dialect_needs_decode(source_type, dialect):
                     lines.extend(_decoded_csv_read_lines(var, path, source_type, dialect, lazy))
-                elif node_type == FILE_INPUT_TYPE:
+                else:
                     read = _INPUT_READ_BY_FORMAT.get(source_type, "pl.read_csv")
                     scan = _INPUT_SCAN_BY_FORMAT.get(source_type)
                     # Excel reads via openpyxl to match the engine and Ciaren's
-                    # shipped deps, same as the legacy excelInput node.
+                    # shipped deps (no fastexcel needed).
                     extra = ', engine="openpyxl"' if source_type == "excel" else ""
                     extra += (', separator="\\t"' if source_type == "tsv" else "") + dialect_kwargs
                     if lazy and scan is not None:
@@ -449,23 +423,12 @@ class PolarsCodeGenerator:
                     else:
                         suffix = ".lazy()" if lazy else ""
                         lines.append(f"{var} = {read}({path!r}{extra}){suffix}")
-                elif lazy and node_type in _INPUT_SCAN:
-                    lines.append(f"{var} = {_INPUT_SCAN[node_type]}({path!r}{dialect_kwargs})")
-                else:
-                    extra = _INPUT_READ_KWARGS.get(node_type, "") + dialect_kwargs
-                    suffix = ".lazy()" if lazy else ""
-                    lines.append(f"{var} = {_INPUT_READ[node_type]}({path!r}{extra}){suffix}")
             elif node_type == FILE_OUTPUT_TYPE:
                 frame = sink_frame(incoming[node_id][0], idx)
                 method, kwargs, suffix = _FILE_OUTPUT_WRITE_PL[output_source_type(node_type, config)]
                 out_path = file_output_path(config, suffix)
                 args = f"{out_path!r}" + (f", {kwargs}" if kwargs else "")
                 lines.append(f"{frame}.{method}({args})")
-            elif node_type in _OUTPUT_WRITE:
-                frame = sink_frame(incoming[node_id][0], idx)
-                method, default_path = _OUTPUT_WRITE[node_type]
-                out_path = config.get("path") or default_path
-                lines.append(f"{frame}.{method}({out_path!r})")
             elif node_type == STORAGE_OUTPUT_TYPE:
                 # Cloud storage isn't reproduced in the portable script.
                 src_var = source_var(incoming[node_id][0])

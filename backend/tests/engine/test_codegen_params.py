@@ -99,7 +99,7 @@ def test_parameter_shadowing_an_import_fails_export_with_clear_message():
                 "type": "sqlInput",
                 "data": {"config": {"connection_id": "c1", "mode": "table", "table": "t"}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "in", "target": "out"}],
     }
@@ -115,9 +115,9 @@ def test_non_colliding_parameter_names_export_fine():
     graph = {
         "parameters": [{"name": "keep", "type": "integer", "default": 2}],
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
             {"id": "lim", "type": "limitRows", "data": {"config": {"n": 2}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "lim"},
@@ -140,9 +140,9 @@ def test_parameter_named_warnings_with_warn_mode_assert_is_refused():
     graph = {
         "parameters": [{"name": "warnings", "type": "integer", "default": 2}],
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
             {"id": "a", "type": "assertNotNull", "data": {"config": {"columns": ["x"], "mode": "warn"}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "a"},

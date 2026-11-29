@@ -89,7 +89,7 @@ async def test_sql_input_requires_connection(client: AsyncClient) -> None:
     graph = {
         "nodes": [
             {"id": "in1", "type": "sqlInput", "data": {"config": {"mode": "table", "table": "x"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }

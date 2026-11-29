@@ -179,7 +179,7 @@ TAG = "󠁉"
 )
 async def test_unsafe_or_truncated_names_offer_no_fix(db_session, missing, real, shown):
     nodes = [
-        {"id": "up", "type": "csvInput", "data": {"config": {"dataset_id": "upstream"}}},
+        {"id": "up", "type": "fileInput", "data": {"config": {"dataset_id": "upstream"}}},
         {"id": "step", "type": "filterRows", "data": {"label": f"Keep{TAG}", "config": {"column": missing}}},
     ]
     run = FlowRun(
@@ -188,7 +188,7 @@ async def test_unsafe_or_truncated_names_offer_no_fix(db_session, missing, real,
         error_message=repr(missing),
         graph_snapshot_json={"nodes": nodes, "edges": [{"id": "e", "source": "up", "target": "step"}]},
         node_results_json=[
-            {"node_id": "up", "type": "csvInput", "status": "success", "columns": [real]},
+            {"node_id": "up", "type": "fileInput", "status": "success", "columns": [real]},
             {"node_id": "step", "type": "filterRows", "status": "failed", "columns": []},
         ],
     )
@@ -202,7 +202,7 @@ async def test_unsafe_or_truncated_names_offer_no_fix(db_session, missing, real,
 @pytest.mark.parametrize("broken", ["up", "step"])
 async def test_snapshot_nodes_without_settings(db_session, broken):
     nodes = [
-        {"id": "up", "type": "csvInput", "data": {"config": {"dataset_id": "upstream"}}},
+        {"id": "up", "type": "fileInput", "data": {"config": {"dataset_id": "upstream"}}},
         {"id": "step", "type": "filterRows", "data": {"label": "Keep", "config": {"column": "status"}}},
     ]
     snapshot = [dict(n) for n in nodes]
@@ -214,7 +214,7 @@ async def test_snapshot_nodes_without_settings(db_session, broken):
         graph_snapshot_json={"nodes": snapshot, "edges": [{"id": "e", "source": "up", "target": "step"}]},
         input_datasets_json=[{"dataset_id": "upstream", "version_number": 1}],
         node_results_json=[
-            {"node_id": "up", "type": "csvInput", "status": "success", "columns": ["order_status"]},
+            {"node_id": "up", "type": "fileInput", "status": "success", "columns": ["order_status"]},
             {"node_id": "step", "type": "filterRows", "status": "failed", "columns": []},
         ],
     )
@@ -278,12 +278,12 @@ async def test_failure_kinds(db_session, node_type, error, results, kind):
         "fileInput": {"dataset_id": "synthetic-dataset", "dataset_version": 3},
     }
     nodes = [
-        {"id": "up", "type": "csvInput", "data": {"config": {"dataset_id": "upstream"}}},
+        {"id": "up", "type": "fileInput", "data": {"config": {"dataset_id": "upstream"}}},
         {"id": "step", "type": node_type, "data": {"label": "Step", "config": configs.get(node_type, {})}},
     ]
     graph = {"nodes": nodes, "edges": [{"id": "e", "source": "up", "target": "step"}]}
     node_results = [
-        {"node_id": "up", "type": "csvInput", "status": "success", "columns": ["order_id", "order_status"]},
+        {"node_id": "up", "type": "fileInput", "status": "success", "columns": ["order_id", "order_status"]},
         {"node_id": "step", "type": node_type, "status": "failed", "columns": [], "error": error},
     ]
     run = FlowRun(

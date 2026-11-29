@@ -10,7 +10,7 @@ alongside them.
    reads as reads / transform blocks / writes.
 3. **Storage nodes** — ``storageInput`` / ``storageOutput`` export a guided
    placeholder in both dialects instead of crashing the whole export.
-4. **Sinks** — legacy typed outputs default to a filename matching their format,
+4. **Sinks** — an unnamed File Output defaults to a filename matching its format,
    and a lazy fan-out to several sinks collects the plan once, not per sink.
 """
 
@@ -63,7 +63,7 @@ def _run_text_export(tmp_path: Path, code: str) -> subprocess.CompletedProcess[s
     )
 
 
-@pytest.mark.parametrize("node_type", ["fileInput", "textInput", "storageInput"])
+@pytest.mark.parametrize("node_type", ["fileInput", "storageInput"])
 @pytest.mark.parametrize("dialect", ["pandas", "polars", "lazy"])
 @pytest.mark.parametrize(
     "payload",
@@ -83,7 +83,7 @@ def test_text_input_export_reads_utf8_lines(tmp_path: Path, node_type: str, dial
     assert source.read_bytes() == payload
 
 
-@pytest.mark.parametrize("node_type", ["fileInput", "textInput", "storageInput"])
+@pytest.mark.parametrize("node_type", ["fileInput", "storageInput"])
 @pytest.mark.parametrize("dialect", ["pandas", "polars", "lazy"])
 @pytest.mark.parametrize("failure", ["missing", "invalid_utf8"])
 def test_text_input_export_preserves_read_failures(tmp_path: Path, node_type: str, dialect: str, failure: str) -> None:
@@ -122,7 +122,7 @@ def _write_text_code_workbook(path: Path) -> None:
     book.save(path)
 
 
-@pytest.mark.parametrize("node_type", ["excelInput", "fileInput", "storageInput"])
+@pytest.mark.parametrize("node_type", ["fileInput", "storageInput"])
 @pytest.mark.parametrize("dialect", ["pandas", "polars", "lazy"])
 def test_excel_text_cells_stay_text_in_export_and_runtime(tmp_path: Path, node_type: str, dialect: str) -> None:
     source = tmp_path / "codes.xlsx"
@@ -233,9 +233,9 @@ def test_short_scripts_are_untouched() -> None:
 def _linear_graph(dataset_id: str = "d") -> dict:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "drop"},
@@ -271,10 +271,10 @@ def test_parameter_prelude_reserves_the_name() -> None:
 def test_two_datasets_with_same_stem_stay_distinct() -> None:
     graph = {
         "nodes": [
-            {"id": "a", "type": "csvInput", "data": {"config": {"dataset_id": "d1"}}},
-            {"id": "b", "type": "csvInput", "data": {"config": {"dataset_id": "d2"}}},
+            {"id": "a", "type": "fileInput", "data": {"config": {"dataset_id": "d1"}}},
+            {"id": "b", "type": "fileInput", "data": {"config": {"dataset_id": "d2"}}},
             {"id": "cat", "type": "concatRows", "data": {"config": {}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "a", "target": "cat"},
@@ -290,7 +290,7 @@ def _sql_graph(table: str) -> dict:
     return {
         "nodes": [
             {"id": "in", "type": "sqlInput", "data": {"config": {"connection_id": "c", "table": table}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "in", "target": "out"}],
     }
@@ -340,7 +340,7 @@ def test_parameterized_storage_path_keeps_parameter_prelude() -> None:
                 "type": "storageInput",
                 "data": {"config": {"connection_id": "c", "path": "{{ obj }}", "format": "parquet"}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "a", "target": "out"}],
         "parameters": [{"name": "obj", "type": "string", "default": "exports/sales.parquet"}],
@@ -420,25 +420,25 @@ def test_storage_nodes_export_guided_placeholders() -> None:
 # --- driver: sink defaults and lazy collect-once ----------------------------------
 
 
-def test_legacy_typed_outputs_default_to_matching_extension() -> None:
-    for out_type, expected in (("excelOutput", "output.xlsx"), ("parquetOutput", "output.parquet")):
+def test_unnamed_file_outputs_default_to_matching_extension() -> None:
+    for fmt, expected in (("excel", "output.xlsx"), ("parquet", "output.parquet")):
         graph = _linear_graph()
-        graph["nodes"][2] = {"id": "out", "type": out_type, "data": {"config": {}}}
+        graph["nodes"][2] = {"id": "out", "type": "fileOutput", "data": {"config": {"format": fmt}}}
         for code in (
             CodeGenerator().generate(graph, {}),
             PolarsCodeGenerator().generate(graph, {}),
         ):
-            assert repr(expected) in code, f"{out_type}: expected {expected!r} in:\n{code}"
+            assert repr(expected) in code, f"{fmt}: expected {expected!r} in:\n{code}"
             assert "'output.csv'" not in code
 
 
 def _multi_sink_graph() -> dict:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
-            {"id": "o1", "type": "csvOutput", "data": {"config": {"path": "a.csv"}}},
-            {"id": "o2", "type": "csvOutput", "data": {"config": {"path": "b.csv"}}},
+            {"id": "o1", "type": "fileOutput", "data": {"config": {"path": "a.csv"}}},
+            {"id": "o2", "type": "fileOutput", "data": {"config": {"path": "b.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "drop"},

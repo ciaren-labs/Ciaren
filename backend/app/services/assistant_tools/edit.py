@@ -14,7 +14,6 @@ from app.services.assistant_nodes import MODELS, column_fields
 from app.services.assistant_policy import (
     EXPRESSION_FUNCTIONS,
     INPUTS,
-    LEGACY_INPUTS,
     REVIEW,
     PolicyError,
     guard_expression,
@@ -230,10 +229,6 @@ def _column_hint(columns: dict[str, str], shared: bool) -> str:
 async def propose_edit(ctx: ToolContext, args: ProposeEdit, work: Working) -> tuple[Working, dict[str, Any]]:
     """All-or-nothing: returns the new working state on success, the unchanged one otherwise."""
     current = start(work.base) if args.reset else work
-    legacy = [op for op in args.ops if isinstance(op, AddNode) and op.type in LEGACY_INPUTS]
-    if legacy:
-        issue = Issue("policy", "Use fileInput for new inputs.", legacy[0].ref)
-        return work, {"ok": False, "issues": [issue.public()]}
     ops = [_with_defaults(op) if isinstance(op, AddNode) else op for op in args.ops]
     try:
         candidate, touched = materialize(current, ops)

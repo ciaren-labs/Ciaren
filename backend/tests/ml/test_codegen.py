@@ -35,10 +35,10 @@ def _unused_imports(code: str) -> list[str]:
 def test_train_test_split_export_uses_two_vars():
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "trainTestSplit", "data": {"config": {"seed": 42, "test_size": 0.2}}},
-            {"id": "o1", "type": "csvOutput", "data": {"config": {"path": "train.csv"}}},
-            {"id": "o2", "type": "csvOutput", "data": {"config": {"path": "test.csv"}}},
+            {"id": "o1", "type": "fileOutput", "data": {"config": {"path": "train.csv"}}},
+            {"id": "o2", "type": "fileOutput", "data": {"config": {"path": "test.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "sp"},
@@ -57,7 +57,7 @@ def test_train_test_split_export_uses_two_vars():
 def test_full_ml_pipeline_export_compiles():
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "trainTestSplit", "data": {"config": {"seed": 1}}},
             {
                 "id": "tr",
@@ -76,7 +76,7 @@ def test_full_ml_pipeline_export_compiles():
                     }
                 },
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "metrics.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "metrics.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "sp"},
@@ -100,10 +100,10 @@ def test_full_ml_pipeline_export_compiles():
 def test_feature_engineering_export_compiles():
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sc", "type": "scaleFeatures", "data": {"config": {"method": "standard", "columns": ["a"]}}},
             {"id": "en", "type": "encodeCategories", "data": {"config": {"method": "onehot", "columns": ["b"]}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "fe.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "fe.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "sc"},
@@ -139,7 +139,7 @@ def test_exported_ml_pipeline_runs_on_categorical_and_null_data(tmp_path):
 
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "trainTestSplit", "data": {"config": {"seed": 42, "test_size": 0.25}}},
             {
                 "id": "tr",
@@ -154,7 +154,7 @@ def test_exported_ml_pipeline_runs_on_categorical_and_null_data(tmp_path):
                 },
             },
             {"id": "pr", "type": "mlPredict", "data": {"config": {"output_column": "prediction"}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": pred_out.as_posix()}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": pred_out.as_posix()}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "sp"},
@@ -176,9 +176,9 @@ def test_exported_ml_pipeline_runs_on_categorical_and_null_data(tmp_path):
 def test_predict_without_upstream_model_imports_the_mlflow_loader(dialect):
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "pr", "type": "mlPredict", "data": {"config": {"model_uri": "models:/churn@production"}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "pred.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "pred.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "pr"},
@@ -211,7 +211,7 @@ def test_exported_evaluate_and_proba_run_with_all_metrics(tmp_path):
 
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "trainTestSplit", "data": {"config": {"seed": 7, "test_size": 0.25}}},
             {
                 "id": "tr",
@@ -242,7 +242,7 @@ def test_exported_evaluate_and_proba_run_with_all_metrics(tmp_path):
                     }
                 },
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": out.as_posix()}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": out.as_posix()}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "sp"},
@@ -284,7 +284,7 @@ def test_polars_ml_export_runs_end_to_end(tmp_path, lazy):
 
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "trainTestSplit", "data": {"config": {"seed": 42, "test_size": 0.25}}},
             {
                 "id": "tr",
@@ -312,8 +312,8 @@ def test_polars_ml_export_runs_end_to_end(tmp_path, lazy):
                     }
                 },
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": metrics_out.as_posix()}}},
-            {"id": "out2", "type": "csvOutput", "data": {"config": {"path": fi_out.as_posix()}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": metrics_out.as_posix()}}},
+            {"id": "out2", "type": "fileOutput", "data": {"config": {"path": fi_out.as_posix()}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "sp"},
@@ -342,10 +342,10 @@ def test_imports_are_deduplicated():
     # Two scaleFeatures nodes -> StandardScaler imported once.
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "s1", "type": "scaleFeatures", "data": {"config": {"method": "standard", "columns": ["a"]}}},
             {"id": "s2", "type": "scaleFeatures", "data": {"config": {"method": "standard", "columns": ["a"]}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "o.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "o.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "s1"},

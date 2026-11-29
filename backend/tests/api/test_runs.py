@@ -43,9 +43,9 @@ async def _create_flow(client: AsyncClient, graph: dict) -> dict:
 def _full_graph(dataset_id: str) -> dict:
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "drop"},
@@ -117,8 +117,8 @@ async def test_run_input_dataset_name_survives_a_hard_delete(client: AsyncClient
 def _named_output_graph(dataset_id: str) -> dict:
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {"dataset_name": "reusable_out"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {"dataset_name": "reusable_out"}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }
@@ -201,9 +201,9 @@ async def test_run_flow_records_failure(client: AsyncClient) -> None:
     # Reference a column that doesn't exist -> execution error captured on the run.
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
             {"id": "drop", "type": "dropColumns", "data": {"config": {"columns": ["ghost"]}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "drop"},
@@ -224,9 +224,9 @@ async def test_run_with_misconfigured_node_is_400_and_creates_no_run(client: Asy
     # up front (no run row, no dataset materialization), naming the node.
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
             {"id": "sel", "type": "selectColumns", "data": {"config": {}, "label": "Pick columns"}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "sel"},
@@ -308,6 +308,26 @@ async def test_run_with_unknown_engine_is_400(client: AsyncClient) -> None:
     flow = await _create_flow(client, _full_graph(ds["id"]))
     r = await client.post(f"/api/flows/{flow['id']}/runs", json={"engine": "spark"})
     assert r.status_code == 400
+
+
+@pytest.mark.parametrize("removed", [("in1", "csvInput"), ("out1", "csvOutput")])
+async def test_stored_flow_with_removed_node_type_fails_clearly(client: AsyncClient, removed: tuple[str, str]) -> None:
+    """A flow saved before a node type was removed still opens, but running or
+    exporting it is a 400 that names the type and its replacement: no run row."""
+    node_id, node_type = removed
+    ds = await _upload(client)
+    graph = _full_graph(ds["id"])
+    next(n for n in graph["nodes"] if n["id"] == node_id)["type"] = node_type
+    flow = await _create_flow(client, graph)
+
+    assert (await client.get(f"/api/flows/{flow['id']}")).status_code == 200
+    run = await client.post(f"/api/flows/{flow['id']}/runs", json={})
+    export = await client.post(f"/api/flows/{flow['id']}/export/python")
+    for r in (run, export):
+        assert r.status_code == 400, r.text
+        detail = r.json()["detail"]
+        assert f"Unknown node type: {node_type!r}" in detail and "File Input or File Output" in detail
+    assert (await client.get("/api/runs")).json() == []
 
 
 async def test_run_defaults_to_polars_engine(client: AsyncClient) -> None:
@@ -430,9 +450,9 @@ async def test_list_runs_filters_by_flow_status_and_dataset(client: AsyncClient)
     ok_flow = await _create_flow(client, _full_graph(ds["id"]))
     bad_graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
             {"id": "drop", "type": "dropColumns", "data": {"config": {"columns": ["ghost"]}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "drop"},

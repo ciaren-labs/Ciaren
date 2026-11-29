@@ -493,7 +493,7 @@ class TestChartNodePlumbing:
     def test_graph_with_chart_terminal_is_complete(self):
         graph = {
             "nodes": [
-                {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "d1"}}},
+                {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "d1"}}},
                 {
                     "id": "c1",
                     "type": "chartBar",
@@ -508,7 +508,7 @@ class TestChartNodePlumbing:
     def test_invalid_chart_config_fails_pre_run(self):
         graph = {
             "nodes": [
-                {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "d1"}}},
+                {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "d1"}}},
                 {"id": "c1", "type": "chartBar", "data": {"config": {}}},
             ],
             "edges": [{"source": "in1", "target": "c1"}],

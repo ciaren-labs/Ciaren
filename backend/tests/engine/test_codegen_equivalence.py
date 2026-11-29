@@ -771,9 +771,9 @@ _FILTER_RUNNERS = ["pandas", "polars", "pandas-script", "polars-script", "polars
 def _filter_graph(config: dict[str, Any], out_path: str, node_type: str) -> dict[str, Any]:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
             {"id": "flt", "type": node_type, "data": {"config": config}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": out_path}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": out_path}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "flt"},
