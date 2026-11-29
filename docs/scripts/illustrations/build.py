@@ -46,7 +46,16 @@ def figure(name: str):
     return register
 
 
-MODULES = ("figures_recipes", "figures_examples", "figures_blog")
+MODULES = (
+    "figures_recipes",
+    "figures_examples",
+    "figures_blog",
+    "figures_assistant",
+    "figures_guide",
+    "figures_reference",
+    "figures_transformations",
+    "figures_plugins",
+)
 
 
 def main() -> int:
