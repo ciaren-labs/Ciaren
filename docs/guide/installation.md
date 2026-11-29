@@ -44,7 +44,7 @@ database and seeds a **Demo project** with sample datasets and example flows.
 ![The one-process layout: browser, ciaren serve, database, and data directory](/illustrations/guide/architecture.svg)
 
 To pin a version for repeatable tutorials or CI, use
-`python -m pip install "ciaren==0.4.1"`.
+`python -m pip install "ciaren==0.5.0"`.
 
 ### Optional extras
 
@@ -81,7 +81,7 @@ covers extras, persistence, and production settings.
 Open [codespaces.new/ciaren-labs/Ciaren](https://codespaces.new/ciaren-labs/Ciaren?quickstart=1)
 (or the **Open in GitHub Codespaces** badge in the README) and create the
 codespace. The setup in `.devcontainer/` installs the released Ciaren package from
-PyPI (currently 0.4.1), starts `ciaren serve` on port 8055 in the codespace
+PyPI (currently 0.5.0), starts `ciaren serve` on port 8055 in the codespace
 terminal, and opens the editor in a new tab with the **Demo project** loaded. The
 first start takes about two minutes. On a development branch whose version is not
 on PyPI yet, the setup builds the editor from the checkout instead, which needs

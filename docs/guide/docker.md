@@ -232,7 +232,7 @@ image small.
 - **Set `CIAREN_CORS_ORIGINS`** only if a page on another origin calls the API.
   It is not needed when the editor and API share a port.
 - **Pin the image tag.** Build with a version tag such as
-  `docker build -t ciaren:0.4.1 .` and use it instead of `latest` in production
+  `docker build -t ciaren:0.5.0 .` and use it instead of `latest` in production
   compose files.
 - **Run behind a reverse proxy** such as nginx, Caddy, or Traefik for TLS. The
   image does not terminate TLS. See [Production deployment](/guide/production-deployment#reverse-proxy-and-origins).
