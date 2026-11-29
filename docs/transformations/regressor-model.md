@@ -98,8 +98,8 @@ _model_config = {'model_type': 'ridge', 'target_column': 'monthly_charges', 'fea
 _model_config['feature_columns'] = _model_config['feature_columns'] or [c for c in df_customers.columns if c != _model_config['target_column']]
 _model_config['hyperparameters'] = _model_config['hyperparameters'] or {}
 _model_config['preprocessing'] = _model_config['preprocessing'] or {}
-df_1 = pd.DataFrame([{'mlflow_run_id': None, 'model_uri': None, 'task_type': 'regression', 'model_type': 'ridge', 'target_column': _model_config['target_column'], 'feature_columns_json': json.dumps(_model_config['feature_columns']), 'model_config_json': json.dumps(_model_config)}])
-_model_ref = df_1.iloc[0]
+model = pd.DataFrame([{'mlflow_run_id': None, 'model_uri': None, 'task_type': 'regression', 'model_type': 'ridge', 'target_column': _model_config['target_column'], 'feature_columns_json': json.dumps(_model_config['feature_columns']), 'model_config_json': json.dumps(_model_config)}])
+_model_ref = model.iloc[0]
 _model_config = json.loads(_model_ref['model_config_json'])
 _task = _model_ref.get('task_type')
 _target = _model_config['target_column']
@@ -158,8 +158,8 @@ for _i in range(_n_folds):
         _row[_m[4:] if _m.startswith('neg_') else _m] = -_v if _m.startswith('neg_') else _v
     _row['fit_time_s'] = _scores['fit_time'][_i]
     _rows.append(_row)
-df_2 = pd.DataFrame(_rows)
-df_2.to_csv('regressor-model-scores.csv', index=False)
+df_cv_scores = pd.DataFrame(_rows)
+df_cv_scores.to_csv('regressor-model-scores.csv', index=False)
 ```
 
 ### Polars
@@ -176,20 +176,20 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, RobustScaler, StandardScaler
 
 df_customers = pl.read_csv('customers.csv')
-_eager_1 = df_customers.to_pandas()
+df_customers_pd = df_customers.to_pandas()
 _model_config = {'model_type': 'ridge', 'target_column': 'monthly_charges', 'feature_columns': ['tenure', 'support_calls'], 'hyperparameters': None, 'preprocessing': None, 'seed': 42}
-_model_config['feature_columns'] = _model_config['feature_columns'] or [c for c in _eager_1.columns if c != _model_config['target_column']]
+_model_config['feature_columns'] = _model_config['feature_columns'] or [c for c in df_customers_pd.columns if c != _model_config['target_column']]
 _model_config['hyperparameters'] = _model_config['hyperparameters'] or {}
 _model_config['preprocessing'] = _model_config['preprocessing'] or {}
-_eager_2 = pd.DataFrame([{'mlflow_run_id': None, 'model_uri': None, 'task_type': 'regression', 'model_type': 'ridge', 'target_column': _model_config['target_column'], 'feature_columns_json': json.dumps(_model_config['feature_columns']), 'model_config_json': json.dumps(_model_config)}])
-_eager_3 = df_customers.to_pandas()
-_model_ref = _eager_2.iloc[0]
+model = pd.DataFrame([{'mlflow_run_id': None, 'model_uri': None, 'task_type': 'regression', 'model_type': 'ridge', 'target_column': _model_config['target_column'], 'feature_columns_json': json.dumps(_model_config['feature_columns']), 'model_config_json': json.dumps(_model_config)}])
+df_customers_pd_2 = df_customers.to_pandas()
+_model_ref = model.iloc[0]
 _model_config = json.loads(_model_ref['model_config_json'])
 _task = _model_ref.get('task_type')
 _target = _model_config['target_column']
-_features = _model_config.get('feature_columns') or [c for c in _eager_3.columns if c != _target]
-_X = _eager_3[_features]
-_y = _eager_3[_target]
+_features = _model_config.get('feature_columns') or [c for c in df_customers_pd_2.columns if c != _target]
+_X = df_customers_pd_2[_features]
+_y = df_customers_pd_2[_target]
 _pre = _model_config.get('preprocessing') or {}
 if _pre:
     _numeric = _pre.get('numeric_columns', [])
@@ -242,9 +242,9 @@ for _i in range(_n_folds):
         _row[_m[4:] if _m.startswith('neg_') else _m] = -_v if _m.startswith('neg_') else _v
     _row['fit_time_s'] = _scores['fit_time'][_i]
     _rows.append(_row)
-_eager_4 = pd.DataFrame(_rows)
-df_1 = pl.from_pandas(_eager_4)
-df_1.write_csv('regressor-model-scores.csv')
+df_cv_scores_pd = pd.DataFrame(_rows)
+df_cv_scores = pl.from_pandas(df_cv_scores_pd)
+df_cv_scores.write_csv('regressor-model-scores.csv')
 ```
 
 ## Tips and common mistakes

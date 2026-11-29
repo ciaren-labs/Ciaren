@@ -28,6 +28,7 @@ _DEFAULT_METRICS = {
 
 class MLEvaluateTransformation(MetadataMLTransformation):
     type = "mlEvaluate"
+    export_var_stem = "metrics"
     input_handles = ("in",)
 
     def validate_config(self, config: dict[str, Any]) -> None:

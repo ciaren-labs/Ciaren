@@ -9,8 +9,9 @@ mapping lives next to its ``execute`` and ``to_polars_code``.
 
 Input frames are named after their dataset file or SQL table
 (``df_sales = pd.read_csv('sales.csv')`` — see
-:func:`app.engine.codegen_common.frame_var_name`); everything else falls back
-to the numbered ``df_N`` sequence.
+:func:`app.engine.codegen_common.frame_var_name`); transformation outputs are
+named by :class:`app.engine.codegen_common.OutputNames` (``df_train`` /
+``df_test``, ``model``, ``df_predictions``), else the numbered ``df_N`` sequence.
 
 Multi-output nodes (e.g. ``trainTestSplit``, ``mlTrain``) get one variable per
 declared handle; downstream edges pick the right one via ``sourceHandle``. Nodes
@@ -37,6 +38,7 @@ from typing import Any
 
 from app.engine.codegen_common import (
     DelScheduler,
+    OutputNames,
     assert_params_do_not_shadow_imports,
     collect_input_vars,
     edge_source_var,
@@ -156,6 +158,8 @@ class CodeGenerator:
             the hint yields one, else the next numbered df_N."""
             return frame_var_name(name_hint, taken_names) or next_var()
 
+        names = OutputNames(taken_names, next_var)
+
         def add_imports(imports: list[str]) -> None:
             for imp in imports:
                 if imp not in seen_imports:
@@ -253,17 +257,23 @@ class CodeGenerator:
                 input_vars = collect_input_vars(incoming[node_id], node_outputs)
                 handles = output_handles(node_type)
                 reuse = reusable_output_var(idx, incoming[node_id], node_outputs, len(handles), last_use)
+                if reuse is not None and (transformation.export_var_stem or names.is_model(reuse)):
+                    # A named result (df_predictions) keeps its own name; a model
+                    # variable never ends up holding a frame.
+                    reuse = None
                 if reuse is not None:
                     output_vars = {handles[0]: reuse}
                     # The variable now holds this node's output — cancel the del
                     # its previous owner scheduled for this position.
                     dels.cancel(idx, reuse)
                 else:
-                    output_vars = {h: next_var() for h in handles}
+                    output_vars = names.for_node(node_type, handles, transformation.export_var_stem)
                 node_outputs[node_id] = output_vars
+                input_vars = names.code_inputs(node_type, input_vars)
                 add_imports(transformation.imports_for_inputs(config, input_vars))
                 helpers.update(dict.fromkeys(transformation.helpers(config)))
-                body.append(strip_self_assign(transformation.to_python_code(input_vars, output_vars, config)))
+                code = transformation.to_python_code(input_vars, names.code_outputs(output_vars), config)
+                body.append(strip_self_assign(code))
 
             dels.schedule(node_id, node_outputs.get(node_id, {}))
             body.extend(dels.flush(idx))

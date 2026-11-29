@@ -668,3 +668,119 @@ def test_predict_export_honors_batch_size(definition_input, monkeypatch, engine_
     np.testing.assert_allclose(actual["prediction"], predict(models[0], frame[["x1", "x2"]]), rtol=1e-9, atol=1e-9)
     pd.testing.assert_frame_equal(actual.drop(columns=["prediction"]), frame, check_dtype=False)
     assert path.read_bytes() == original
+
+
+def _hero_regression_graph(output_path):
+    """filter -> split -> train (train) / predict (test + model): the docs hero flow."""
+    return {
+        "nodes": [
+            {"id": "input", "type": "fileInput", "data": {"config": {"dataset_id": "data"}}},
+            {"id": "f", "type": "filterRows", "data": {"config": {"column": "price", "operator": ">", "value": 0}}},
+            {"id": "sp", "type": "trainTestSplit", "data": {"config": {"test_size": 0.25, "seed": 3}}},
+            {
+                "id": "tr",
+                "type": "mlTrainRegressor",
+                "data": {
+                    "config": {
+                        "model_type": "random_forest_regressor",
+                        "target_column": "price",
+                        "feature_columns": ["sqft", "rooms", "city"],
+                        "hyperparameters": {"n_estimators": 20},
+                        "seed": 3,
+                    }
+                },
+            },
+            {"id": "pr", "type": "mlPredict", "data": {"config": {"output_column": "predicted_price"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": output_path}}},
+        ],
+        "edges": [
+            {"id": "e1", "source": "input", "target": "f"},
+            {"id": "e2", "source": "f", "target": "sp"},
+            {"id": "e3", "source": "sp", "target": "tr", "sourceHandle": "train"},
+            {"id": "e4", "source": "sp", "target": "pr", "sourceHandle": "test"},
+            {"id": "e5", "source": "tr", "target": "pr", "sourceHandle": "model", "targetHandle": "model"},
+            {"id": "e6", "source": "pr", "target": "out"},
+        ],
+    }
+
+
+def _two_classifiers_graph(output_path):
+    """Two models with different feature lists scoring the same test split: each
+    prediction must use its own model's features, whatever order they emit in."""
+    nodes = [
+        {"id": "input", "type": "fileInput", "data": {"config": {"dataset_id": "data"}}},
+        {"id": "sp", "type": "trainTestSplit", "data": {"config": {"test_size": 0.25, "seed": 5}}},
+        {"id": "out", "type": "fileOutput", "data": {"config": {"path": output_path}}},
+    ]
+    edges = [{"id": "e1", "source": "input", "target": "sp"}]
+    for i, (features, column) in enumerate([(["sqft", "rooms", "city"], "pred_a"), (["rooms"], "pred_b")], 1):
+        nodes += [
+            {
+                "id": f"tr{i}",
+                "type": "mlTrainClassifier",
+                "data": {
+                    "config": {
+                        "model_type": "logistic_regression",
+                        "target_column": "label",
+                        "feature_columns": features,
+                        "seed": 5,
+                    }
+                },
+            },
+            {
+                "id": f"pr{i}",
+                "type": "mlPredict",
+                "data": {"config": {"output_column": column, "output_proba_columns": [f"{column}_p0", f"{column}_p1"]}},
+            },
+        ]
+        edges += [
+            {"id": f"t{i}", "source": "sp", "target": f"tr{i}", "sourceHandle": "train"},
+            {"id": f"m{i}", "source": f"tr{i}", "target": f"pr{i}", "sourceHandle": "model", "targetHandle": "model"},
+        ]
+    edges += [
+        {"id": "p1", "source": "sp", "target": "pr1", "sourceHandle": "test"},
+        {"id": "p2", "source": "pr1", "target": "pr2"},
+        {"id": "o", "source": "pr2", "target": "out"},
+    ]
+    return {"nodes": nodes, "edges": edges}
+
+
+def _listings(path):
+    rng = np.random.default_rng(11)
+    n = 160
+    frame = pd.DataFrame(
+        {
+            "sqft": rng.integers(400, 3000, n).astype(float),
+            "rooms": rng.integers(1, 6, n),
+            "city": rng.choice(["north", "south", "east"], n),
+        }
+    )
+    frame.loc[::13, "sqft"] = np.nan  # the imputer must run identically on both sides
+    frame["price"] = (frame["sqft"].fillna(1500) * 150 + frame["rooms"] * 9000).round()
+    frame.loc[::17, "price"] = 0  # rows the hero filter drops
+    frame["label"] = (frame["price"] > frame["price"].median()).astype(int)
+    frame.to_csv(path, index=False)
+
+
+@pytest.mark.parametrize("graph_factory", [_hero_regression_graph, _two_classifiers_graph])
+@pytest.mark.parametrize("engine_name,lazy", [("pandas", False), ("polars", False), ("polars", True)])
+def test_ml_flow_export_matches_runtime(ml_env, tmp_path, graph_factory, engine_name, lazy):
+    from app.engine.executor import FlowExecutor, dataset_ref_key
+
+    data = tmp_path / "listings.csv"
+    _listings(data)
+    out_dir = tmp_path / "run"
+    out_dir.mkdir()
+    result = FlowExecutor().run_with_results(
+        graph_factory("predictions.csv"), {dataset_ref_key("data", None): data}, out_dir, engine_name=engine_name
+    )
+    assert result.error is None, result.error
+    expected = pd.read_csv(result.output_paths["out"])
+
+    exported = tmp_path / "exported.csv"
+    generator = CodeGenerator() if engine_name == "pandas" else PolarsCodeGenerator()
+    options = {} if engine_name == "pandas" else {"lazy": lazy}
+    code = generator.generate(graph_factory(exported.as_posix()), {"data": data.as_posix()}, **options)
+    assert _unused_imports(code) == []
+    exec(compile(code, "<ml export>", "exec"), {})  # noqa: S102 - exercising generated code
+    pd.testing.assert_frame_equal(pd.read_csv(exported), expected, rtol=1e-9, atol=1e-9)

@@ -116,36 +116,40 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.preprocessing import StandardScaler
 
 df_customers = pd.read_csv('customers.csv')
-df_1, df_2 = train_test_split(df_customers, test_size=0.25, random_state=42, stratify=df_customers['churn'])
-df_1 = df_1.reset_index(drop=True)
-df_2 = df_2.reset_index(drop=True)
-_features = ['tenure', 'monthly_charges', 'support_calls']
-_X = df_1[_features]
-_numeric = [c for c in _features if pd.api.types.is_numeric_dtype(_X[c])]
-_categorical = [c for c in _features if c not in _numeric]
-_transformers = []
-if _numeric:
-    _transformers.append(('num', Pipeline([('impute', SimpleImputer(strategy='median')), ('scale', StandardScaler())]), _numeric))
-if _categorical:
-    _transformers.append(('cat', Pipeline([('impute', SimpleImputer(strategy='most_frequent')), ('encode', OneHotEncoder(handle_unknown='ignore'))]), _categorical))
-_preprocessor = ColumnTransformer(_transformers, remainder='drop')
-_y = df_1['churn']
-df_3 = Pipeline([('preprocessor', _preprocessor), ('model', RandomForestClassifier(n_estimators=20, random_state=42))])
-df_3.fit(_X, _y)
-df_4 = df_2.copy()
-_model_features = list(getattr(df_3, 'feature_names_in_', df_2.columns))
+df_train, df_test = train_test_split(df_customers, test_size=0.25, random_state=42, stratify=df_customers['churn'])
+df_train = df_train.reset_index(drop=True)
+df_test = df_test.reset_index(drop=True)
+features = ['tenure', 'monthly_charges', 'support_calls']
+_numeric = [c for c in features if pd.api.types.is_numeric_dtype(df_train[c])]
+_categorical = [c for c in features if c not in _numeric]
+_preprocessor = ColumnTransformer([
+    ('num', Pipeline([
+        ('impute', SimpleImputer(strategy='median')),
+        ('scale', StandardScaler()),
+    ]), _numeric),
+    ('cat', Pipeline([
+        ('impute', SimpleImputer(strategy='most_frequent')),
+        ('encode', OneHotEncoder(handle_unknown='ignore')),
+    ]), _categorical),
+])
+model = Pipeline([
+    ('preprocessor', _preprocessor),
+    ('model', RandomForestClassifier(n_estimators=20, random_state=42)),
+])
+model.fit(df_train[features], df_train['churn'])
+df_predictions = df_test.copy()
 _batch_size = 2
-if _batch_size is None or len(df_2) <= _batch_size:
-    df_4['prediction'] = df_3.predict(df_2[_model_features])
+if _batch_size is None or len(df_test) <= _batch_size:
+    df_predictions['prediction'] = model.predict(df_test[features])
 else:
-    df_4['prediction'] = np.concatenate([
-        df_3.predict(df_2.iloc[_i : _i + _batch_size][_model_features])
-        for _i in range(0, len(df_2), _batch_size)
+    df_predictions['prediction'] = np.concatenate([
+        model.predict(df_test.iloc[_i : _i + _batch_size][features])
+        for _i in range(0, len(df_test), _batch_size)
     ])
-_proba = df_3.predict_proba(df_2[_model_features])
-df_4['p_stay'] = _proba[:, 0]
-df_4['p_churn'] = _proba[:, 1]
-df_4.to_csv('predict.csv', index=False)
+_proba = model.predict_proba(df_test[features])
+df_predictions['p_stay'] = _proba[:, 0]
+df_predictions['p_churn'] = _proba[:, 1]
+df_predictions.to_csv('predict.csv', index=False)
 ```
 
 ### polars
@@ -163,42 +167,42 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.preprocessing import StandardScaler
 
 df_customers = pl.read_csv('customers.csv')
-_eager_1 = df_customers.to_pandas()
-_eager_2, _eager_3 = train_test_split(_eager_1, test_size=0.25, random_state=42, stratify=_eager_1['churn'])
-_eager_2 = _eager_2.reset_index(drop=True)
-_eager_3 = _eager_3.reset_index(drop=True)
-df_1 = pl.from_pandas(_eager_2)
-df_2 = pl.from_pandas(_eager_3)
-_eager_4 = df_1.to_pandas()
-_features = ['tenure', 'monthly_charges', 'support_calls']
-_X = _eager_4[_features]
-_numeric = [c for c in _features if pd.api.types.is_numeric_dtype(_X[c])]
-_categorical = [c for c in _features if c not in _numeric]
-_transformers = []
-if _numeric:
-    _transformers.append(('num', Pipeline([('impute', SimpleImputer(strategy='median')), ('scale', StandardScaler())]), _numeric))
-if _categorical:
-    _transformers.append(('cat', Pipeline([('impute', SimpleImputer(strategy='most_frequent')), ('encode', OneHotEncoder(handle_unknown='ignore'))]), _categorical))
-_preprocessor = ColumnTransformer(_transformers, remainder='drop')
-_y = _eager_4['churn']
-_eager_5 = Pipeline([('preprocessor', _preprocessor), ('model', RandomForestClassifier(n_estimators=20, random_state=42))])
-_eager_5.fit(_X, _y)
-_eager_6 = df_2.to_pandas()
-_eager_7 = _eager_6.copy()
-_model_features = list(getattr(_eager_5, 'feature_names_in_', _eager_6.columns))
+df_customers_pd = df_customers.to_pandas()
+df_train, df_test = train_test_split(df_customers_pd, test_size=0.25, random_state=42, stratify=df_customers_pd['churn'])
+df_train = df_train.reset_index(drop=True)
+df_test = df_test.reset_index(drop=True)
+features = ['tenure', 'monthly_charges', 'support_calls']
+_numeric = [c for c in features if pd.api.types.is_numeric_dtype(df_train[c])]
+_categorical = [c for c in features if c not in _numeric]
+_preprocessor = ColumnTransformer([
+    ('num', Pipeline([
+        ('impute', SimpleImputer(strategy='median')),
+        ('scale', StandardScaler()),
+    ]), _numeric),
+    ('cat', Pipeline([
+        ('impute', SimpleImputer(strategy='most_frequent')),
+        ('encode', OneHotEncoder(handle_unknown='ignore')),
+    ]), _categorical),
+])
+model = Pipeline([
+    ('preprocessor', _preprocessor),
+    ('model', RandomForestClassifier(n_estimators=20, random_state=42)),
+])
+model.fit(df_train[features], df_train['churn'])
+df_predictions_pd = df_test.copy()
 _batch_size = 2
-if _batch_size is None or len(_eager_6) <= _batch_size:
-    _eager_7['prediction'] = _eager_5.predict(_eager_6[_model_features])
+if _batch_size is None or len(df_test) <= _batch_size:
+    df_predictions_pd['prediction'] = model.predict(df_test[features])
 else:
-    _eager_7['prediction'] = np.concatenate([
-        _eager_5.predict(_eager_6.iloc[_i : _i + _batch_size][_model_features])
-        for _i in range(0, len(_eager_6), _batch_size)
+    df_predictions_pd['prediction'] = np.concatenate([
+        model.predict(df_test.iloc[_i : _i + _batch_size][features])
+        for _i in range(0, len(df_test), _batch_size)
     ])
-_proba = _eager_5.predict_proba(_eager_6[_model_features])
-_eager_7['p_stay'] = _proba[:, 0]
-_eager_7['p_churn'] = _proba[:, 1]
-df_3 = pl.from_pandas(_eager_7)
-df_3.write_csv('predict.csv')
+_proba = model.predict_proba(df_test[features])
+df_predictions_pd['p_stay'] = _proba[:, 0]
+df_predictions_pd['p_churn'] = _proba[:, 1]
+df_predictions = pl.from_pandas(df_predictions_pd)
+df_predictions.write_csv('predict.csv')
 ```
 
 ## Tips and common mistakes

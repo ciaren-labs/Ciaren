@@ -12,6 +12,9 @@ alongside them.
    placeholder in both dialects instead of crashing the whole export.
 4. **Sinks** — an unnamed File Output defaults to a filename matching its format,
    and a lazy fan-out to several sinks collects the plan once, not per sink.
+5. **ML flows** — split outputs, the model and its predictions are named by
+   meaning (``df_train``, ``model``, ``df_predictions``), preprocessing is one
+   ColumnTransformer literal, and the polars bridge converts to pandas once.
 """
 
 import os
@@ -465,6 +468,112 @@ def test_lazy_single_sink_collects_inline(tmp_path: Path) -> None:
     (tmp_path / "people.csv").write_text("name,age\nAlice,30\nBob,\n")
     out = _run(code, tmp_path)
     assert list(out["name"]) == ["Alice"]
+
+
+# --- ML flows: meaningful names, declarative preprocessing, no bridge churn -------
+
+
+def _ml_graph(parameters: list[str] | None = None) -> dict:
+    """input -> filter -> split -> train (train) / predict (test + model) -> output."""
+    return {
+        "nodes": [
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "f", "type": "filterRows", "data": {"config": {"column": "price", "operator": ">", "value": 0}}},
+            {"id": "sp", "type": "trainTestSplit", "data": {"config": {"test_size": 0.25, "seed": 42}}},
+            {
+                "id": "tr",
+                "type": "mlTrainRegressor",
+                "data": {
+                    "config": {
+                        "model_type": "random_forest_regressor",
+                        "target_column": "price",
+                        "feature_columns": ["sqft", "rooms", "city"],
+                        "seed": 42,
+                    }
+                },
+            },
+            {"id": "pr", "type": "mlPredict", "data": {"config": {"output_column": "predicted_price"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
+        ],
+        "edges": [
+            {"id": "e1", "source": "in", "target": "f"},
+            {"id": "e2", "source": "f", "target": "sp"},
+            {"id": "e3", "source": "sp", "target": "tr", "sourceHandle": "train"},
+            {"id": "e4", "source": "sp", "target": "pr", "sourceHandle": "test"},
+            {"id": "e5", "source": "tr", "target": "pr", "sourceHandle": "model", "targetHandle": "model"},
+            {"id": "e6", "source": "pr", "target": "out"},
+        ],
+    }
+
+
+def _ml_export(dialect: str, parameter_lines: list[str] | None = None) -> str:
+    if dialect == "pandas":
+        return CodeGenerator().generate(_ml_graph(), {"d": "listings.csv"}, parameter_lines=parameter_lines)
+    return PolarsCodeGenerator().generate(
+        _ml_graph(), {"d": "listings.csv"}, lazy=dialect == "lazy", parameter_lines=parameter_lines
+    )
+
+
+def _write_listings(tmp_path: Path) -> None:
+    rows = ["sqft,rooms,city,price"]
+    for i in range(60):
+        sqft = "" if i % 9 == 0 else str(400 + 37 * i)
+        rows.append(f"{sqft},{1 + i % 5},{'abc'[i % 3]},{0 if i % 10 == 0 else 1000 + 150 * i}")
+    (tmp_path / "listings.csv").write_text("\n".join(rows) + "\n")
+
+
+@pytest.mark.parametrize("dialect", ["pandas", "polars", "lazy"])
+def test_ml_export_names_frames_and_model_by_meaning(tmp_path: Path, dialect: str) -> None:
+    code = _ml_export(dialect)
+    lines = code.splitlines()
+    split_src = "df_listings" if dialect == "pandas" else "df_listings_pd"
+    assert f"df_train, df_test = train_test_split({split_src}, test_size=0.25, random_state=42)" in lines
+    assert "features = ['sqft', 'rooms', 'city']" in lines
+    assert "model = Pipeline([" in lines
+    assert "model.fit(df_train[features], df_train['price'])" in lines
+    # The in-script model's features are known: no generic getattr alignment.
+    pred_dst = "df_predictions" if dialect == "pandas" else "df_predictions_pd"
+    assert f"{pred_dst}['predicted_price'] = model.predict(df_test[features])" in lines
+    assert "feature_names_in_" not in code
+    # Declarative preprocessing: one ColumnTransformer literal, no if-append blocks.
+    assert "_preprocessor = ColumnTransformer([" in lines
+    assert "if _numeric" not in code and "_transformers" not in code
+    assert max(len(line) for line in lines) <= 88
+    assert "_eager_" not in code and "df_1" not in code
+    _write_listings(tmp_path)
+    out = _run(code, tmp_path)
+    assert out["predicted_price"].notna().all()
+
+
+@pytest.mark.parametrize("lazy", [False, True])
+def test_polars_ml_export_bridges_to_pandas_once(lazy: bool) -> None:
+    code = _ml_export("lazy" if lazy else "polars")
+    # Split outputs feed only pandas-bodied nodes: they stay pandas instead of
+    # round-tripping through polars. Polars returns only for the File Output.
+    to_pandas = "df_listings.collect().to_pandas()" if lazy else "df_listings.to_pandas()"
+    assert f"df_listings_pd = {to_pandas}" in code.splitlines()
+    assert code.count("to_pandas()") == 1
+    assert code.count("pl.from_pandas(") == 1
+    lift = "df_predictions = pl.from_pandas(df_predictions_pd)" + (".lazy()" if lazy else "")
+    assert lift in code.splitlines()
+
+
+@pytest.mark.parametrize("dialect", ["pandas", "polars", "lazy"])
+def test_ml_export_names_yield_to_flow_parameters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dialect: str
+) -> None:
+    params = {"model": 1, "features": 2, "df_train": 3, "df_predictions": 4, "df_listings_pd": 5}
+    code = _ml_export(dialect, parameter_lines=[f"{k} = {v}" for k, v in params.items()])
+    lines = code.splitlines()
+    assert "model_2.fit(df_train_2[features_2], df_train_2['price'])" in lines
+    assert any(line.startswith("df_predictions_2") for line in lines)
+    _write_listings(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    namespace: dict = {}
+    exec(compile(code, "<ml export>", "exec"), namespace)  # noqa: S102 - exercising generated code
+    # No generated name rebinds a flow parameter.
+    assert {k: namespace[k] for k in params} == params
+    assert pd.read_csv(tmp_path / "out.csv")["predicted_price"].notna().all()
 
 
 # --- helpers ----------------------------------------------------------------------

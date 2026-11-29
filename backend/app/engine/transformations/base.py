@@ -194,6 +194,17 @@ class BaseTransformation(ABC):
     #: so a polars flow that contains an ML node still produces a runnable script.
     emits_pandas_code: bool = False
 
+    #: For a pandas-bodied node: its frame outputs are row subsets of its input
+    #: with unchanged dtypes, so a polars round-trip (``pl.from_pandas`` then
+    #: ``.to_pandas()``) before another pandas-bodied consumer changes nothing
+    #: and the polars generator skips it (trainTestSplit).
+    preserves_input_dtypes: bool = False
+
+    #: Stem for this node's single output variable in exported code
+    #: (``"predictions"`` -> ``df_predictions``). Such a node never writes its
+    #: result back into its input's variable. None keeps the default naming.
+    export_var_stem: str | None = None
+
     @abstractmethod
     def validate_config(self, config: dict[str, Any]) -> None: ...
 

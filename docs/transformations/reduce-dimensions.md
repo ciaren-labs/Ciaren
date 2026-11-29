@@ -92,18 +92,18 @@ from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
 df_customers = pl.read_csv('customers.csv')
-_eager_1 = df_customers.to_pandas()
-_eager_2 = _eager_1.copy()
-_eager_2[['tenure', 'monthly_charges', 'support_calls']] = StandardScaler().fit_transform(_eager_2[['tenure', 'monthly_charges', 'support_calls']])
-df_1 = pl.from_pandas(_eager_2)
-_eager_3 = df_1.to_pandas()
+df_customers_pd = df_customers.to_pandas()
+df_customers_pd = df_customers_pd.copy()
+df_customers_pd[['tenure', 'monthly_charges', 'support_calls']] = StandardScaler().fit_transform(df_customers_pd[['tenure', 'monthly_charges', 'support_calls']])
+df_customers = pl.from_pandas(df_customers_pd)
+df_customers_pd_2 = df_customers.to_pandas()
 _cols = ['tenure', 'monthly_charges', 'support_calls']
-_pca = PCA(n_components=min(2, len(_cols), len(_eager_3)), random_state=42)
-_comp = _pca.fit_transform(_eager_3[_cols])
+_pca = PCA(n_components=min(2, len(_cols), len(df_customers_pd_2)), random_state=42)
+_comp = _pca.fit_transform(df_customers_pd_2[_cols])
 _names = [f'pc_{i + 1}' for i in range(_comp.shape[1])]
-_eager_4 = pd.concat([_eager_3.drop(columns=_cols), pd.DataFrame(_comp, columns=_names, index=_eager_3.index)], axis=1)
-df_2 = pl.from_pandas(_eager_4)
-df_2.write_csv('reduce-dimensions.csv')
+df_customers_pd_2 = pd.concat([df_customers_pd_2.drop(columns=_cols), pd.DataFrame(_comp, columns=_names, index=df_customers_pd_2.index)], axis=1)
+df_customers = pl.from_pandas(df_customers_pd_2)
+df_customers.write_csv('reduce-dimensions.csv')
 ```
 
 ## Tips & common mistakes

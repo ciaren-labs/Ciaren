@@ -65,11 +65,11 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 
 df_customers = pd.read_csv('customers.csv')
-df_1, df_2 = train_test_split(df_customers, test_size=0.25, random_state=42, stratify=df_customers['churn'])
-df_1 = df_1.reset_index(drop=True)
-df_2 = df_2.reset_index(drop=True)
-df_1.to_csv('train.csv', index=False)
-df_2.to_csv('test.csv', index=False)
+df_train, df_test = train_test_split(df_customers, test_size=0.25, random_state=42, stratify=df_customers['churn'])
+df_train = df_train.reset_index(drop=True)
+df_test = df_test.reset_index(drop=True)
+df_train.to_csv('train.csv', index=False)
+df_test.to_csv('test.csv', index=False)
 ```
 
 ### Polars
@@ -79,14 +79,14 @@ import polars as pl
 from sklearn.model_selection import train_test_split
 
 df_customers = pl.read_csv('customers.csv')
-_eager_1 = df_customers.to_pandas()
-_eager_2, _eager_3 = train_test_split(_eager_1, test_size=0.25, random_state=42, stratify=_eager_1['churn'])
-_eager_2 = _eager_2.reset_index(drop=True)
-_eager_3 = _eager_3.reset_index(drop=True)
-df_1 = pl.from_pandas(_eager_2)
-df_2 = pl.from_pandas(_eager_3)
-df_1.write_csv('train.csv')
-df_2.write_csv('test.csv')
+df_customers_pd = df_customers.to_pandas()
+df_train_pd, df_test_pd = train_test_split(df_customers_pd, test_size=0.25, random_state=42, stratify=df_customers_pd['churn'])
+df_train_pd = df_train_pd.reset_index(drop=True)
+df_test_pd = df_test_pd.reset_index(drop=True)
+df_train = pl.from_pandas(df_train_pd)
+df_test = pl.from_pandas(df_test_pd)
+df_train.write_csv('train.csv')
+df_test.write_csv('test.csv')
 ```
 
 ## Tips & common mistakes

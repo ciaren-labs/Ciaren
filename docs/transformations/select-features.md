@@ -88,14 +88,14 @@ from sklearn.feature_selection import SelectKBest, f_classif, f_regression
 
 df_customers = pl.read_csv('customers.csv')
 df_customers = df_customers.drop(['customer_id'])
-_eager_1 = df_customers.to_pandas()
-_features = [c for c in _eager_1.select_dtypes(include='number').columns if c != 'churn']
-_scorer = f_regression if (pd.api.types.is_numeric_dtype(_eager_1['churn']) and _eager_1['churn'].nunique() > 20) else f_classif
-_sel = SelectKBest(_scorer, k=min(2, len(_features))).fit(_eager_1[_features], _eager_1['churn'])
+df_customers_pd = df_customers.to_pandas()
+_features = [c for c in df_customers_pd.select_dtypes(include='number').columns if c != 'churn']
+_scorer = f_regression if (pd.api.types.is_numeric_dtype(df_customers_pd['churn']) and df_customers_pd['churn'].nunique() > 20) else f_classif
+_sel = SelectKBest(_scorer, k=min(2, len(_features))).fit(df_customers_pd[_features], df_customers_pd['churn'])
 _kept = [c for c, kp in zip(_features, _sel.get_support()) if kp]
-_eager_2 = _eager_1.drop(columns=[c for c in _features if c not in _kept])
-df_1 = pl.from_pandas(_eager_2)
-df_1.write_csv('select-features.csv')
+df_customers_pd = df_customers_pd.drop(columns=[c for c in _features if c not in _kept])
+df_customers = pl.from_pandas(df_customers_pd)
+df_customers.write_csv('select-features.csv')
 ```
 
 ## Tips & common mistakes

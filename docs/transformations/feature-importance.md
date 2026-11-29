@@ -97,36 +97,41 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.preprocessing import StandardScaler
 
 df_customers = pd.read_csv('customers.csv')
-df_1, df_2 = train_test_split(df_customers, test_size=0.25, random_state=42, stratify=df_customers['churn'])
-df_1 = df_1.reset_index(drop=True)
-df_2 = df_2.reset_index(drop=True)
-_features = ['tenure', 'monthly_charges', 'support_calls']
-_X = df_1[_features]
-_numeric = [c for c in _features if pd.api.types.is_numeric_dtype(_X[c])]
-_categorical = [c for c in _features if c not in _numeric]
-_transformers = []
-if _numeric:
-    _transformers.append(('num', Pipeline([('impute', SimpleImputer(strategy='median')), ('scale', StandardScaler())]), _numeric))
-if _categorical:
-    _transformers.append(('cat', Pipeline([('impute', SimpleImputer(strategy='most_frequent')), ('encode', OneHotEncoder(handle_unknown='ignore'))]), _categorical))
-_preprocessor = ColumnTransformer(_transformers, remainder='drop')
-_y = df_1['churn']
-df_3 = Pipeline([('preprocessor', _preprocessor), ('model', RandomForestClassifier(n_estimators=20, random_state=42))])
-df_3.fit(_X, _y)
-_est = df_3.named_steps.get('model', df_3) if hasattr(df_3, 'named_steps') else df_3
+df_train, df_test = train_test_split(df_customers, test_size=0.25, random_state=42, stratify=df_customers['churn'])
+df_train = df_train.reset_index(drop=True)
+df_test = df_test.reset_index(drop=True)
+features = ['tenure', 'monthly_charges', 'support_calls']
+_numeric = [c for c in features if pd.api.types.is_numeric_dtype(df_train[c])]
+_categorical = [c for c in features if c not in _numeric]
+_preprocessor = ColumnTransformer([
+    ('num', Pipeline([
+        ('impute', SimpleImputer(strategy='median')),
+        ('scale', StandardScaler()),
+    ]), _numeric),
+    ('cat', Pipeline([
+        ('impute', SimpleImputer(strategy='most_frequent')),
+        ('encode', OneHotEncoder(handle_unknown='ignore')),
+    ]), _categorical),
+])
+model = Pipeline([
+    ('preprocessor', _preprocessor),
+    ('model', RandomForestClassifier(n_estimators=20, random_state=42)),
+])
+model.fit(df_train[features], df_train['churn'])
+_est = model.named_steps.get('model', model) if hasattr(model, 'named_steps') else model
 _imp = getattr(_est, 'feature_importances_', None)
 if _imp is None:
     _imp = abs(_est.coef_).mean(axis=0) if _est.coef_.ndim > 1 else abs(_est.coef_)
-if hasattr(df_3, 'named_steps') and 'preprocessor' in df_3.named_steps:
-    _raw = [str(c) for c in df_3[:-1].get_feature_names_out()]
+if hasattr(model, 'named_steps') and 'preprocessor' in model.named_steps:
+    _raw = [str(c) for c in model[:-1].get_feature_names_out()]
     _names = [next((c[len(p):] for p in ('num__', 'cat__', 'remainder__') if c.startswith(p)), c) for c in _raw]
 else:
     _fn = getattr(_est, 'feature_names_in_', None)
     _names = [str(c) for c in _fn] if _fn is not None else [f'feature_{i}' for i in range(len(_imp))]
-df_3 = pd.DataFrame({'feature_name': _names, 'importance': _imp}).sort_values('importance', ascending=False).reset_index(drop=True)
-df_3['rank'] = df_3.index + 1
-df_3 = df_3.head(2)
-df_3.to_csv('feature-importance.csv', index=False)
+df_feature_importance = pd.DataFrame({'feature_name': _names, 'importance': _imp}).sort_values('importance', ascending=False).reset_index(drop=True)
+df_feature_importance['rank'] = df_feature_importance.index + 1
+df_feature_importance = df_feature_importance.head(2)
+df_feature_importance.to_csv('feature-importance.csv', index=False)
 ```
 
 ### polars
@@ -143,41 +148,43 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.preprocessing import StandardScaler
 
 df_customers = pl.read_csv('customers.csv')
-_eager_1 = df_customers.to_pandas()
-_eager_2, _eager_3 = train_test_split(_eager_1, test_size=0.25, random_state=42, stratify=_eager_1['churn'])
-_eager_2 = _eager_2.reset_index(drop=True)
-_eager_3 = _eager_3.reset_index(drop=True)
-df_1 = pl.from_pandas(_eager_2)
-df_2 = pl.from_pandas(_eager_3)
-_eager_4 = df_1.to_pandas()
-_features = ['tenure', 'monthly_charges', 'support_calls']
-_X = _eager_4[_features]
-_numeric = [c for c in _features if pd.api.types.is_numeric_dtype(_X[c])]
-_categorical = [c for c in _features if c not in _numeric]
-_transformers = []
-if _numeric:
-    _transformers.append(('num', Pipeline([('impute', SimpleImputer(strategy='median')), ('scale', StandardScaler())]), _numeric))
-if _categorical:
-    _transformers.append(('cat', Pipeline([('impute', SimpleImputer(strategy='most_frequent')), ('encode', OneHotEncoder(handle_unknown='ignore'))]), _categorical))
-_preprocessor = ColumnTransformer(_transformers, remainder='drop')
-_y = _eager_4['churn']
-_eager_5 = Pipeline([('preprocessor', _preprocessor), ('model', RandomForestClassifier(n_estimators=20, random_state=42))])
-_eager_5.fit(_X, _y)
-_est = _eager_5.named_steps.get('model', _eager_5) if hasattr(_eager_5, 'named_steps') else _eager_5
+df_customers_pd = df_customers.to_pandas()
+df_train, df_test = train_test_split(df_customers_pd, test_size=0.25, random_state=42, stratify=df_customers_pd['churn'])
+df_train = df_train.reset_index(drop=True)
+df_test = df_test.reset_index(drop=True)
+features = ['tenure', 'monthly_charges', 'support_calls']
+_numeric = [c for c in features if pd.api.types.is_numeric_dtype(df_train[c])]
+_categorical = [c for c in features if c not in _numeric]
+_preprocessor = ColumnTransformer([
+    ('num', Pipeline([
+        ('impute', SimpleImputer(strategy='median')),
+        ('scale', StandardScaler()),
+    ]), _numeric),
+    ('cat', Pipeline([
+        ('impute', SimpleImputer(strategy='most_frequent')),
+        ('encode', OneHotEncoder(handle_unknown='ignore')),
+    ]), _categorical),
+])
+model = Pipeline([
+    ('preprocessor', _preprocessor),
+    ('model', RandomForestClassifier(n_estimators=20, random_state=42)),
+])
+model.fit(df_train[features], df_train['churn'])
+_est = model.named_steps.get('model', model) if hasattr(model, 'named_steps') else model
 _imp = getattr(_est, 'feature_importances_', None)
 if _imp is None:
     _imp = abs(_est.coef_).mean(axis=0) if _est.coef_.ndim > 1 else abs(_est.coef_)
-if hasattr(_eager_5, 'named_steps') and 'preprocessor' in _eager_5.named_steps:
-    _raw = [str(c) for c in _eager_5[:-1].get_feature_names_out()]
+if hasattr(model, 'named_steps') and 'preprocessor' in model.named_steps:
+    _raw = [str(c) for c in model[:-1].get_feature_names_out()]
     _names = [next((c[len(p):] for p in ('num__', 'cat__', 'remainder__') if c.startswith(p)), c) for c in _raw]
 else:
     _fn = getattr(_est, 'feature_names_in_', None)
     _names = [str(c) for c in _fn] if _fn is not None else [f'feature_{i}' for i in range(len(_imp))]
-_eager_6 = pd.DataFrame({'feature_name': _names, 'importance': _imp}).sort_values('importance', ascending=False).reset_index(drop=True)
-_eager_6['rank'] = _eager_6.index + 1
-_eager_6 = _eager_6.head(2)
-df_3 = pl.from_pandas(_eager_6)
-df_3.write_csv('feature-importance.csv')
+df_feature_importance_pd = pd.DataFrame({'feature_name': _names, 'importance': _imp}).sort_values('importance', ascending=False).reset_index(drop=True)
+df_feature_importance_pd['rank'] = df_feature_importance_pd.index + 1
+df_feature_importance_pd = df_feature_importance_pd.head(2)
+df_feature_importance = pl.from_pandas(df_feature_importance_pd)
+df_feature_importance.write_csv('feature-importance.csv')
 ```
 
 ## Tips and common mistakes

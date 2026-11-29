@@ -16,9 +16,11 @@ instead of minting ``df_2``), and, under the optional ``del``
 
 import ast
 import re
+from collections.abc import Callable
 from typing import Any, NamedTuple
 
 from app.engine.graph import GraphValidationError
+from app.engine.node_kinds import MODEL_INPUT_HANDLES, TRAIN_NODE_TYPES, model_output_handles
 from app.engine.sql_codegen import engine_url_parts
 
 _SELF_ASSIGN = re.compile(r"^(\w+) = \1$")
@@ -249,14 +251,82 @@ def frame_var_name(filename: Any, taken: set[str]) -> str | None:
     stem = stem.removeprefix("df_")
     if not stem or stem.isdigit() or len(stem) > 30:
         return None
-    var = f"df_{stem}"
-    if var in taken:
-        n = 2
-        while f"{var}_{n}" in taken:
-            n += 1
-        var = f"{var}_{n}"
+    return claim_name(f"df_{stem}", taken)
+
+
+def claim_name(base: str, taken: set[str]) -> str:
+    """``base``, or ``base_2``/``base_3``… when already taken; the chosen name
+    is added to ``taken``."""
+    var = base
+    n = 2
+    while var in taken:
+        var = f"{base}_{n}"
+        n += 1
     taken.add(var)
     return var
+
+
+#: Extra ``output_vars`` key a built-in Train node receives: the variable its
+#: feature list is assigned to.
+FEATURES_VAR = "features"
+#: Extra ``input_vars`` key a model consumer receives when the wired model was
+#: trained in the same script: that model's feature-list variable.
+MODEL_FEATURES_VAR = "model_features"
+
+
+class OutputNames:
+    """Readable variables for transformation outputs, shared by both drivers.
+
+    - a model handle is ``model`` (``model_2``, … for further models);
+    - each output of a multi-output node is ``df_<handle>`` (``df_train``);
+    - a single output whose node sets ``export_var_stem`` is ``df_<stem>``;
+    - anything else takes the next numbered ``df_N``.
+
+    A built-in Train node's feature list also gets a variable (``features``,
+    ``features_2``, …), handed to the node as ``output_vars[FEATURES_VAR]`` and
+    to the model's built-in consumers as ``input_vars[MODEL_FEATURES_VAR]``, so
+    mlPredict scores exactly the training columns without inspecting the model
+    (plugin nodes only ever see handle keys, per the plugin API). Every
+    name is claimed in ``taken``, which starts with the flow parameters: a
+    parameter always keeps its name.
+    """
+
+    def __init__(self, taken: set[str], next_var: Callable[[], str]) -> None:
+        self._taken = taken
+        self._next_var = next_var
+        self._models: set[str] = set()
+        self._features: dict[str, str] = {}  # model variable -> feature-list variable
+
+    def for_node(self, node_type: str, handles: tuple[str, ...], stem: str | None) -> dict[str, str]:
+        model_handles = model_output_handles(node_type)
+        out: dict[str, str] = {}
+        for h in handles:
+            if h in model_handles:
+                var = claim_name("model", self._taken)
+                self._models.add(var)
+                if node_type in TRAIN_NODE_TYPES:
+                    self._features[var] = claim_name("features", self._taken)
+            elif len(handles) > 1:
+                var = frame_var_name(h, self._taken) or self._next_var()
+            else:
+                var = (frame_var_name(stem, self._taken) if stem else None) or self._next_var()
+            out[h] = var
+        return out
+
+    def is_model(self, var: str) -> bool:
+        return var in self._models
+
+    def code_outputs(self, output_vars: dict[str, str]) -> dict[str, str]:
+        """``output_vars`` plus the feature-list variable of a Train node's model."""
+        features = self._features.get(output_vars.get("model", ""))
+        return {**output_vars, FEATURES_VAR: features} if features else output_vars
+
+    def code_inputs(self, node_type: str, input_vars: dict[str, str]) -> dict[str, str]:
+        """``input_vars`` plus the wired model's feature-list variable, if known."""
+        if node_type not in MODEL_INPUT_HANDLES:
+            return input_vars
+        features = self._features.get(input_vars.get("model", ""))
+        return {**input_vars, MODEL_FEATURES_VAR: features} if features else input_vars
 
 
 # A parenthesized fluent chain opens with `target = (` and closes with a bare

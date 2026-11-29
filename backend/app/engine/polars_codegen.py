@@ -33,7 +33,9 @@ from typing import Any
 
 from app.engine.codegen_common import (
     DelScheduler,
+    OutputNames,
     assert_params_do_not_shadow_imports,
+    claim_name,
     collect_input_vars,
     dialect_needs_decode,
     edge_source_var,
@@ -224,7 +226,22 @@ class PolarsCodeGenerator:
         def engine_for(connection_id: str) -> str:
             return sql_engine_var(connection_id, connections, engine_vars, lines)
 
+        names = OutputNames(taken_names, next_var)
+        # Bridged outputs left as pandas frames (see keeps_pandas below).
+        pandas_vars: set[str] = set()
+
+        def bridged_only(node_id: str, var: str, node_out: dict[str, str]) -> bool:
+            """Whether every consumer of ``var`` (one of ``node_id``'s outputs)
+            is itself a pandas-bodied node."""
+            for _pos, e, is_sink in consumer_edges.get(node_id, []):
+                if edge_source_var({node_id: node_out}, e) != var:
+                    continue
+                if is_sink or not get_transformation(nodes_by_id[e["target"]]["type"]).emits_pandas_code:
+                    return False
+            return True
+
         def emit_pandas_bridge(
+            idx: int,
             node_id: str,
             transformation: Any,
             edges_in: list[dict[str, Any]],
@@ -232,12 +249,18 @@ class PolarsCodeGenerator:
             config: dict[str, Any],
         ) -> None:
             """Run a pandas-bodied node (ML) inside the polars script: convert each
-            polars *frame* input to pandas, run the pandas code, then lift frame
-            outputs back to polars.
+            polars *frame* input to pandas (``df_x_pd = df_x.to_pandas()``), run
+            the pandas code, then lift frame outputs back to polars
+            (``df_y = pl.from_pandas(df_y_pd)``).
 
             A ``model`` output stays a plain Python variable: Train exports emit
             fitted estimators, while definition nodes emit pandas reference
-            frames for Cross-Validate. Neither undergoes Polars conversion.
+            frames for Cross-Validate. Neither undergoes Polars conversion. A
+            node that preserves its input dtypes (trainTestSplit) keeps a frame
+            output in pandas when only pandas-bodied nodes consume it: the
+            round-trip through polars would change nothing. On a linear chain
+            the output reuses the input's variables, as in the pandas driver
+            (``df_x_pd = df_x_pd.copy()`` … ``df_x = pl.from_pandas(df_x_pd)``).
             """
             pdf_inputs: dict[str, str] = {}
             converted: dict[str, str] = {}
@@ -247,35 +270,55 @@ class PolarsCodeGenerator:
                     handle = f"{handle}_{i}"
                 src_v = source_var(e)
                 src_type = nodes_by_id[e["source"]]["type"]
-                if edge_carries_model(src_type, e.get("sourceHandle")):
-                    pdf_inputs[handle] = src_v  # model output — pass through
+                if edge_carries_model(src_type, e.get("sourceHandle")) or src_v in pandas_vars:
+                    pdf_inputs[handle] = src_v  # model or pandas frame — pass through
                     continue
                 if src_v not in converted:
-                    pdf = next_eager()
+                    pdf = claim_name(f"{src_v}_pd", taken_names)
                     # collect() first in lazy mode (the var is a query plan).
                     expr = f"{src_v}.collect().to_pandas()" if lazy else f"{src_v}.to_pandas()"
                     lines.append(f"{pdf} = {expr}")
                     converted[src_v] = pdf
                 pdf_inputs[handle] = converted[src_v]
-            pdf_outs = {h: next_eager() for h in handles}
-            code = transformation.to_polars_code(pdf_inputs, pdf_outs, config)
+            node_type = nodes_by_id[node_id]["type"]
+            pdf_inputs = names.code_inputs(node_type, pdf_inputs)
+            model_handles = model_output_handles(node_type)
+            reuse = None
+            if not transformation.export_var_stem:  # a named result keeps its own name
+                reuse = reusable_output_var(idx, edges_in, node_outputs, len(handles), last_use)
+            if reuse is not None and reuse in converted:
+                dels.cancel(idx, reuse)
+                outs = {handles[0]: reuse}
+            else:
+                reuse = None
+                outs = names.for_node(node_type, handles, transformation.export_var_stem)
+            keeps_pandas = {
+                h
+                for h in handles
+                if h in model_handles
+                or (transformation.preserves_input_dtypes and bridged_only(node_id, outs[h], outs))
+            }
+            if reuse is not None:
+                pdf_outs = {handles[0]: converted[reuse]}
+            else:
+                pdf_outs = {
+                    h: outs[h] if h in keeps_pandas else claim_name(f"{outs[h]}_pd", taken_names) for h in handles
+                }
+            code = strip_self_assign(transformation.to_polars_code(pdf_inputs, names.code_outputs(pdf_outs), config))
             # The bridge itself converts via .to_pandas()/pl.from_pandas; pandas
             # is imported only when the node's own code references pd.
             uses_pd = re.search(r"\bpd\.", code) is not None
             pandas_import = ["import pandas as pd"] if uses_pd else []
             add_imports([*pandas_import, *transformation.imports_for_inputs(config, pdf_inputs)])
             lines.append(code)
-            node_type = nodes_by_id[node_id]["type"]
-            model_handles = model_output_handles(node_type)
-            outs: dict[str, str] = {}
+            suffix = ".lazy()" if lazy else ""
             for h in handles:
                 if h in model_handles:
-                    outs[h] = pdf_outs[h]  # model output — keep as a plain variable
                     continue
-                v = next_var()
-                suffix = ".lazy()" if lazy else ""
-                lines.append(f"{v} = pl.from_pandas({pdf_outs[h]}){suffix}")
-                outs[h] = v
+                if h in keeps_pandas:
+                    pandas_vars.add(outs[h])
+                else:
+                    lines.append(f"{outs[h]} = pl.from_pandas({pdf_outs[h]}){suffix}")
             node_outputs[node_id] = outs
 
         def emit_transformation(idx: int, node_id: str, node_type: str, config: dict[str, Any]) -> None:
@@ -285,7 +328,7 @@ class PolarsCodeGenerator:
                 # The node's to_polars_code is actually pandas (scikit-learn). Bridge
                 # it: hand it pandas frames and lift the pandas results back to polars
                 # so the surrounding (lazy or eager) polars plan is unaffected.
-                emit_pandas_bridge(node_id, transformation, incoming[node_id], handles, config)
+                emit_pandas_bridge(idx, node_id, transformation, incoming[node_id], handles, config)
                 return
             input_vars = collect_input_vars(incoming[node_id], node_outputs)
             # On linear chains, write the result back into the input's (now dead)
