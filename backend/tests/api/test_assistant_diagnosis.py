@@ -135,6 +135,89 @@ async def test_pinned_input_suggests_update_to_latest(client, enabled, monkeypat
     )
 
 
+async def test_column_dropped_upstream_points_at_that_node(client, enabled, monkeypatch):
+    orders = (await client.post("/api/datasets/upload", files={"file": ("orders.csv", ORDERS)})).json()
+    await client.post("/api/datasets/upload", files={"file": ("orders.csv", ORDERS)})
+    graph = renamed_flow(orders["id"], branched=True)
+    graph["nodes"].append(
+        {"id": "pick", "type": "selectColumns", "data": {"label": "Keep ids", "config": {"columns": ["order_id"]}}}
+    )
+    graph["edges"][0] = {"id": "a", "source": "in", "target": "pick"}
+    graph["edges"].append({"id": "d", "source": "pick", "target": "keep"})
+    flow = (await client.post("/api/flows", json={"name": "Dropped", "graph_json": graph})).json()
+    assert (await client.post(f"/api/flows/{flow['id']}/runs", json={})).json()["status"] == "failed"
+    monkeypatch.setattr(assistant_provider, "complete", AsyncMock(return_value={}))
+    body = {
+        "mode": "diagnose",
+        "provider": "openai",
+        "question": "Why?",
+        "revision": flow["updated_at"],
+        "graph": flow["graph_json"],
+    }
+    reply = (await client.post(f"/api/assistant/flows/{flow['id']}/turn", json=body)).json()
+    # Every version has the column, so no version change is suggested.
+    assert reply["diagnosis"]["next_step"] == (
+        "Open the node and choose a column that exists in its input. "
+        "Keep ids (Select Columns) before this step drops or renames status."
+    )
+
+
+TAG = "󠁉"
+
+
+@pytest.mark.parametrize(
+    "missing, real, shown",
+    [
+        # Invisible tag characters are stripped from what the card shows.
+        ("status", f"order_status{TAG}", "order_status"),
+        # A name longer than the card shows is cut, so it cannot be offered as a fix.
+        ("a" * 120, "a" * 119 + "b", "a" * 96),
+    ],
+)
+async def test_unsafe_or_truncated_names_offer_no_fix(db_session, missing, real, shown):
+    nodes = [
+        {"id": "up", "type": "csvInput", "data": {"config": {"dataset_id": "upstream"}}},
+        {"id": "step", "type": "filterRows", "data": {"label": f"Keep{TAG}", "config": {"column": missing}}},
+    ]
+    run = FlowRun(
+        flow_id="synthetic",
+        status="failed",
+        error_message=repr(missing),
+        graph_snapshot_json={"nodes": nodes, "edges": [{"id": "e", "source": "up", "target": "step"}]},
+        node_results_json=[
+            {"node_id": "up", "type": "csvInput", "status": "success", "columns": [real]},
+            {"node_id": "step", "type": "filterRows", "status": "failed", "columns": []},
+        ],
+    )
+    found = await diagnose(db_session, "project", run, nodes)
+    reply = found.reply()
+    assert reply["closest_column"] == shown and reply["columns"] == [shown]
+    assert TAG not in repr(reply) + found.message()
+    assert found.fix() is None
+
+
+@pytest.mark.parametrize("broken", ["up", "step"])
+async def test_snapshot_nodes_without_settings(db_session, broken):
+    nodes = [
+        {"id": "up", "type": "csvInput", "data": {"config": {"dataset_id": "upstream"}}},
+        {"id": "step", "type": "filterRows", "data": {"label": "Keep", "config": {"column": "status"}}},
+    ]
+    snapshot = [dict(n) for n in nodes]
+    snapshot[[n["id"] for n in snapshot].index(broken)]["data"] = None
+    run = FlowRun(
+        flow_id="synthetic",
+        status="failed",
+        error_message="'status'",
+        graph_snapshot_json={"nodes": snapshot, "edges": [{"id": "e", "source": "up", "target": "step"}]},
+        input_datasets_json=[{"dataset_id": "upstream", "version_number": 1}],
+        node_results_json=[
+            {"node_id": "up", "type": "csvInput", "status": "success", "columns": ["order_status"]},
+            {"node_id": "step", "type": "filterRows", "status": "failed", "columns": []},
+        ],
+    )
+    assert (await diagnose(db_session, "project", run, nodes)).kind == "missing_column"
+
+
 @pytest.mark.parametrize(
     "node_type, error, results, kind",
     [
@@ -170,6 +253,9 @@ async def test_pinned_input_suggests_update_to_latest(client, enabled, monkeypat
             True,
             "missing_column",
         ),
+        # A quoted row value never decides the kind.
+        ("castDtypes", "could not convert string to float: 'connection lost'", True, "type_cast"),
+        ("fileInput", "could not convert string to float: 'timed out'", False, "type_cast"),
         # A column whose name reads like another kind's wording is still a missing column.
         ("filterRows", "'status time limit'", True, "missing_column"),
         ("pythonTransform", "name 'frame' is not defined", True, "python_transform"),

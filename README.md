@@ -1,14 +1,15 @@
 <p align="center">
-  <img src="brand-assets/wordmark-light-800.png" alt="Ciaren: open-source visual ETL and data pipeline builder" width="320">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand-assets/readme-banner-dark.svg">
+    <img src="brand-assets/readme-banner-light.svg" alt="Ciaren wordmark on a dotted canvas beside a small flow: File Input feeds Filter Rows and Group By, which feed a Python node" width="800">
+  </picture>
 </p>
 
-<h3 align="center">
-  Describe a data or ML pipeline in plain language. Review the flow Ciaren proposes, edit it on the canvas, run it locally and export pandas or Polars code.
-</h3>
+<h3 align="center">Pipelines you can see. Code you can keep.</h3>
 
 <p align="center">
-  Open-source, local-first visual ETL for Python. The AI flow assistant (bring your own provider API key) drafts complete flows: inputs, cleaning, joins, reshaping, charts, and ML training, cross-validation and evaluation.<br>
-  Nothing is saved until you approve it, and you can edit every node by hand at any time. Building manually needs no API key.
+  Open-source visual ETL on your machine. Wire the flow, run it on pandas or Polars, export the Python.<br>
+  The optional Flow assistant uses your own provider key, and nothing is saved until you approve it.
 </p>
 
 <p align="center">

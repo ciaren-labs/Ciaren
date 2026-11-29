@@ -10,6 +10,7 @@ in a schema the planner already received.
 
 import difflib
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
@@ -104,7 +105,7 @@ _WORDING: tuple[tuple[DiagnosisKind, str], ...] = (
     (
         "missing_column",
         r"unable to find column|columnnotfound|not in index|keyerror|column .*not found|no column named"
-        r"|are in the \[columns\]|^'[^']+'$",
+        r"|are in the \[columns\]|^''$",
     ),
     (
         "date_parse",
@@ -126,6 +127,9 @@ _WORDING: tuple[tuple[DiagnosisKind, str], ...] = (
 )
 _PATTERNS = tuple((kind, re.compile(pattern)) for kind, pattern in _WORDING)
 _MISSING = next(p for kind, p in _PATTERNS if kind == "missing_column")
+# Quoted literals in an error are often row values; they are removed before matching.
+# Backticks stay: Polars writes type names in them.
+_LITERALS = re.compile(r"([\"'])[^\"'\n]*\1")
 _JOIN_TYPES = re.compile(r"merge on .* columns|datatypes of join keys|join keys|dtype|does not match")
 # Overlapping, so "['b']" inside a quoted pandas message still yields b.
 _QUOTED = re.compile(r"(?=([\"'`])([^\"'`\n]{1,255})\1)")
@@ -139,6 +143,24 @@ def type_label(node_type: str) -> str:
     return _TYPE_LABELS.get(node_type, "Plugin node")
 
 
+def visible(name: str) -> str:
+    """``name`` without control, format, private-use or surrogate characters, such as
+    invisible Unicode tags, capped to the length the card shows."""
+    return "".join(c for c in name if unicodedata.category(c) not in ("Cc", "Cf", "Co", "Cs"))[:NAME]
+
+
+def _config(node: Graph) -> Graph:
+    data = node.get("data")
+    config = data.get("config") if isinstance(data, dict) else None
+    return config if isinstance(config, dict) else {}
+
+
+def _label(node: Graph) -> str | None:
+    data = node.get("data")
+    label = data.get("label") if isinstance(data, dict) else None
+    return label if isinstance(label, str) and label else None
+
+
 @dataclass
 class Diagnosis:
     kind: DiagnosisKind
@@ -150,8 +172,10 @@ class Diagnosis:
     missing: str | None = None
     columns: list[str] = field(default_factory=list)
     closest: str | None = None
-    #: A step that replaces the generic one, e.g. a version to update to.
+    #: A step added after the generic one, e.g. a version to update to.
     alternative: str | None = None
+    #: The label and both column names are shown exactly, so a request may quote them.
+    exact: bool = False
 
     @property
     def group(self) -> str:
@@ -230,7 +254,13 @@ class Diagnosis:
 
     def fix(self) -> Suggestion | None:
         """A Build request that changes only the failing node's column."""
-        if not (self.kind == "missing_column" and self.missing and self.closest and self.node_index is not None):
+        if not (
+            self.exact
+            and self.kind == "missing_column"
+            and self.missing
+            and self.closest
+            and self.node_index is not None
+        ):
             return None
         kind = type_label(self.node_type or "")
         return Suggestion(
@@ -245,9 +275,9 @@ class Diagnosis:
 
 def _config_columns(node: Graph) -> list[str]:
     """Column names the node's settings reference, per its column fields."""
-    cfg = node.get("data", {}).get("config") or {}
+    cfg = _config(node)
     found: list[str] = []
-    for name, shape in (column_fields(node["type"]) if node["type"] in MODELS else {}).items():
+    for name, shape in (column_fields(node["type"]) if node.get("type") in MODELS else {}).items():
         value = cfg.get(name)
         if shape == "column_keys" and isinstance(value, dict):
             found += [k for k in value if isinstance(k, str)]
@@ -269,7 +299,7 @@ def _missing(raw: str, node: Graph, columns: list[str]) -> str | None:
     if configured:
         return configured[0]
     # Expressions name columns inside free text: accept a quoted name only as a whole word there.
-    texts = _strings(node.get("data", {}).get("config") or {})
+    texts = _strings(_config(node))
     return next((q for q in quoted if any(re.search(rf"(?<!\w){re.escape(q)}(?!\w)", t) for t in texts)), None)
 
 
@@ -295,12 +325,15 @@ def closest(name: str, columns: list[str]) -> str | None:
     return contains[0] if len(contains) == 1 else None
 
 
-async def _version_step(db: AsyncSession, project: str, inputs: list[Graph], column: str) -> str | None:
-    """When the input's other version has the column: update to latest, or pin the last version that had it."""
+async def _version_step(
+    db: AsyncSession, project: str, inputs: list[Graph], read: dict[str, int], column: str
+) -> str | None:
+    """When the version the run read lacks the column and another version has it:
+    update to latest, or pin the newest version that has it."""
     for node in inputs:
-        cfg = node["data"]["config"]
+        cfg = _config(node)
         dataset, pinned = cfg.get("dataset_id"), cfg.get("dataset_version")
-        if not isinstance(dataset, str):
+        if not isinstance(dataset, str) or dataset not in read:
             continue
         rows = (
             await db.execute(
@@ -311,14 +344,26 @@ async def _version_step(db: AsyncSession, project: str, inputs: list[Graph], col
             )
         ).all()
         has = [n for n, schema in rows if any(isinstance(c, dict) and c.get("name") == column for c in schema or [])]
-        if not rows or not has:
+        if not rows or not has or read[dataset] in has:
             continue
-        name = node["data"].get("label") or type_label(node["type"])
-        latest = rows[0][0]
-        if isinstance(pinned, int) and pinned != latest and latest in has:
-            return f"Or select Update to latest on {name}: version {latest} has {column}."
-        if pinned is None or pinned == latest:
-            return f"Or pin {name} to version {has[0]}, which has {column}."
+        name, shown = visible(_label(node) or type_label(str(node.get("type")))), visible(column)
+        if isinstance(pinned, int) and has[0] == rows[0][0]:
+            return f"Or select Update to latest on {name}: version {has[0]} has {shown}."
+        return f"Or pin {name} to version {has[0]}, which has {shown}."
+    return None
+
+
+def _dropped_by(column: str, upstream: list[str], edges: list[Graph], by_id: dict[object, Graph]) -> str | None:
+    """The upstream node whose input had ``column`` and whose output did not."""
+
+    def outputs(node_id: object) -> list[object]:
+        columns = (by_id.get(node_id) or {}).get("columns")
+        return columns if isinstance(columns, list) else []
+
+    for node_id in upstream:
+        sources = [e.get("source") for e in edges if e.get("target") == node_id]
+        if column not in outputs(node_id) and any(column in outputs(s) for s in sources):
+            return node_id
     return None
 
 
@@ -337,7 +382,7 @@ def _ancestors(node_id: str, edges: list[Graph]) -> list[str]:
 async def diagnose(db: AsyncSession, project: str, run: FlowRun, nodes: list[Graph]) -> Diagnosis:
     """Classify the run's failure from its node results first, its error text second."""
     raw = run.error_message or ""
-    lowered = raw.lower()
+    lowered = _LITERALS.sub("''", raw.lower())
     ran = run.graph_snapshot_json if isinstance(run.graph_snapshot_json, dict) else {}
     ran_nodes = {n["id"]: n for n in ran.get("nodes") or [] if isinstance(n, dict) and isinstance(n.get("id"), str)}
     edges = [e for e in ran.get("edges") or [] if isinstance(e, dict)]
@@ -349,13 +394,13 @@ async def diagnose(db: AsyncSession, project: str, run: FlowRun, nodes: list[Gra
         index, node = current.get(node_id or "", (None, None))
         source = node or ran_nodes.get(node_id or "") or {}
         result = failed if failed and failed.get("node_id") == node_id else {}
-        label = (source.get("data") or {}).get("label") or result.get("label")
+        label = _label(source) or result.get("label")
         node_type = source.get("type") or result.get("type")
         return Diagnosis(
             kind,
             node_id if index is not None else None,
             node_type if isinstance(node_type, str) else None,
-            label[:NAME] if isinstance(label, str) else None,
+            visible(label) if isinstance(label, str) else None,
             index,
         )
 
@@ -364,11 +409,7 @@ async def diagnose(db: AsyncSession, project: str, run: FlowRun, nodes: list[Gra
         if pattern == "input_unavailable":
             # The stored error names the dataset id; match it against the canvas inputs.
             source = next(
-                (
-                    n["id"]
-                    for n in nodes
-                    if n["type"] in INPUTS and str(n["data"]["config"].get("dataset_id") or "\0") in raw
-                ),
+                (n["id"] for n in nodes if n["type"] in INPUTS and str(_config(n).get("dataset_id") or "\0") in raw),
                 None,
             )
             return located("input_unavailable", source)
@@ -392,11 +433,27 @@ async def diagnose(db: AsyncSession, project: str, run: FlowRun, nodes: list[Gra
     missing = _missing(raw, node, columns) if node and _MISSING.search(lowered) else None
     if missing is not None:
         match = closest(missing, columns)
-        inputs = [ran_nodes[i] for i in upstream if i in ran_nodes and ran_nodes[i].get("type") in INPUTS]
-        alternative = await _version_step(db, project, inputs, missing)
         found = located("missing_column", node_id)
-        found.missing, found.columns = missing[:NAME], [c[:NAME] for c in columns]
-        found.closest, found.alternative = (match[:NAME] if match else None), alternative
+        dropper = _dropped_by(missing, upstream, edges, by_id)
+        if dropper is not None:
+            # The input had the column; a step in between removed it, so no version helps.
+            step = located("missing_column", dropper)
+            kind = type_label(step.node_type or "")
+            found.alternative = f"{step.label or kind} ({kind}) before this step drops or renames {visible(missing)}."
+        else:
+            read = {
+                d["dataset_id"]: d["version_number"]
+                for d in run.input_datasets_json or []
+                if isinstance(d, dict)
+                and isinstance(d.get("dataset_id"), str)
+                and isinstance(d.get("version_number"), int)
+            }
+            inputs = [ran_nodes[i] for i in upstream if i in ran_nodes and ran_nodes[i].get("type") in INPUTS]
+            found.alternative = await _version_step(db, project, inputs, read, missing)
+        found.missing, found.columns = visible(missing), [visible(c) for c in columns]
+        found.closest = visible(match) if match else None
+        label = _label(current[node_id][1]) if node_id in current else None
+        found.exact = all(visible(n) == n for n in (missing, match or "", label or ""))
         return found
     if node_type == "join" and _JOIN_TYPES.search(lowered):
         return located("join_key_type", node_id)
