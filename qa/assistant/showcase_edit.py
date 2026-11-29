@@ -76,25 +76,21 @@ CUTS = {
         },
         "gif": True,
     },
+    # The stories of a take recorded by showcase_video.py, one scene mark per beat.
     "build": {
+        **STORY,
         "title": "Build with the assistant",
-        "headline": ("Describe a flow.", "Review it.", "Run it."),
-        "poster": ("proposal", 1),
-        "scenes": (
-            "Describe the flow",
-            "Review before you apply",
-            "Change it in a sentence",
-            "See what it cost",
-            "Undo any change",
-            "Run and check",
-        ),
+        "headline": ("Describe a flow.", "Review it.", "Apply it."),
+        "poster": ("end", 0),
+        "scenes": ("Ask", "Review", "Apply", "Run it"),
         "gif": True,
     },
     "diagnose": {
+        **STORY,
         "title": "Diagnose and repair",
-        "headline": ("Ask why it failed.", "Fix it in a sentence."),
-        "poster": ("proposal", 0),
-        "scenes": ("Ask the guides", "Diagnose a failure", "Repair"),
+        "headline": ("See why it failed.", "Fix it in one click."),
+        "poster": ("diagnosis", 0),
+        "scenes": ("The run fails", "Diagnose", "Fix", "Run passes"),
         "gif": False,
     },
 }
@@ -251,7 +247,10 @@ def paced(durations, events, pace):
             for e in events
             if "caption" in e and not any(a <= e["frame"] < b for a, b in dropped)
         )
-        for (frame, text), (following, _) in zip(kept, kept[1:]):
+        # A caption reads until the next caption or scene mark, whichever comes first.
+        bounds = sorted({f for f, _ in kept} | {e["frame"] for e in events if "mark" in e} | {len(durations)})
+        for frame, text in kept:
+            following = next(f for f in bounds if f > frame)
             short = least + per_word * len(text.split()) - sum(durations[frame:following])
             durations[last_shown(following)] += max(0.0, short)
     return dropped
@@ -620,12 +619,14 @@ class Editor:
 
     def walk(self, frame, t, offset, zoom, info):
         """Walk a highlight through a proposal's journaled map nodes in order, one at a time,
-        across the callout that holds the map."""
+        across the callout that holds the map: the first one still on screen when the nodes were
+        journaled, which is usually the one that starts right after."""
         for at, rects in self.take.walks:
-            callout = next((c for c in self.take.callouts if c["t0"] <= at < c["t1"]), None)
+            callout = next((c for c in self.take.callouts if c["t1"] > at), None)
             if callout and rects:
-                step = max(0.3, (callout["t1"] - at - 0.6) / len(rects))
-                self.highlight(frame, t, offset, zoom, info, "walk", [(at + 0.3, rects)], step, step)
+                begin = max(at, callout["t0"])
+                step = max(0.3, (callout["t1"] - begin - 0.6) / len(rects))
+                self.highlight(frame, t, offset, zoom, info, "walk", [(begin + 0.3, rects)], step, step)
 
     def highlight(self, frame, t, offset, zoom, info, key, groups, stagger, life):
         """Ring each journaled rect of ``groups`` in turn, ``stagger`` s apart for ``life`` s,
@@ -797,7 +798,7 @@ def render(raw, out, font=None, cut=None):
             ["python showcase_edit.py edit", str(raw), "<new folder>", font or "", f"--cut {cut}" if cut else ""]
         ).strip(),
     }
-    (out / "edit-params.json").write_text(json.dumps(params, indent=2) + "\n")
+    (out / "edit-params.json").write_text(json.dumps(params, indent=2, default=sorted) + "\n")
     full = out / "showcase-full.mp4"
     # fmt: off
     encoder = subprocess.Popen(

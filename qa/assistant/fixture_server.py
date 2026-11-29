@@ -152,7 +152,7 @@ def _showcase_ops(request):
             chart = next(ref for ref, kind in nodes.items() if kind == "chartBar")
             ops.append({"op": "update_config", "node": chart, "set": {"title": "Revenue"}})
         return ops
-    if "Sort" in question:
+    if "Sort" in question and canvas["nodes"]:
         output = next(ref for ref, kind in nodes.items() if kind == "fileOutput")
         source = next(e[0] for e in canvas["edges"] if e[2] == output)
         return [
@@ -174,6 +174,7 @@ def _showcase_ops(request):
             "groupByAggregate",
             {"group_by": ["region", "order_month"], "aggregations": {"revenue": "sum"}},
         ),
+        *([("ranked", "sortRows", {"columns": ["revenue"], "ascending": False})] if "sort" in question.lower() else []),
         ("chart", "chartBar", {"title": "Revenue by region", "x": "region", "y": "revenue", "aggregate": "sum"}),
         ("output", "fileOutput", {"dataset_name": "revenue_by_region_month"}),
     ]

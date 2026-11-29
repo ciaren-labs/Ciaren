@@ -16,8 +16,27 @@ import showcase_edit as edit
 from PIL import Image
 from walkthrough_checks import Failed
 
-# The scene marks of a real take, in order; each scene lasts two one-second frames.
-SCENES = [name for cut in ("build", "diagnose") for name in edit.CUTS[cut]["scenes"]]
+# Two cuts over the take's nine scenes, each two one-second frames, with the default effects.
+CUTS = {
+    "build": {
+        "headline": ("Describe a flow.", "Review it.", "Run it."),
+        "poster": ("proposal", 1),
+        "scenes": (
+            "Describe the flow",
+            "Review before you apply",
+            "Change it in a sentence",
+            "See what it cost",
+            "Undo any change",
+            "Run and check",
+        ),
+    },
+    "diagnose": {
+        "headline": ("Ask why it failed.", "Fix it in a sentence."),
+        "poster": ("proposal", 0),
+        "scenes": ("Ask the guides", "Diagnose a failure", "Repair"),
+    },
+}
+SCENES = [name for cut in ("build", "diagnose") for name in CUTS[cut]["scenes"]]
 COUNT = 2 * len(SCENES)
 
 
@@ -31,6 +50,7 @@ def box(x, y, width, height):
 
 PROMPT = box(960, 640, 300, 60)
 NODES = [box(50, 300, 100, 40), box(200, 320, 100, 40)]
+MAP = [box(980, 320, 40, 40), box(1060, 320, 40, 40)]
 
 
 def write_take(folder, stamps=tuple(float(i) for i in range(COUNT))):
@@ -48,6 +68,8 @@ def write_take(folder, stamps=tuple(float(i) for i in range(COUNT))):
         {"callout": "proposal", "start": 3, "end": 4, "zoom": 1.0, "box": panel, "box_end": panel},
         {"move": [110, 160, 300, 220], "frame": 4},
         {"nodes": NODES, "frame": 5},
+        # The map's nodes, journaled just before the callout that holds the map.
+        {"nodes": MAP, "kind": "map", "frame": 7},
         {"callout": "proposal", "start": 6, "end": 7, "zoom": 1.0, "box": panel, "box_end": panel},
         {
             "callout": "usage line",
@@ -112,8 +134,8 @@ class ArchivedTakeTests(unittest.TestCase):
             self.assertTrue(all(abs(a - b) <= 4 for a, b in zip(pixel, color(i))), (i, pixel))
 
     def test_each_cut_starts_at_its_first_mark_and_ends_at_the_next(self):
-        build = self.take(edit.CUTS["build"]["scenes"])
-        diagnose = self.take(edit.CUTS["diagnose"]["scenes"])
+        build = self.take(CUTS["build"]["scenes"])
+        diagnose = self.take(CUTS["diagnose"]["scenes"])
         self.assertEqual([t for t, _ in build.chapters], [0.0, 2.0, 4.0, 6.0, 8.0, 10.0])
         self.assertEqual(build.length, 12.0)
         self.assertEqual(diagnose.chapters, [(0.0, "Ask the guides"), (2.0, "Diagnose a failure"), (4.0, "Repair")])
@@ -154,7 +176,7 @@ class ArchivedTakeTests(unittest.TestCase):
         fonts = os.environ.get("CIAREN_SHOWCASE_FONT") or "C:/Windows/Fonts/segoeui.ttf"
         if not Path(fonts).is_file():
             self.skipTest("No UI font; set CIAREN_SHOWCASE_FONT.")
-        return edit.Editor(self.take(edit.CUTS[cut]["scenes"]), edit.Fonts(fonts), edit.CUTS[cut])
+        return edit.Editor(self.take(CUTS[cut]["scenes"]), edit.Fonts(fonts), CUTS[cut])
 
     def test_the_first_frame_is_the_poster_under_the_headline(self):
         for cut, poster in (("build", 6.5), ("diagnose", 2.5)):
@@ -180,9 +202,38 @@ class ArchivedTakeTests(unittest.TestCase):
         for ring, node in zip(pops, NODES):
             self.assertTrue(ring[0] < node["x"] and ring[2] > node["x"] + node["width"], (ring, node))
         self.assertNotIn("pops", editor.body(6.0)[1])
+        # One map node at a time, in order, across the usage callout that follows the journal.
+        first, second = editor.body(8.5)[1]["walk"], editor.body(9.3)[1]["walk"]
+        self.assertTrue(len(first) == len(second) == 1 and first[0][0] < 980 < second[0][0], (first, second))
         early, late = editor.body(8.1)[1]["count"], editor.body(9.5)[1]["count"]
         self.assertEqual(late, "1,234 tokens $0.0012")
         self.assertLess(int(early.split()[0].replace(",", "")), 1234)
+
+    def test_a_story_cut_paces_from_the_journal(self):
+        pace = {
+            "caption": (1.5, 0.3),
+            "after": {"prompt": 2.0},
+            "hold": {"usage line": 5.0},
+            "skip": {"proposal"},
+            "beats": [("Ask", "mark", SCENES[0]), ("Review", "caption", "Build ends")],
+        }
+        take = edit.Take(self.raw, CUTS["build"]["scenes"], pace)
+        self.addCleanup(take.master.close)
+        prompt, usage = take.callouts
+        self.assertEqual((prompt["callout"], prompt["t1"] - prompt["t0"]), ("prompt", 3.0))
+        self.assertEqual((usage["callout"], usage["t1"] - usage["t0"]), ("usage line", 5.0))
+        # The two holds push "Build ends" (frame 11) from 11 s to 16 s; it reads for 2.1 s before
+        # the next scene's mark.
+        self.assertEqual(take.chapters, [(0.0, "Ask"), (16.0, "Review")])
+        self.assertAlmostEqual(take.length, 18.1)
+        whole = edit.Take(self.raw, None, {"drop": [("Build ends", "Diagnose starts")]})
+        self.addCleanup(whole.master.close)
+        self.assertEqual((whole.length, whole.joins), (16.0, [11.0]))
+        self.assertNotIn("Build ends", [text for _, text in whole.captions])
+        read = edit.Take(self.raw, None, {"caption": (1.5, 0.3)})
+        self.addCleanup(read.master.close)
+        # "Build ends" has one second before the next mark but needs 2.1 s to read.
+        self.assertAlmostEqual(dict((text, t) for t, text in read.captions)["Diagnose starts"], 14.1)
 
     def test_a_kept_take_is_never_overwritten(self):
         with self.assertRaises(Failed):

@@ -1,4 +1,6 @@
-"""Record the Flow assistant showcase: build, review, change, run, repair, cite and undo.
+"""Record the Flow assistant showcase as two stories: ask for a whole flow, review its proposal
+in the chat, apply it and run it; then a renamed column fails the run, Diagnose names the node
+and column, one click scopes the fix to that node, and the run passes again.
 
 Simulated mode scripts the provider in fixture_server.py. Paid mode uses direct DeepSeek and
 checks every reply against the request; nothing in it is scripted.
@@ -16,29 +18,23 @@ from walkthrough_checks import Failed, check_profile, check_turn, require
 
 BUILD = (
     "Join orders and customers on customer_id. Keep completed orders from 2025. "
-    "Sum revenue by region and order_month, add a bar chart of revenue by region, "
-    "and write the result to a CSV."
+    "Sum revenue by region and order_month, sorted by revenue, highest first. "
+    "Add a bar chart of revenue by region and write the result to a CSV."
 )
 # A retry after an abstention or a limit names the nodes and settings explicitly.
 BUILD_EXPLICIT = (
     "Use two File Input nodes for orders and customers, a Join on customer_id, Filter Rows for "
     "status == completed and Filter Rows for order_year == 2025, a Group By Aggregate that sums "
-    "revenue by region and order_month, a Bar Chart of revenue by region and a File Output that writes a CSV."
+    "revenue by region and order_month, a Sort Rows by revenue descending, a Bar Chart of revenue "
+    "by region and a File Output that writes a CSV."
 )
+# Typed only when the fix that Diagnose writes changes more than the failing filter.
 REPAIR_EXPLICIT = "In the Filter that keeps completed orders, use order_status instead of status. Change no other node."
 RETRY = {"abstained", "needs_choice", "step_limit"}
-CHANGE = "Add a Sort Rows step right before the File Output that sorts by revenue, highest first."
-CHANGE_EXPLICIT = (
-    "Insert one Sort Rows node between the File Output and the node that feeds it. "
-    "Sort by the summed revenue column, descending. Change no other node."
-)
 #: The server's per-turn call limit: a turn may use this many provider calls.
 TURN_CALLS = 14
-REPAIR = (
-    "The orders export renamed status to order_status. Only change the filter that keeps completed orders: "
-    "use order_status instead of status. Leave every other node unchanged."
-)
-GUIDE = "Can I export this flow as Python code?"
+#: Typing delay per character, slow enough to read the request as it is typed.
+TYPING_MS = 35
 REGIONS = ("North", "South", "East", "West")
 # showcase_edit.py draws captions and the cursor from the journal; the raw take has neither.
 HIDE = """() => ['demo-caption', 'demo-cursor'].forEach(id => document.getElementById(id).style.display = 'none')"""
@@ -189,15 +185,12 @@ def _walkthrough(context, base, provider, model, out, stage, max_calls):
 
         targets = {
             "prompt": request,
-            "modes": panel.get_by_role("group", name="Task"),
             "proposal": panel.get_by_role("region", name="Proposed changes").last,
             "flow map": panel.locator(".assistant-map"),
             "apply": apply,
             "usage line": panel.get_by_test_id("assistant-usage").filter(has_not_text="This conversation"),
-            "conversation total": panel.get_by_test_id("assistant-usage").filter(has_text="This conversation"),
             "reply": panel.get_by_role("list", name="Conversation").get_by_role("listitem").last,
             "chart": page.locator(".react-flow__node-chartBar"),
-            "activity entry": panel.get_by_role("listitem").filter(has_text="1 new node"),
         }
 
         def scene(name):
@@ -229,8 +222,12 @@ def _walkthrough(context, base, provider, model, out, stage, max_calls):
                 share_names()
             click(request)
             with rec.callout("prompt", request, zoom=1.8):
-                request.press_sequentially(question, delay=14)
+                request.press_sequentially(question, delay=TYPING_MS)
                 page.wait_for_timeout(700)
+            return send(action)
+
+        def send(action):
+            """Send the request in the box with ``action`` and check the reply."""
             before = snapshot()
             with rec.fast_forward(0.8, "Thinking"):
                 with page.expect_response(
@@ -261,12 +258,16 @@ def _walkthrough(context, base, provider, model, out, stage, max_calls):
                 failed = accept(reply) is False if reply.get("proposal") else reply.get("reason") in RETRY
                 if not failed or prompt == prompts[-1]:
                     return reply
-                rec.reload()
-                page.evaluate(HIDE)
-                expect(assistant).to_be_visible()
-                if page.get_by_role("button", name="Collapse panel").count():
-                    page.get_by_role("button", name="Collapse panel").click()
-                rec.discard_since(attempt)
+                restart(attempt)
+
+        def restart(attempt):
+            """Reload for another attempt; the video leaves out every frame since ``attempt``."""
+            rec.reload()
+            page.evaluate(HIDE)
+            expect(assistant).to_be_visible()
+            if page.get_by_role("button", name="Collapse panel").count():
+                page.get_by_role("button", name="Collapse panel").click()
+            rec.discard_since(attempt)
 
         def open_panel():
             if not panel.count():
@@ -297,17 +298,6 @@ def _walkthrough(context, base, provider, model, out, stage, max_calls):
             require(result["status"] == expected, f"Run finished as {result['status']}, expected {expected}.")
             return result
 
-        cost_shown = []
-
-        def show_cost():
-            """The total appears once a conversation has two replies; a reload or navigation
-            starts a new conversation, so a retried scene can leave it out."""
-            total = targets["conversation total"]
-            if not cost_shown and total.count():
-                scene("See what it cost")
-                hold("conversation total", total, 2800, "Total usage for this conversation", zoom=2.4, text=True)
-                cost_shown.append(True)
-
         def hold(name, locator, ms, label=None, zoom=1.0, text=False):
             """Keep ``locator`` still for ``ms`` under a journaled highlight (and zoom); ``text``
             journals its text too."""
@@ -317,100 +307,44 @@ def _walkthrough(context, base, provider, model, out, stage, max_calls):
             with rec.callout(name, locator, zoom, text):
                 page.wait_for_timeout(ms)
 
-        scene("Describe the flow")
-        pause("Two CSV files and an empty flow", 1600)
-
         def build_setup():
             open_panel()
             panel.get_by_label("Input dataset", exact=True).select_option(orders["id"])
             panel.get_by_label("Right input for Join").select_option(customers["id"])
-            hold("modes", targets["modes"], 1300, "Pick a task, then describe the flow")
+            rec.caption("Ask for the whole flow in one request")
 
+        def show_chart(result, label):
+            charts = [r for r in result["node_results"] if r["type"] == "chartBar"]
+            require(charts, "The run produced no chart result.")
+            node = page.locator(f'.react-flow__node[data-id="{charts[0]["node_id"]}"]')
+            click(node)
+            hold("chart", node, 2600, label)
+
+        scene("Ask")
         built = retried((BUILD, BUILD_EXPLICIT, BUILD_EXPLICIT), build_setup)
         require(built.get("proposal"), "Build returned no proposal.")
         kinds = sorted(n["type"] for n in built["delta"]["added"])
         print("BUILD nodes:", kinds)
-        for kind in ("join", "groupByAggregate", "chartBar", "fileOutput"):
+        for kind in ("join", "groupByAggregate", "sortRows", "chartBar", "fileOutput"):
             require(kind in kinds, f"Build proposal has no {kind} node.")
         require(kinds.count("fileInput") == 2, "Build proposal does not read both CSVs.")
 
-        scene("Review before you apply")
+        scene("Review")
         review = panel.get_by_role("region", name="Proposed changes")
-        hold("proposal", review.last, 2200, "A proposal: nodes, settings and checks")
-        hold("flow map", targets["flow map"], 2600, "The flow map shows every step", zoom=2.0)
-        for _ in range(4):
-            review.evaluate("el => el.closest('[class*=overflow]').scrollBy({top: 260, behavior: 'smooth'})")
-            page.wait_for_timeout(900)
-        hold("usage line", targets["usage line"].last, 2600, "Each reply shows its token usage", zoom=2.4, text=True)
-        hold("apply", apply, 1300, "Nothing changes until you apply")
+        hold("proposal", review.last, 3000, "The assistant proposes the flow in the chat")
+        targets["flow map"].scroll_into_view_if_needed()
+        rec.nodes(panel.locator(".assistant-map g[transform]"), kind="map")
+        hold("flow map", targets["flow map"], 6000, "Every step of the flow, in order", zoom=2.0)
+        hold("apply", apply, 2500, "Nothing changes until you apply")
+
+        scene("Apply")
         save()
-        pause("Saved to the canvas", 1800)
+        pause("The flow is created on the canvas", 3000)
 
-        def change_setup():
-            open_panel()
-            rec.caption("Ask for one more step")
-
-        def sorts_before_output(reply):
-            """One Sort Rows node, by revenue descending, wired into the File Output."""
-            added = reply["delta"]["added"]
-            output = next(n["id"] for n in get(path)["graph_json"]["nodes"] if n["type"] == "fileOutput")
-            if [n["type"] for n in added] != ["sortRows"]:
-                return False
-            config = added[0]["data"]["config"]
-            wired = any(e["source"] == added[0]["id"] and e["target"] == output for e in reply["delta"]["connected"])
-            descending = config.get("ascending") in (False, [False])
-            ok = wired and descending and any("revenue" in c for c in config.get("columns") or [])
-            if not ok:
-                print("CHANGE DIAGNOSTIC", {"wired": wired, "descending": descending, "columns": config.get("columns")})
-            return ok
-
-        scene("Change it in a sentence")
-        changed = retried((CHANGE, CHANGE_EXPLICIT, CHANGE_EXPLICIT), change_setup, sorts_before_output)
-        require(changed.get("proposal"), "Change request returned no proposal.")
-        require(sorts_before_output(changed), "Change request did not add one sort before the output.")
-        hold(
-            "proposal",
-            panel.get_by_role("region", name="Proposed changes").last,
-            2400,
-            "Only the new Sort step is proposed",
-        )
-
-        show_cost()
-        save()
-
-        scene("Undo any change")
-        # Before any manual save: the editor's first save records the engine, and the
-        # reversal guard then reports the change as superseded.
-        click(panel.get_by_role("tab", name="Activity"))
-        entry = targets["activity entry"]
-        hold("activity entry", entry, 1600, "Activity lists every applied change")
-        click(entry.locator("summary"))
-        page.wait_for_timeout(1000)
-        click(entry.get_by_role("button", name="Preview reversal"))
-        confirm = page.get_by_role("button", name="Confirm reversal")
-        expect(confirm).to_be_visible()
-        hold("reversal", confirm, 2400, "Preview the reversal before you confirm")
-        before = snapshot()
-        click(panel.get_by_role("button", name="Cancel reversal"))
-        require(snapshot() == before, "A reversal preview changed the saved flow.")
-        click(panel.get_by_role("tab", name="Conversation"))
-        page.keyboard.press("Escape")
-        expect(panel).to_have_count(0)
-        # New nodes are placed beside their neighbours; tidy the canvas before running it.
-        rec.caption("Tidy the canvas and save")
-        click(page.get_by_role("button", name="Auto-arrange"))
-        click(page.get_by_role("button", name="Save", exact=True))
-        expect(page.get_by_text("Ready to run")).to_be_visible()
-        page.wait_for_timeout(600)
-
-        scene("Run and check")
-        rec.caption("Run the flow")
+        scene("Run it")
+        rec.caption("Run it")
         result = run_flow("success")
-        charts = [r for r in result["node_results"] if r["type"] == "chartBar"]
-        require(charts, "The run produced no chart result.")
-        node = page.locator(f'.react-flow__node[data-id="{charts[0]["node_id"]}"]')
-        click(node)
-        hold("chart", node, 2400, "The run passes and draws the chart")
+        show_chart(result, "The run passes and draws the chart")
         output = next(n for n in get(path)["graph_json"]["nodes"] if n["type"] == "fileOutput")
         click(page.locator(f'.react-flow__node[data-id="{output["id"]}"]'))
         with page.expect_download() as saved:
@@ -420,29 +354,8 @@ def _walkthrough(context, base, provider, model, out, stage, max_calls):
         except Failed:
             print("SORT DIAGNOSTIC", sort_structure(get(path)["graph_json"]))
             raise
-        pause("The CSV is sorted by revenue", 1200)
 
-        scene("Ask the guides")
-        page.go_back()
-        expect(assistant).to_be_visible()
-        open_panel()
-        click(panel.get_by_role("button", name="Guides", exact=True))
-        rec.caption("Ask how Ciaren works")
-        answer = turn(GUIDE, "Ask the guides")
-        citation = answer.get("citation", {}).get("url", "")
-        require(
-            re.fullmatch(r"https://github\.com/ciaren-labs/Ciaren/blob/[0-9a-f]{40}/docs/.+\.md#L\d+(-L\d+)?", citation)
-            is not None,
-            "Guide answer has no pinned citation.",
-        )
-        link = panel.locator("a").filter(has_text=answer["citation"]["title"]).first
-        expect(link).to_be_visible()
-        hold("citation", link, 2600, "The answer cites the guide it used", zoom=1.8)
-
-        page.keyboard.press("Escape")
-        expect(panel).to_have_count(0)
-
-        scene("Diagnose a failure")
+        scene("The run fails")
         # Navigate inside the app: a reload would drop the recording overlay.
         rec.caption("A new orders export renames a column")
         click(page.get_by_role("link", name="Datasets", exact=True))
@@ -473,15 +386,22 @@ def _walkthrough(context, base, provider, model, out, stage, max_calls):
             require(pinned["data"]["config"]["dataset_version"] == 2, "The flow does not read the new orders export.")
         rec.caption("Run it on the new export")
         run_flow("failed")
-        pause("The run fails", 2000)
+        pause("The run fails", 2500)
         page.go_back()
         expect(assistant).to_be_visible()
+
+        scene("Diagnose")
         open_panel()
         click(panel.get_by_role("button", name="Diagnose", exact=True))
         rec.caption("Ask why the run failed")
         diagnosis = turn("Why did the last run fail?", "Diagnose flow")
-        require(diagnosis.get("message") and "proposal" not in diagnosis, "Diagnose returned no advice.")
-        hold("diagnosis", targets["reply"], 2800, "Diagnose explains the failure")
+        found = diagnosis.get("diagnosis") or {}
+        require(
+            (found.get("missing_column"), found.get("closest_column")) == ("status", "order_status"),
+            "Diagnose did not name the missing status column and order_status.",
+        )
+        card = panel.get_by_role("article", name=re.compile(r"failed$")).last
+        hold("diagnosis", card, 6000, "It names the failing node and the missing column")
 
         def repair_setup():
             open_panel()
@@ -501,23 +421,28 @@ def _walkthrough(context, base, provider, model, out, stage, max_calls):
             print("REPAIR DIAGNOSTIC", {"added": [n["type"] for n in reply["delta"]["added"]], "changed": changed})
             return False
 
-        scene("Repair")
-        repair = retried((REPAIR, REPAIR_EXPLICIT, REPAIR_EXPLICIT), repair_setup, scoped)
+        scene("Fix")
+        attempt = len(rec.frames)
+        rec.caption("One click writes a fix for that node only")
+        click(card.get_by_role("button", name="Use order_status", exact=True))
+        expect(panel.get_by_role("button", name="Create proposal", exact=True)).to_be_visible()
+        expect(request).to_have_value(re.compile("order_status"))
+        hold("prompt", request, 3500, "One click writes a fix for that node only", zoom=1.8)
+        require(spent[0] + TURN_CALLS <= max_calls, f"The next turn could pass the {max_calls}-call cap.")
+        repair = send("Create proposal")
+        if not (repair.get("proposal") and scoped(repair)):
+            restart(attempt)
+            repair = retried((REPAIR_EXPLICIT, REPAIR_EXPLICIT), repair_setup, scoped)
         require(repair.get("proposal"), "Repair returned no proposal.")
         require(scoped(repair), "Repair changed the wrong scope.")
-        hold("proposal", panel.get_by_role("region", name="Proposed changes").last, 2200, "Only the filter changes")
-        show_cost()
+        hold("proposal", panel.get_by_role("region", name="Proposed changes").last, 3000, "Only the filter changes")
         save()
-        rec.caption("Run again")
-        result = run_flow("success")
-        chart = next(r for r in result["node_results"] if r["type"] == "chartBar")
-        node = page.locator(f'.react-flow__node[data-id="{chart["node_id"]}"]')
-        click(node)
-        hold("chart", node, 2600, "The run passes again")
 
-    if not cost_shown:
-        print("COST TOTAL not shown: every conversation had one reply.")
+        scene("Run passes")
+        rec.caption("Run it again")
+        show_chart(run_flow("success"), "The run passes again")
+
     entries = get(activity)["entries"]
-    require(len(entries) == 3, "Activity does not list the build, the change and the repair.")
-    print("PASS showcase: build, review, change, run, failed run, diagnosis, repair, cited guide, reversal preview")
+    require(len(entries) == 2, "Activity does not list the build and the repair.")
+    print("PASS showcase: build, review, apply, run, failed run, diagnosis, scoped fix, run passes")
     return rec.marks
