@@ -250,6 +250,28 @@
 .assistant-card > * {
   min-width: 0;
 }
+/* Flex summaries lose the native disclosure marker, so the panel draws one chevron for all. */
+.assistant-panel summary {
+  list-style: none;
+}
+.assistant-panel summary::-webkit-details-marker {
+  display: none;
+}
+.assistant-panel summary::after {
+  content: "";
+  flex-shrink: 0;
+  width: .375rem;
+  height: .375rem;
+  margin-left: .5rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: .7;
+  transform: translateY(-1px) rotate(-45deg);
+  transition: transform .15s;
+}
+.assistant-panel details[open] > summary::after {
+  transform: translateY(-2px) rotate(45deg);
+}
 .assistant-card--muted {
   border-left-color: hsl(var(--muted-foreground) / .5);
 }
@@ -507,7 +529,8 @@
     animation: none !important;
   }
   /* `*` does not match pseudo-elements, so the connector fill is listed here. */
-  .assistant-steps li::before {
+  .assistant-steps li::before,
+  .assistant-panel summary::after {
     transition: none;
   }
   .assistant-panel * {

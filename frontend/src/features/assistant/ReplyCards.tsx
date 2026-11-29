@@ -449,20 +449,17 @@ export function GuidanceCard({
       {!!reply.suggestions?.length && (
         <div className="flex flex-wrap gap-2">
           {reply.suggestions.map((s, i) =>
+            // Links and actions share one button shape, so a row of them lines up.
             s.action === "open_docs" ? (
-              <a
-                key={i}
-                href={docsUrl(s.target)}
-                target="_blank"
-                rel="noreferrer"
-                className="assistant-chip inline-flex items-center"
-              >
-                {s.label}
-              </a>
+              <Button key={i} asChild size="sm" variant="outline">
+                <a href={docsUrl(s.target)} target="_blank" rel="noreferrer">
+                  {s.label}
+                </a>
+              </Button>
             ) : s.action === "enable_ml" ? (
-              <Link key={i} to="/settings" className="assistant-chip inline-flex items-center">
-                {s.label}
-              </Link>
+              <Button key={i} asChild size="sm" variant="outline">
+                <Link to="/settings">{s.label}</Link>
+              </Button>
             ) : (
               <Button
                 key={i}
@@ -557,13 +554,35 @@ export function AnswerCard({ turn }: { turn: Turn }) {
   );
 }
 
-export function StatusCard({ turn }: { turn: Turn }) {
+/** A cancelled or failed request; the latest one offers to send it again or edit it first. */
+export function StatusCard({
+  turn,
+  busy,
+  retry,
+  edit,
+}: {
+  turn: Turn;
+  busy: boolean;
+  retry?: () => void;
+  edit?: () => void;
+}) {
+  const actions = retry && edit && (
+    <div className="grid auto-cols-fr grid-flow-col gap-2">
+      <Button size="sm" variant="outline" disabled={busy} onClick={retry}>
+        Retry
+      </Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={edit}>
+        Edit request
+      </Button>
+    </div>
+  );
   if (turn.state === "cancelled")
     return (
       <Card turn={turn} tone="muted" icon={<Ban aria-hidden className="size-4" />} title="Request cancelled">
         <p className="text-sm text-muted-foreground">
           The canvas is unchanged. A provider can still bill work it already started.
         </p>
+        {actions}
       </Card>
     );
   return (
@@ -576,6 +595,7 @@ export function StatusCard({ turn }: { turn: Turn }) {
       <p role="alert" className="text-sm">
         {turn.error}
       </p>
+      {actions}
     </Card>
   );
 }

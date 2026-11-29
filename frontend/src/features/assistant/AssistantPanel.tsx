@@ -627,8 +627,8 @@ export function AssistantPanel({
         dockHost ? "h-full" : "fixed inset-y-0 right-0 z-40 shadow-xl",
       )}
     >
-      <div className="assistant-mast flex items-center gap-3 px-4 py-3">
-        <span className="assistant-mast__mark grid size-9 shrink-0 place-items-center rounded-xl">
+      <div className="assistant-mast flex items-center gap-3 px-4 py-2">
+        <span className="assistant-mast__mark grid size-8 shrink-0 place-items-center rounded-xl">
           <AssistantMark className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -661,13 +661,13 @@ export function AssistantPanel({
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
         <TabsList
           aria-label="Assistant sections"
-          className="mx-4 my-3 grid h-10 shrink-0 grid-cols-2"
+          className="mx-4 my-2 grid shrink-0 grid-cols-2"
         >
-          <TabsTrigger value="conversation" disabled={reversing} className="min-h-8 motion-reduce:transition-none">
+          <TabsTrigger value="conversation" disabled={reversing} className="min-h-7 motion-reduce:transition-none">
             <MessageSquare aria-hidden className="mr-2 size-4" />
             Conversation
           </TabsTrigger>
-          <TabsTrigger value="activity" disabled={pending || applying} className="min-h-8 motion-reduce:transition-none">
+          <TabsTrigger value="activity" disabled={pending || applying} className="min-h-7 motion-reduce:transition-none">
             <History aria-hidden className="mr-2 size-4" />
             Activity
           </TabsTrigger>
@@ -793,7 +793,15 @@ export function AssistantPanel({
                         }}
                       />
                     ) : turn.state !== "reply" ? (
-                      <StatusCard turn={turn} />
+                      <StatusCard
+                        turn={turn}
+                        busy={busy}
+                        // Only the latest request offers a next step; older ones are history.
+                        {...(turn === turns[turns.length - 1] && {
+                          retry: () => void generate(turn.question, turn.mode, turn.inputs),
+                          edit: () => edit(turn),
+                        })}
+                      />
                     ) : turn.reply?.proposal && turn.reply.delta ? (
                       <ProposalCard
                         turn={turn}

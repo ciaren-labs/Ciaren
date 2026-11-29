@@ -514,6 +514,24 @@ describe("conflicts and unsaved canvas (F3)", () => {
     expect(screen.getByText("Stale revision.")).toBeInTheDocument();
   });
 
+  it("offers Retry and Edit request on the latest failed or cancelled request only", async () => {
+    let n = 0;
+    routes["POST /api/assistant/flows/f1/turn"] = () =>
+      ++n === 1 ? conflict({ detail: "Stale revision." }) : new Promise(() => {});
+    setup();
+    await ask("Keep 100 rows");
+    const failed = (await screen.findByRole("heading", { name: "Request failed" })).closest("article")!;
+    fireEvent.click(within(failed).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(turns()).toHaveLength(2));
+    expect(turns()[1].body?.question).toBe("Keep 100 rows");
+    // The older failure is history now; only the newest request offers actions.
+    expect(within(failed).queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel request" }));
+    const cancelled = screen.getByRole("heading", { name: "Request cancelled" }).closest("article")!;
+    fireEvent.click(within(cancelled).getByRole("button", { name: "Edit request" }));
+    expect(screen.getByRole("textbox", { name: "Request" })).toHaveValue("Keep 100 rows");
+  });
+
   it("keeps a server unsaved_changes conflict out of the conversation", async () => {
     routes["POST /api/assistant/flows/f1/turn"] = () =>
       conflict({ detail: "Save the canvas first.", reason: "unsaved_changes" });
