@@ -8,6 +8,7 @@ import type { GraphJson } from "@/features/flows/types";
 import { useFlowEditorStore } from "@/stores/flowEditorStore";
 import { AssistantPanel } from "../AssistantPanel";
 import { Activity } from "../Activity";
+import { Thinking } from "../ReplyCards";
 
 type Call = { method: string; path: string; body: Record<string, unknown> | undefined };
 type Handler = (call: Call) => unknown;
@@ -183,6 +184,30 @@ describe("docked assistant panel (AC-U1)", () => {
     expect(opener).toHaveFocus();
   });
 
+  it("keeps the composer compact without dropping its hints", async () => {
+    const height = vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(96);
+    setup({ graph: { nodes: [], edges: [] } as never });
+    const { panel, textarea } = await openPanel();
+    // The shortcut is announced on the field instead of a footer hint that truncated.
+    expect(textarea).toHaveAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter");
+    expect(within(panel).queryByText(/Ctrl\+Enter/)).not.toBeInTheDocument();
+    expect(within(panel).getByText("deepseek-chat")).toBeInTheDocument();
+    // The request field grows with its text up to a cap, then scrolls.
+    fireEvent.change(textarea, { target: { value: "Keep 100 rows" } });
+    expect(textarea.style.height).toBe("96px");
+    height.mockReturnValue(900);
+    fireEvent.change(textarea, { target: { value: "Keep 100 rows, sorted by amount" } });
+    expect(textarea.style.height).toBe("160px");
+    height.mockRestore();
+    fireEvent.change(screen.getByLabelText("Input dataset"), { target: { value: "d1" } });
+    const right = screen.getByLabelText("Right input for Join");
+    expect(right).not.toHaveAccessibleDescription();
+    fireEvent.change(right, { target: { value: "d2" } });
+    expect(right).toHaveAccessibleDescription(
+      "The first dataset is the left input. A left Join keeps every row from it.",
+    );
+  });
+
   it("keeps an in-flight request alive when the panel closes", async () => {
     const pending = deferred<unknown>();
     routes["POST /api/assistant/flows/f1/turn"] = () => pending.promise;
@@ -239,8 +264,9 @@ describe("proposal card (AC-U3, AC-U6)", () => {
     expect(screen.getByText("1 new node · 1 updated setting · 1 connection")).toBeInTheDocument();
     expect(screen.getByText("Proposal ready: 1 new node, 1 updated setting, 1 connection")).toBeInTheDocument();
     expect(screen.getByText(/Expires in 3:00/)).toBeInTheDocument();
-    for (const name of ["Apply and save", "Discard", "Edit request", "Regenerate"])
-      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    const actions = within(screen.getByRole("group", { name: "Proposal actions" })).getAllByRole("button");
+    expect(actions.map((b) => b.textContent)).toEqual(["Apply and save", "Regenerate", "Edit request", "Discard"]);
+    for (const action of actions) expect(action).toBeEnabled();
   });
 
   it("uses the server expiry and turns Apply into Regenerate when expired", async () => {
@@ -670,6 +696,28 @@ describe("request lifecycle (AC-U6)", () => {
     expect(screen.getByText(/Request cancelled/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+  });
+});
+
+describe("progress steps", () => {
+  const state = (li: HTMLElement) =>
+    li.getAttribute("aria-current") === "step" ? "active" : /done/.test(li.textContent ?? "") ? "done" : "pending";
+
+  it("marks finished, current and pending steps in one progress list", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Thinking mode="build" cancel={() => {}} cancelRef={() => {}} />);
+      const steps = () =>
+        within(screen.getByRole("list", { name: "Assistant progress" })).getAllByRole("listitem");
+      expect(steps().map(state)).toEqual(["active", "pending", "pending"]);
+      act(() => void vi.advanceTimersByTime(2600));
+      expect(steps().map(state)).toEqual(["done", "active", "pending"]);
+      act(() => void vi.advanceTimersByTime(4000));
+      expect(steps().map(state)).toEqual(["done", "done", "active"]);
+      expect(screen.getByRole("button", { name: "Cancel request" })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

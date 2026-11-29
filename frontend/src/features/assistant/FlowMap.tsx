@@ -21,6 +21,12 @@ const captions: Record<string, string> = {
   dropNulls: "Drop nulls",
 };
 
+// Each caption gets its column minus a gutter, so neighbours never touch.
+const COLUMN = 84;
+const CAPTION = 76;
+// Room for the icon and a two-line caption.
+const ROW = 68;
+
 /**
  * A compact wiring diagram of the changed nodes and their immediate neighbours.
  * Removed nodes keep their old connections, drawn dashed, so the map shows what goes away.
@@ -63,9 +69,8 @@ export function FlowMap({ base, delta }: { base: GraphJson; delta: Delta }) {
   const columns: GraphNode[][] = [];
   for (const n of nodes) (columns[levels.get(n.id)!] ??= []).push(n);
   const rows = Math.max(...columns.map((c) => c.length));
-  // Drawn at 1:1 so captions keep their 11px size; wide maps scroll instead of shrinking.
-  const height = rows * 64 + 8;
-  const width = columns.length * 88;
+  const height = (rows - 1) * ROW + 68;
+  const width = columns.length * COLUMN;
   const coords = new Map(
     columns.flatMap((col, i) =>
       col.map(
@@ -73,8 +78,8 @@ export function FlowMap({ base, delta }: { base: GraphJson; delta: Delta }) {
           [
             n.id,
             {
-              x: 44 + i * 88,
-              y: height / 2 - 8 + (j - (col.length - 1) / 2) * 64,
+              x: COLUMN / 2 + i * COLUMN,
+              y: 20 + ((rows - 1) / 2 + j - (col.length - 1) / 2) * ROW,
             },
           ] as const,
       ),
@@ -85,11 +90,11 @@ export function FlowMap({ base, delta }: { base: GraphJson; delta: Delta }) {
       aria-hidden="true"
       className="assistant-map overflow-x-auto rounded-xl border border-border px-3 py-3"
     >
+      {/* Shrinks to fit the card down to 85%; a longer flow scrolls inside the map. */}
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        width={width}
-        height={height}
-        className="mx-auto block shrink-0"
+        style={{ width, minWidth: width * 0.85 }}
+        className="mx-auto block h-auto max-w-full"
         fill="none"
       >
         {edges.map((e) => {
@@ -150,16 +155,15 @@ export function FlowMap({ base, delta }: { base: GraphJson; delta: Delta }) {
                 strokeDasharray={removed.has(n.id) ? "4 3" : undefined}
               />
               <Icon x="-9" y="-9" width="18" height="18" strokeWidth="1.9" />
-              <text
-                x="0"
-                y="31"
-                textAnchor="middle"
-                fill="hsl(var(--foreground))"
-                fontSize="11"
-                fontWeight="600"
-              >
-                {caption}
-              </text>
+              <foreignObject x={-CAPTION / 2} y="20" width={CAPTION} height="28">
+                <div
+                  data-map-label
+                  title={caption}
+                  className="line-clamp-2 break-words text-center text-[11px] font-semibold leading-[13px] text-foreground"
+                >
+                  {caption}
+                </div>
+              </foreignObject>
             </g>
           );
         })}

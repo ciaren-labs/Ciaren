@@ -77,9 +77,10 @@ function Card({
   );
 }
 
+// Short enough for one row in the 22rem dock; "Checking" matches the trace's "Checked the flow".
 const STEPS: Record<Mode, string[]> = {
-  build: ["Reading schema", "Planning", "Validating"],
-  diagnose: ["Reading schema", "Planning", "Validating"],
+  build: ["Reading schema", "Planning", "Checking"],
+  diagnose: ["Reading schema", "Planning", "Checking"],
   docs: ["Searching guides", "Writing answer"],
 };
 
@@ -110,8 +111,11 @@ export function Thinking({
             aria-current={i === step ? "step" : undefined}
             data-done={i < step || undefined}
           >
-            <span aria-hidden className="assistant-steps__dot" />
-            {label}
+            <span aria-hidden className="assistant-steps__dot">
+              {i < step && <Check className="size-2.5" strokeWidth={3.5} />}
+            </span>
+            <span className="truncate">{label}</span>
+            {i < step && <span className="sr-only">, done</span>}
           </li>
         ))}
       </ol>
@@ -194,6 +198,26 @@ export function ProposalCard({
     : expired
       ? "Proposal expired"
       : `Expires in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const statusLine = (
+    <p
+      className={cn(
+        "flex min-w-0 items-center gap-1.5 text-xs font-medium",
+        expired ? "font-semibold text-foreground" : "text-muted-foreground",
+      )}
+    >
+      {turn.outcome === "applied" ? (
+        <Check aria-hidden className="size-3.5 shrink-0 text-success" />
+      ) : (
+        <Clock aria-hidden className={cn("size-3.5 shrink-0", expired && "text-warning")} />
+      )}
+      <span aria-live={expired ? "polite" : "off"}>{status}</span>
+    </p>
+  );
+  const regenerateButton = (
+    <Button size="sm" variant={expired ? "default" : "outline"} disabled={busy} onClick={regenerate}>
+      Regenerate
+    </Button>
+  );
   return (
     <article
       aria-labelledby={headingId(turn)}
@@ -253,28 +277,19 @@ export function ProposalCard({
         </details>
       )}
       {!!reply.usage?.calls && <UsageLine usage={reply.usage} />}
-      <p
-        className={cn(
-          "flex items-center gap-1.5 text-xs font-medium",
-          expired ? "font-semibold text-foreground" : "text-muted-foreground",
-        )}
-      >
-        {turn.outcome === "applied" ? (
-          <Check aria-hidden className="size-3.5 text-success" />
-        ) : (
-          <Clock aria-hidden className={cn("size-3.5", expired && "text-warning")} />
-        )}
-        <span aria-live={expired ? "polite" : "off"}>{status}</span>
-      </p>
-      {live && (
+      {live ? (
         <>
           {disabled && (
             <p className="text-xs text-muted-foreground">
               This flow is disabled. Re-enable it to apply the proposal.
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            {!expired && (
+          {/* The primary action spans the card; the rest share even columns, so the
+              buttons line up at both dock widths. */}
+          <div role="group" aria-label="Proposal actions" className="grid gap-2">
+            {expired ? (
+              regenerateButton
+            ) : (
               <Button
                 size="sm"
                 disabled={busy || disabled}
@@ -285,22 +300,28 @@ export function ProposalCard({
                 Apply and save
               </Button>
             )}
-            <Button
-              size="sm"
-              variant={expired ? "default" : "outline"}
-              disabled={busy}
-              onClick={regenerate}
-            >
-              Regenerate
-            </Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={edit}>
-              Edit request
-            </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={discard}>
-              Discard
-            </Button>
+            <div className="grid auto-cols-fr grid-flow-col gap-2">
+              {!expired && regenerateButton}
+              <Button size="sm" variant="outline" disabled={busy} onClick={edit}>
+                Edit request
+              </Button>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              {statusLine}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+                disabled={busy}
+                onClick={discard}
+              >
+                Discard
+              </Button>
+            </div>
           </div>
         </>
+      ) : (
+        statusLine
       )}
     </article>
   );
