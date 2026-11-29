@@ -359,6 +359,17 @@ file):
 }
 ```
 
+## Related Projects
+
+Other open-source projects by the same author:
+
+- [scikit-link](https://github.com/rodrigo-arenas/scikit-link): machine learning on
+  multiple related tables with the scikit-learn API.
+- [Sklearn-genetic-opt](https://github.com/rodrigo-arenas/Sklearn-genetic-opt):
+  hyperparameter tuning and feature selection for scikit-learn.
+- [pyworkforce](https://github.com/rodrigo-arenas/pyworkforce): queuing,
+  scheduling, rostering and optimization tools for workforce management.
+
 ## Project Status
 
 - Latest release: `0.5.0` (first public release was `0.1.0`); see the
