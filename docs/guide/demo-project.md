@@ -159,7 +159,7 @@ meeting at a **Join**.
   ]'
 />
 
-![Customer Orders Join canvas: two input branches meeting at a join node, followed by calculatedColumn and csvOutput](/screenshots/editor-node-selected.png)
+![Customer Orders Join canvas: two input branches meeting at a join node, followed by calculatedColumn and fileOutput](/screenshots/editor-node-selected.png)
 
 ### Customer branch
 

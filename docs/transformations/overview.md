@@ -13,10 +13,6 @@ Output, SQL Output and Storage Output). Each node maps to one clear dataframe
 operation and contributes to the exported Python, in the **pandas**, **polars**,
 or **lazy polars** version.
 
-Flows saved with the older single-format file nodes (CSV, Excel, Parquet, JSON
-and Text inputs; CSV, Excel and Parquet outputs) still open and run. File Input
-and File Output replace them, so they no longer appear in the palette.
-
 This page is the map. **Each node also has its own reference page** with use
 cases, full configuration, generated code, and tips. Follow the links below or
 use the sidebar.
@@ -31,7 +27,7 @@ Each node's `type` (shown on its page) is the value stored in the flow graph at
 ::: tip Flow assistant
 Describe a step to the [flow assistant](/guide/flow-assistant) and it can add and
 configure most built-in nodes for you. It never writes Python Transform, SQL or
-Storage input/output nodes, legacy single-format outputs, Train Forecaster or
+Storage input/output nodes, Train Forecaster or
 plugin nodes, so add those in the editor. Expression nodes (Filter by Expression,
 Calculated Column, Assert Expression) are highlighted for your review.
 :::

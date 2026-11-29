@@ -28,11 +28,6 @@ Ciaren now uses one uploaded-file input node with a format selector:
 | `fileInput` | `json` / `jsonl` | JSON array/records or JSON Lines |
 | `fileInput` | `text` | Plain text, one row per line → single `text` column |
 
-Legacy `csvInput`, `excelInput`, `parquetInput`, `jsonInput`, and `textInput`
-nodes still run in existing flows, but new flows should use **File Input**. The
-[flow assistant](/guide/flow-assistant) also adds only File Input and leaves
-existing legacy inputs as they are.
-
 ## Use cases
 
 - Start a pipeline from a CSV, Excel, Parquet, JSON, or plain-text file you uploaded.

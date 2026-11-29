@@ -71,8 +71,7 @@ Nodes stay distinguishable on the canvas while harmonising with the brand. Each
 category has a badge / card / ring / text / dot theme in
 `frontend/src/lib/nodeVisuals.ts`. There are 9 categories and 72 palette nodes (66
 transformation nodes, including the 8 chart nodes, plus 3 input and 3 output
-file/SQL/storage nodes). Eight legacy single-format file nodes stay registered
-so older flows open, but the palette hides them:
+file/SQL/storage nodes):
 
 | Category | Hue | Example nodes |
 | --- | --- | --- |

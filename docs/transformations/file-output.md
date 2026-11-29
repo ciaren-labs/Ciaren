@@ -40,14 +40,6 @@ it is also registered as a dataset you can preview, download, or feed into
 another flow; with a blank name the file is still written but no dataset is
 registered.
 
-::: tip Legacy outputs
-Flows built before the consolidation may still contain the old `csvOutput` /
-`excelOutput` / `parquetOutput` nodes. They keep working, but new flows use the
-unified **File Output** node (the old ones are hidden from the palette). The
-[flow assistant](/guide/flow-assistant) adds only File Output, never the legacy
-nodes.
-:::
-
 ## Generated Python code
 
 These separate flows read `source.csv` and write `result` with the selected format

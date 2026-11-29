@@ -32,6 +32,15 @@ database upgrade is needed.
   assistant made 7 to 9 provider calls with 41k to 55k input tokens, down from
   18 calls and 121k.
 
+### Removed
+
+- **Single-format file nodes.** The hidden `csvInput`, `excelInput`,
+  `parquetInput`, `jsonInput`, `textInput`, `csvOutput`, `excelOutput` and
+  `parquetOutput` nodes are gone; **File Input** and **File Output** cover the
+  same formats. A saved flow that still contains one opens, but validation
+  names the node and points to its replacement, so it no longer runs or
+  exports until you swap it.
+
 ### Fixed
 
 - **Assistant changes stay reversible after an editor save.** The editor writes
