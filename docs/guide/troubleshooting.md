@@ -133,8 +133,9 @@ same request is repeated; wait a moment and send it again.
 Diagnose explains the latest failed run of the flow. When a run succeeded but
 the result is wrong, such as rows missing after a Join, describe the change you
 want in **Build** instead. Diagnose proposes a fix only for an inner Join that
-drops left rows and for simple cleaning flows. For other failures it gives
-advice and asks for a manual edit.
+drops left rows and for simple cleaning flows. For other failures it names the
+failing node and the next step. When a column is missing, **Use** *column* fills
+in a Build request for that node.
 
 ## Upload rejected as too large
 

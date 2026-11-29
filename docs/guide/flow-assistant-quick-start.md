@@ -81,6 +81,6 @@ On a flow that already has nodes, keep **Build** selected and describe the chang
 - **Missing dataset.** Check that the flow and CSV belong to the same project. Reopen the proposal if the input version has changed.
 - **Save your changes first.** The assistant works from the saved flow. Choose **Save and send**, or save the canvas and send the request again.
 - **Successful run with missing rows.** Try the [two-input Join repair walkthrough](flow-assistant.md#walkthrough-recover-a-missing-order). In Build, ask to keep the unmatched left rows, inspect the Join mode before saving, then run again to verify the output.
-- **Run failed.** Choose **Diagnose** to look at the latest failed run. Diagnose proposes fixes only for a few cases, so describe a larger repair in Build.
+- **Run failed.** Choose **Diagnose** to look at the latest failed run. It names the failing node and the next step. For a renamed column, **Use** *column* fills in a Build request that changes only that node. Describe a larger repair in Build.
 - **This model cannot edit flows.** The selected model has no tool calling. Choose a tool-calling model in **Connections**.
 - **Using your own agent.** Start with the [read-only Python SDK example](external-agent.md) for the node catalog.
