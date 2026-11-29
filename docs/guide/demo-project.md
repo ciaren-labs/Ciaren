@@ -6,67 +6,66 @@ search: demo project sample data tutorial example flows customers orders product
 
 # Demo Project & Tutorials
 
-**For:** anyone who finished a [quick start](/guide/quick-start) or learns best
-from working examples. **You get:** four guided tutorials on flows that are
-already in your Demo project, from a linear cleanup to a three-input sales mart.
+Four guided tutorials on flows that are already in your Demo project, from a
+linear cleanup to a three-input sales mart. Do a [quick start](/guide/quick-start)
+first if you have not built a flow yet.
 
 The built-in **Demo** project contains **11 sample datasets** and **18 example
-flows**. Open each tutorial flow, preview every step, and tweak it. The other
+flows**. Open each tutorial flow, preview every step, and change it. The other
 14 flows cover more cleaning and data-quality patterns plus ML work (PCA,
-clustering, feature selection, regression, cross-validation, and more) on
-datasets like `house_prices.csv` and `iris.csv`.
+clustering, feature selection, regression, cross-validation) on datasets such
+as `house_prices.csv` and `iris.csv`. Those two datasets and the nine ML flows
+exist only while ML is enabled (the default); without ML you get 9 datasets and
+9 flows.
 
 ## Where the demo comes from
 
-The Demo project is created automatically the **first time the server starts**
-on a fresh database. You don't run anything — open the app and it's there under
-**Projects → Demo** (the emerald one).
+Ciaren creates the Demo project the **first time the server starts** on a
+fresh database. Open **Projects → Demo** (the emerald one); there is nothing to
+run.
 
-The data is generated from a fixed random seed, so **every install gets the
-exact same rows**. That's what makes these tutorials reproducible: the numbers
-you see are the numbers described here.
+The data comes from a fixed random seed, so every install gets the same rows
+and the numbers in these tutorials match what you see.
 
 ::: tip Don't want it?
-Skip seeding with `ciaren serve --no-demo`, or set
-`CIAREN_SEED_DEMO=false`. Seeding is also idempotent — once the Demo project
-exists it's never recreated, so deleting it keeps it gone.
+Skip seeding with `ciaren serve --no-demo`, or set `CIAREN_SEED_DEMO=false`.
+Seeding runs once: after the Demo project exists it is not recreated, so
+deleting it keeps it gone.
 :::
 
 ## The sample datasets
 
-The four datasets used by the tutorials below are CSVs and intentionally
-**messy** — they have nulls, outliers, duplicates, inconsistent casing, and
-dates stored as text — so the example flows have something realistic to clean.
-(The Demo project ships 11 datasets in total; the other seven —
-`house_prices.csv`, `iris.csv`, `regional_actuals.csv`, `regional_targets.csv`,
-`survey_responses.csv`, `web_events.csv`, and `leads.csv` — feed the newer
-ML-focused and data-quality flows mentioned above.)
+The four datasets used by the tutorials are CSVs and deliberately **messy**:
+nulls, outliers, duplicates, inconsistent casing, and dates stored as text.
+The other seven (`house_prices.csv`, `iris.csv`, `regional_actuals.csv`,
+`regional_targets.csv`, `survey_responses.csv`, `web_events.csv`, `leads.csv`)
+feed the ML and data-quality flows.
 
 | Dataset | Rows | Columns | What's messy |
 | --------- | ------ | --------- | -------------- |
 | `customers.csv` | 60 | `id, name, email, signup_date, country, age` | `signup_date` is **text**; `country` casing is inconsistent (`usa`/`USA`/`Usa`, `canada`/`CANADA`, `uk`/`UK`); `age` has nulls and two absurd outliers (199, 0) |
 | `orders.csv` | 123 | `order_id, customer_id, order_date, amount, status` | `order_date` is **text**; `amount` has two huge outliers; **3 duplicate rows** |
 | `products.csv` | 12 | `product_id, category, price, rating` | `price` has nulls |
-| `order_items.csv` | ~one–two per order | `order_id, product_id, quantity, unit_price` | the link table joining orders to products |
+| `order_items.csv` | 180 | `order_id, product_id, quantity, unit_price` | the link table joining orders to products |
 
 ::: tip See the mess for yourself
-Open any dataset, or drop a **File Input** node (File type: CSV) and hit **Run preview**. Switch
-the preview to **Chart → Histogram** on `amount` to *see* the outliers, or to
-**Profile** to spot the null counts. (Charts use a sample — see
-[Visualizations](./visualizations.md).)
+Open any dataset, or drop a **File Input** node (File type: CSV) and click
+**Run preview**. Switch the preview to **Chart → Histogram** on `amount` to see
+the outliers, or to **Profile** to spot the null counts. Charts use a sample;
+see [Visualizations](./visualizations.md).
 :::
 
 ![Flows list showing the Demo project's flows, from the House Prices models to the Full Sales Mart](/screenshots/flows.png)
 
 ---
 
-## Tutorial 1 — Clean Customers (linear)
+## Tutorial 1: Clean Customers (linear)
 
 **Flow:** *Clean Customers* · **Goal:** turn the raw customer list into a tidy
-table — fill missing ages, normalize country casing, and make the signup date a
+table: fill missing ages, normalize country casing, and make the signup date a
 real date.
 
-This is the simplest shape: a straight line from input to output.
+A straight line from input to output.
 
 <FlowPipeline
   :nodes='[
@@ -79,11 +78,11 @@ This is the simplest shape: a straight line from input to output.
 />
 
 1. **File Input** (File type: CSV) → `customers.csv`.
-2. **Fill Nulls** — column `age`, strategy **median**. (Some ages are blank;
+2. **Fill Nulls**: column `age`, strategy **median**. (Some ages are blank;
    median is robust to those 199/0 outliers.)
-3. **String Transform** — column `country`, operation **upper**. Now `usa`,
+3. **String Transform**: column `country`, operation **upper**. Now `usa`,
    `USA`, and `Usa` all become `USA`.
-4. **Parse Dates** — column `signup_date`, errors **coerce**. Text like
+4. **Parse Dates**: column `signup_date`, errors **coerce**. Text like
    `2022-06-14` becomes an actual date you can sort and extract parts from.
 5. **File Output**.
 
@@ -92,11 +91,11 @@ change one step at a time. Select **String Transform** and you'll see `country`
 collapse to a handful of clean values.
 
 **Try it:** add a **Group By Aggregate** after step 3 (group by `country`,
-count `id`) to see customers per country — proof the casing fix worked.
+count `id`) to see customers per country, proof the casing fix worked.
 
 ---
 
-## Tutorial 2 — Order Revenue by Month (dates + aggregation)
+## Tutorial 2: Order Revenue by Month (dates + aggregation)
 
 **Flow:** *Order Revenue by Month* · **Goal:** total completed revenue per
 month, in chronological order.
@@ -116,13 +115,13 @@ This adds date-part extraction and grouping.
 />
 
 1. **File Input** → `orders.csv`.
-2. **Parse Dates** — column `order_date` (it's text).
-3. **Extract Date Parts** — column `order_date`, parts **year**, **month**.
+2. **Parse Dates**: column `order_date` (it's text).
+3. **Extract Date Parts**: column `order_date`, parts **year**, **month**.
    This adds `order_date_year` and `order_date_month` columns.
-4. **Filter Rows** — keep `status == completed`.
-5. **Group By Aggregate** — group by `order_date_year`, `order_date_month`;
+4. **Filter Rows**: keep `status == completed`.
+5. **Group By Aggregate**: group by `order_date_year`, `order_date_month`;
    aggregate `amount` with **sum**.
-6. **Sort Rows** — by `order_date_year`, `order_date_month` ascending.
+6. **Sort Rows**: by `order_date_year`, `order_date_month` ascending.
 7. **File Output**.
 
 **Follow along:** preview after **Extract Date Parts** to see the new
@@ -133,7 +132,7 @@ year/month columns, then after **Group By Aggregate** to see one row per month.
 
 ---
 
-## Tutorial 3 — Customer Orders Join (two inputs)
+## Tutorial 3: Customer Orders Join (two inputs)
 
 **Flow:** *Customer Orders Join* · **Goal:** clean customers and orders
 *independently*, then join them and compute a discounted amount.
@@ -152,52 +151,51 @@ meeting at a **Join**.
     {"type":"clean","label":"Remove Duplicates"},
     {"type":"clean","label":"Remove Outliers","detail":"IQR drop"}
   ]'
-  :join='{"label":"Join","detail":"on customer_id — inner"}'
+  :join='{"label":"Join","detail":"on customer_id, inner"}'
   :after='[
     {"type":"transform","label":"Calculated Column","detail":"net_amount = amount × 0.9"},
     {"type":"output","label":"File Output"}
   ]'
 />
 
-![Customer Orders Join canvas — two input branches meeting at a join node, followed by calculatedColumn and csvOutput](/screenshots/editor-node-selected.png)
+![Customer Orders Join canvas: two input branches meeting at a join node, followed by calculatedColumn and fileOutput](/screenshots/editor-node-selected.png)
 
 ### Customer branch
 
 1. **File Input** → `customers.csv`.
-2. **Fill Nulls** — `age`, median.
-3. **String Transform** — `country`, upper.
+2. **Fill Nulls**: `age`, median.
+3. **String Transform**: `country`, upper.
 
 ### Orders branch
 
 1. **File Input** → `orders.csv`.
-2. **Remove Duplicates** — keep **first** (drops those 3 dupe rows).
-3. **Remove Outliers** — column `amount`, method **IQR**, action **drop**
+2. **Remove Duplicates**: keep **first** (drops those 3 dupe rows).
+3. **Remove Outliers**: column `amount`, method **IQR**, action **drop**
    (removes 4 rows: the 99999.99 and 88888.88 outliers plus two orders of
    278.58 and 291.04 that sit just above the IQR fence; 120 rows become 116).
 
 ### Join & finalize
 
-1. **Join** — left input = customers, right input = orders; `left_on = id`,
+1. **Join**: left input = customers, right input = orders; `left_on = id`,
    `right_on = customer_id`, how **inner**.
-2. **Calculated Column** — `net_amount = amount * 0.9`.
+2. **Calculated Column**: `net_amount = amount * 0.9`.
 3. **File Output**.
 
-**Follow along:** preview the **Remove Outliers** node — the row count drops as
+**Follow along:** preview the **Remove Outliers** node: the row count drops as
 the outliers leave. Preview the **Join** to see customer columns sitting next to
 their orders.
 
-**Why two branches?** Each side needs different cleaning. Independent branches
-keep that logic readable, and the Join's **left**/**right** handles make the
-join direction explicit.
+**Why two branches?** Each side needs different cleaning, and the Join's
+**left** and **right** handles make the join direction explicit.
 
 ---
 
-## Tutorial 4 — Full Sales Mart (three inputs)
+## Tutorial 4: Full Sales Mart (three inputs)
 
 **Flow:** *Full Sales Mart* · **Goal:** build a per-category revenue table from
 three datasets, then label each category by revenue tier.
 
-This is the most complex flow — three inputs and two chained joins.
+The largest tutorial: three inputs and two chained joins.
 
 <FlowPipeline
   :nodes='[
@@ -216,29 +214,29 @@ This is the most complex flow — three inputs and two chained joins.
 ### Order items branch
 
 1. **File Input** → `order_items.csv`.
-2. **Calculated Column** — `line_total = quantity * unit_price`.
+2. **Calculated Column**: `line_total = quantity * unit_price`.
 
 ### Products branch
 
 1. **File Input** → `products.csv`.
-2. **Fill Nulls** — `price`, strategy **mean**.
+2. **Fill Nulls**: `price`, strategy **mean**.
 
 ### First join
 
-1. **Join** — items (left) + products (right) on `product_id`, how **left**.
+1. **Join**: items (left) + products (right) on `product_id`, how **left**.
 
 ### Orders branch
 
 1. **File Input** → `orders.csv`.
-2. **Remove Duplicates** — keep first.
+2. **Remove Duplicates**: keep first.
 
 ### Second join + aggregate + label
 
-1. **Join** — (items+products) (left) + orders (right) on `order_id`, how
+1. **Join**: (items+products) (left) + orders (right) on `order_id`, how
    **left**.
-2. **Group By Aggregate** — group by `category`; `line_total` **sum**,
+2. **Group By Aggregate**: group by `category`; `line_total` **sum**,
    `order_id` **count**.
-3. **Conditional Column** — `revenue_tier`: `line_total >= 5000` → **high**,
+3. **Conditional Column**: `revenue_tier`: `line_total >= 5000` → **high**,
    `>= 1000` → **medium**, else **low**.
 4. **File Output**.
 
@@ -262,17 +260,14 @@ and save**, then edit anything you want to change by hand.
 
 ## Next steps
 
-You have finished the start path. Pick what fits your next task:
-
-- **Learn the editor** — the [Interface Tour](./interface.md) covers every panel.
-- **Follow an end-to-end example** — start with
+- **Learn the editor**: the [Interface Tour](./interface.md) covers every panel.
+- **Follow an end-to-end example**: start with
   [Sales Analysis](/examples/sales-analysis).
-- **Look up a node** — the [Transformations reference](../transformations/overview.md)
+- **Look up a node**: the [Transformations reference](../transformations/overview.md)
   documents every node these flows use.
-- **Read the generated code** — run a flow and open its
-  [exported Python code](./engines.md#code-export-pandas-polars-and-lazy-polars);
-  the demo flows make readable, educational examples.
-- **Describe a flow instead** — the [AI quick start](./flow-assistant-quick-start.md)
+- **Read the generated code**: open a flow's
+  [exported Python code](./engines.md#code-export-pandas-polars-and-lazy-polars).
+- **Describe a flow instead**: the [AI quick start](./flow-assistant-quick-start.md)
   shows how to have the assistant draft one for you to review.
-- **Try the ML flows** — open **Projects → Demo → Flows** and read the
+- **Try the ML flows**: open **Projects → Demo → Flows** and read the
   [ML Quick Start](./ml-quickstart.md) for the concepts they use.

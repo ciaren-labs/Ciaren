@@ -6,20 +6,16 @@ search: sdk python client ciaren-client trigger run stream logs async httpx
 
 # Python SDK
 
-`ciaren-client` is a thin Python package that wraps the Ciaren REST API
-with a friendly interface. It installs independently from the full Ciaren
-application, ships both a synchronous (`Ciaren`) and an async (`AsyncCiaren`)
-client, and depends only on `httpx`.
+`ciaren-client` is a thin Python wrapper around the Ciaren REST API. It installs
+separately from the Ciaren application, provides a synchronous client (`Ciaren`)
+and an async client (`AsyncCiaren`), and depends only on `httpx`. The package is
+typed (it ships `py.typed`) and licensed under Apache-2.0. The current version
+is `0.5.0`; breaking changes are listed in the changelog.
 
-Current version: `0.4.0`. Breaking changes are listed in the changelog.
-The package is typed and ships
-`py.typed` for editors and type checkers. The SDK is licensed under
-Apache-2.0.
-
-For a read-only catalog function you can expose to your own agent, follow [Connect your own agent to Ciaren](external-agent.md).
-The SDK does not wrap the [Flow assistant](flow-assistant.md) endpoints, which belong
-to the editor. To build a flow without the editor, create it with `create_flow` from
-a graph you have written or exported.
+The SDK does not wrap the [Flow assistant](flow-assistant.md) endpoints, which
+belong to the editor. To build a flow without the editor, call `create_flow`
+with a graph you wrote or exported. To expose a read-only node catalog to your
+own agent, see [Connect your own agent to Ciaren](external-agent.md).
 
 ## Installation
 
@@ -52,7 +48,7 @@ print(run["status"])  # "success" or "failed"
 (`list_flows`, `get_run`, etc.) work without a secret.
 :::
 
-## Sync client — `Ciaren`
+## Sync client: `Ciaren`
 
 ```python
 from ciaren_client import Ciaren
@@ -67,8 +63,8 @@ client = Ciaren(
 
 ::: info API token for network-exposed servers
 Ciaren is unauthenticated by default (local-first). If the server sets
-`CIAREN_API_TOKEN` — recommended whenever it's reachable outside loopback,
-e.g. the Docker image or behind a reverse proxy — every `/api/*` request
+`CIAREN_API_TOKEN` (recommended whenever it's reachable outside loopback,
+e.g. the Docker image or behind a reverse proxy), every `/api/*` request
 except `trigger()` must carry it, or the server returns `401`. Pass it as
 `api_token` and the client sends `Authorization: Bearer <token>` on every
 request. See [Advanced setup](/guide/advanced-setup) and
@@ -145,8 +141,12 @@ result = client.migrate_flow_document(document_json)
 `GET /api/runs`. `started_after` and `started_before` accept either a
 `datetime` or an ISO 8601 string.
 
+`create_run` also accepts `input_dataset_id`, `timeout_seconds` and
+`parameters` (see [Flow Parameters](./parameters.md)). `download_run_output`
+returns the bytes of a node's output file, or saves it when you pass a path.
+
 ```python
-run = client.create_run("flow-id", engine="polars")
+run = client.create_run("flow-id", engine="polars", parameters={"keep": 100})
 output = client.download_run_output(run["id"], "node-id")
 ```
 
@@ -176,7 +176,7 @@ new run with a new id.
 new_run = client.retry_run("run-id")
 ```
 
-`cancel_run` requests cancellation of a running run — cooperatively at the
+`cancel_run` requests cancellation of a running run, cooperatively at the
 next node boundary, or by abandoning the worker in process mode.
 
 ```python
@@ -233,7 +233,7 @@ connection = client.create_connection(
 
 `list_settings`, `update_setting`, and `reset_setting` back the Settings
 page's allowlisted runtime configuration (unknown keys and secrets are not
-readable or writable through this API — see [Settings API](/api/settings)).
+readable or writable through this API; see [Settings API](/api/settings)).
 
 ```python
 settings = client.list_settings()
@@ -299,7 +299,7 @@ for entry in client.stream_logs("run-id"):
     print(f"[{entry['level']}] {entry['message']}")
 ```
 
-## Async client — `AsyncCiaren`
+## Async client: `AsyncCiaren`
 
 ```python
 from ciaren_client import AsyncCiaren
@@ -380,7 +380,7 @@ except httpx.HTTPStatusError as e:
 
 ## See also
 
-- [Webhook Trigger](/guide/webhook) — server-side setup for `trigger()`
-- [REST API](/api/rest-api) — endpoint overview behind the SDK
-- [REST API: Runs](/api/runs) — the underlying run endpoints
-- [Scheduling](/guide/scheduling) — cron-based automation without a caller
+- [Webhook Trigger](/guide/webhook): server-side setup for `trigger()`
+- [REST API](/api/rest-api): endpoint overview behind the SDK
+- [REST API: Runs](/api/runs): the underlying run endpoints
+- [Scheduling](/guide/scheduling): cron-based automation without a caller

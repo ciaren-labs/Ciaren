@@ -17,7 +17,7 @@ from httpx import AsyncClient
 
 VALID_PAYLOAD = {"name": "My Flow", "description": "A test flow"}
 GRAPH = {
-    "nodes": [{"id": "n1", "type": "csvInput", "position": {"x": 0, "y": 0}, "data": {}}],
+    "nodes": [{"id": "n1", "type": "fileInput", "position": {"x": 0, "y": 0}, "data": {}}],
     "edges": [],
 }
 
@@ -101,7 +101,7 @@ async def test_create_flow_with_nested_graph_json(client: AsyncClient) -> None:
         "nodes": [
             {
                 "id": "n1",
-                "type": "csvInput",
+                "type": "fileInput",
                 "position": {"x": 100, "y": 200},
                 "data": {"label": "Input", "config": {"dataset_id": "ds_abc"}},
             }

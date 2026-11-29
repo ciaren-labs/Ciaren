@@ -4,7 +4,7 @@ search: filter expression query boolean multi condition and or keep rows
 description: Filter Ciaren rows with boolean expressions combining columns, comparisons and arithmetic. Compare exact pandas and eager Polars exports.
 ---
 
-# Filter by expression — `filterExpression`
+# Filter by expression: `filterExpression`
 
 Keep rows where a boolean expression evaluates to true. Unlike
 [Filter rows](./filter-rows.md) (one column, one operator), this handles several
@@ -46,7 +46,7 @@ Above the `expression` textarea, the config panel also has an optional
 **Build condition** mini-form: pick a column, an operator, and a value, then
 click **AND** or **OR** to append the resulting condition onto whatever is
 already in the expression. It's purely a convenience for constructing the
-expression string one piece at a time — it doesn't add any config of its own,
+expression string one piece at a time; it doesn't add any config of its own,
 and you can ignore it and type the expression by hand instead.
 
 ## Generated Python code

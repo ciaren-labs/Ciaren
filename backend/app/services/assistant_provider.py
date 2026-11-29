@@ -74,6 +74,10 @@ class ToolCall:
 class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
+    #: The part of ``input_tokens`` the provider read from its prompt cache.
+    cached_input_tokens: int = 0
+    #: The part of ``output_tokens`` spent on reasoning, when the provider reports it.
+    reasoning_tokens: int = 0
 
 
 @dataclass(frozen=True)
@@ -116,11 +120,19 @@ class Reservation:
     used: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+    cached_input_tokens: int = 0
+    reasoning_tokens: int = 0
     released: bool = field(default=False, repr=False)
 
     @property
     def usage(self) -> dict[str, int]:
-        return {"calls": self.used, "input_tokens": self.input_tokens, "output_tokens": self.output_tokens}
+        return {
+            "calls": self.used,
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "cached_input_tokens": self.cached_input_tokens,
+            "reasoning_tokens": self.reasoning_tokens,
+        }
 
     def take(self) -> None:
         _prune(monotonic())
@@ -133,6 +145,8 @@ class Reservation:
     def record(self, usage: Usage) -> None:
         self.input_tokens += usage.input_tokens
         self.output_tokens += usage.output_tokens
+        self.cached_input_tokens += usage.cached_input_tokens
+        self.reasoning_tokens += usage.reasoning_tokens
         _tokens.append((monotonic(), usage.input_tokens + usage.output_tokens))
 
     def release(self) -> None:
@@ -206,9 +220,24 @@ def _arguments(raw: Any) -> dict[str, Any] | None:
     return raw if isinstance(raw, dict) else None
 
 
-def _tokens_of(usage: Any, inputs: tuple[str, ...], output: str) -> Usage:
-    usage = usage if isinstance(usage, dict) else {}
-    return Usage(sum(int(usage.get(k) or 0) for k in inputs), int(usage.get(output) or 0))
+def _count(usage: Any, path: str) -> int:
+    """A token count at a dotted path of a usage object; 0 when absent or malformed."""
+    for key in path.split("."):
+        usage = usage.get(key) if isinstance(usage, dict) else None
+    return usage if isinstance(usage, int) and not isinstance(usage, bool) and usage > 0 else 0
+
+
+def _tokens_of(
+    usage: Any, inputs: tuple[str, ...], output: str, cached: tuple[str, ...] = (), reasoning: str | None = None
+) -> Usage:
+    """Totals from ``inputs`` and ``output``. ``cached`` lists alternative paths for the
+    same cache-read count (providers differ); the largest reported one wins."""
+    return Usage(
+        sum(_count(usage, k) for k in inputs),
+        _count(usage, output),
+        max((_count(usage, k) for k in cached), default=0),
+        _count(usage, reasoning) if reasoning else 0,
+    )
 
 
 _DROPPED_KEYWORDS = {"default", "title"}
@@ -311,7 +340,13 @@ class OpenAIResponses:
                 text.extend(p["text"] for p in item["content"] if p["type"] == "output_text")
             elif item["type"] == "function_call":
                 calls.append(ToolCall(item["call_id"], item["name"], _arguments(item["arguments"])))
-        usage = _tokens_of(envelope.get("usage"), ("input_tokens",), "output_tokens")
+        usage = _tokens_of(
+            envelope.get("usage"),
+            ("input_tokens",),
+            "output_tokens",
+            ("input_tokens_details.cached_tokens",),
+            "output_tokens_details.reasoning_tokens",
+        )
         return Step("".join(text) if text and not calls else None, calls, usage, output)
 
 
@@ -339,6 +374,10 @@ class AnthropicMessages:
             body["tools"] = [
                 {"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in tools
             ]
+            # A tool turn resends the same tools, system and transcript on every call; the
+            # automatic breakpoint lets each call read the previous prefix from the cache.
+            # One-shot structured calls have nothing to reuse and would pay the write premium.
+            body["cache_control"] = {"type": "ephemeral"}
         return body
 
     def parse(self, envelope: dict[str, Any]) -> Step:
@@ -354,6 +393,7 @@ class AnthropicMessages:
             envelope.get("usage"),
             ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"),
             "output_tokens",
+            ("cache_read_input_tokens",),
         )
         return Step(None if calls else text, calls, usage, content)
 
@@ -399,7 +439,14 @@ class ChatCompletions:
         message = choice["message"]
         if not isinstance(message, dict):
             raise ValueError("Incomplete completion")
-        usage = _tokens_of(envelope.get("usage"), ("prompt_tokens",), "completion_tokens")
+        usage = _tokens_of(
+            envelope.get("usage"),
+            ("prompt_tokens",),
+            "completion_tokens",
+            # DeepSeek reports prompt_cache_hit_tokens; OpenAI-compatible servers the details.
+            ("prompt_cache_hit_tokens", "prompt_tokens_details.cached_tokens"),
+            "completion_tokens_details.reasoning_tokens",
+        )
         if choice["finish_reason"] == "tool_calls":
             raw_calls = message.get("tool_calls")
             if not isinstance(raw_calls, list) or not raw_calls:
@@ -515,7 +562,22 @@ async def _guarded(call: Awaitable[T], incomplete: str) -> T:
         raise ValidationError(incomplete) from None
 
 
-async def complete(provider: Provider, instruction: str, data: dict[str, Any]) -> dict[str, Any]:
+def usage_of(usages: list[Usage]) -> dict[str, int]:
+    """What a list of provider calls spent, in the shape replies report."""
+    return {
+        "calls": len(usages),
+        "input_tokens": sum(u.input_tokens for u in usages),
+        "output_tokens": sum(u.output_tokens for u in usages),
+        "cached_input_tokens": sum(u.cached_input_tokens for u in usages),
+        "reasoning_tokens": sum(u.reasoning_tokens for u in usages),
+    }
+
+
+async def complete(
+    provider: Provider, instruction: str, data: dict[str, Any], spent: list[Usage] | None = None
+) -> dict[str, Any]:
+    """One structured call. Its usage counts toward the hourly token budget and, when
+    ``spent`` is given, is appended to it so the reply can report it."""
     model, effort = profile(provider)
     context = json.dumps(data, ensure_ascii=False, allow_nan=False)
     if len(context.encode()) > 16000:
@@ -532,6 +594,9 @@ async def complete(provider: Provider, instruction: str, data: dict[str, Any]) -
 
     async def call() -> dict[str, Any]:
         result = codec.parse(await _transport(provider, model, body, key))
+        _tokens.append((monotonic(), result.usage.input_tokens + result.usage.output_tokens))
+        if spent is not None:
+            spent.append(result.usage)
         if result.text is None or result.tool_calls:
             raise ValueError("Incomplete completion")
         decoded = json.loads(result.text)

@@ -47,7 +47,6 @@ from app.services.storage_resolver import materialize_storage_inputs, push_stora
 
 logger = logging.getLogger("ciaren.execution")
 
-_OUTPUT_TYPE_MAP = {"csvOutput": "csv", "excelOutput": "excel", "parquetOutput": "parquet"}
 # StrEnum members compare equal to their str value, so this works for `x in ...`
 # checks against the raw EXECUTION_MODE setting string.
 _EXECUTION_MODES = tuple(ExecutionMode)
@@ -89,11 +88,17 @@ def compute_node_drift(
         rows = result.get("rows") if result else None
         return rows if isinstance(rows, int) else None
 
+    def _ran(result: dict[str, Any]) -> bool:
+        # Results stored before node status was recorded have no "status" key.
+        return bool(result.get("status", "success") == "success")
+
     nodes: list[NodeDrift] = []
     for node_id, cur in cur_by_id.items():
         prev = prev_by_id.get(node_id)
         if prev is None:
             continue  # reported in nodes_added below
+        if not (_ran(prev) and _ran(cur)):
+            continue  # a node a failed run never reached has no schema to compare
         prev_cols = _cols(prev)
         cur_cols = _cols(cur)
         columns_added = sorted(cur_cols - prev_cols)
@@ -367,10 +372,9 @@ class ExecutionService:
                             dataset_name = (config.get("dataset_name") or "").strip()
                             if dataset_name:
                                 node_type = node.get("type", "")
-                                if node_type == FILE_OUTPUT_TYPE:
-                                    src_type = output_source_type(node_type, config)
-                                else:
-                                    src_type = _OUTPUT_TYPE_MAP.get(node_type, "csv")
+                                src_type = (
+                                    output_source_type(node_type, config) if node_type == FILE_OUTPUT_TYPE else "csv"
+                                )
                                 try:
                                     # Savepoint so a DB-level failure (e.g. an
                                     # IntegrityError while flushing the new dataset

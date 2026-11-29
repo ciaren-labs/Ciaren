@@ -4,7 +4,7 @@ search: rolling moving average window mean sum std time series smoothing
 description: Calculate Ciaren rolling aggregates over ordered row windows with optional groups and minimum samples. Compare generated pandas and Polars exports.
 ---
 
-# Rolling aggregate — `rollingAggregate`
+# Rolling aggregate: `rollingAggregate`
 
 Compute a moving aggregate (mean, sum, min, max, std, median) over a window of N
 rows, within an optional partition and order. Ideal for smoothing time series.
@@ -61,7 +61,7 @@ df_2 = _w.with_columns(pl.col('sales').rolling_mean(window_size=7).alias('sales_
 - Set **min periods** to 1 to get partial windows at the start; otherwise the
   first `window − 1` rows are null. Missing target values can keep later windows
   below that required number of non-null observations.
-- Always set **order by** for time series — otherwise the window follows input
+- Always set **order by** for time series; otherwise the window follows input
   order, which may not be chronological.
 
 ## See also

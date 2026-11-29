@@ -22,9 +22,9 @@ async def test_catalog_nodes_returns_specs(client):
     assert "fileInput" in by_id
     assert by_id["fileInput"]["inputs"] == []
     assert by_id["fileInput"]["default_config"] == {"dataset_id": "", "dataset_version": None, "format": "csv"}
-    assert "csvInput" in by_id
-    assert "csvOutput" in by_id
-    assert by_id["csvOutput"]["outputs"] == []
+    assert "fileInput" in by_id
+    assert "fileOutput" in by_id
+    assert by_id["fileOutput"]["outputs"] == []
 
 
 async def test_catalog_nodes_hides_ml_when_disabled(client):

@@ -5,7 +5,7 @@ search:
 description: "Pivot data from long to wide in Ciaren with aggregation for repeated keys. Understand output column order and compare pandas and eager Polars exports."
 ---
 
-# Pivot — `pivot`
+# Pivot: `pivot`
 
 Reshape long → wide.
 
@@ -45,7 +45,7 @@ columns, filling each cell by aggregating the `values` column for that row key.
 | `index`    | string \| string[] | Yes      | Row key(s)                                                                                                                                                               |
 | `columns`  | string             | Yes      | Column whose values become new columns                                                                                                                                   |
 | `values`   | string             | Yes      | Column to aggregate into the cells                                                                                                                                       |
-| `aggfunc`  | string             | No       | Aggregation (default `sum`): one of `sum`, `mean`, `min`, `max`, `median`, `first`, `last`, `count` — restricted to functions both the pandas and polars exports support |
+| `aggfunc`  | string             | No       | Aggregation (default `sum`): one of `sum`, `mean`, `min`, `max`, `median`, `first`, `last`, `count`, restricted to functions both the pandas and polars exports support |
 
 ## Generated Python code
 

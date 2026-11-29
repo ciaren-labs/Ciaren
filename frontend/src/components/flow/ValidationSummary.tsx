@@ -14,6 +14,16 @@ import {
 export function ValidationSummary({ validation }: { validation: FlowValidation }) {
   const { errors, warnings } = validation;
 
+  // An empty canvas is a starting point, not a mistake: running stays blocked,
+  // but the toolbar shows no red error count. The canvas hint says what to add.
+  if (errors.length === 1 && errors[0]?.code === "EMPTY") {
+    return (
+      <span className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground animate-fade-in">
+        Empty flow
+      </span>
+    );
+  }
+
   if (errors.length === 0 && warnings.length === 0) {
     return (
       <span className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 animate-fade-in">

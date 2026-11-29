@@ -32,6 +32,9 @@ MAX_CALLS = assistant_provider.MAX_CALLS
 MAX_TOOL_CALLS = 40
 WALL_SECONDS = 120.0
 TOOL_SECONDS = 15.0
+#: Share of a propose_edit's time limit kept free after its checks, so their own deadline
+#: fires before the tool's.
+CHECK_MARGIN = 0.1
 PARALLEL = 6
 MAX_INVALID = 3
 FIRST_MESSAGE_BYTES = 12 * 1024
@@ -53,12 +56,14 @@ description]. get_node_schema gives the settings of up to 6 types; use only thos
 in add_node "as". Columns are refs c0, c1, stable for the whole turn: a column keeps its ref \
 at every node and a new column gets a new one. In a node's settings use only columns of the \
 node feeding its input (get_dataset_schema for an input's dataset, propose_edit, validate or \
-preview for any node), also inside expressions such as "c0 * c1 > 10". Use real column names \
-only when names are shared.
+preview for any node), also inside expressions such as "c0 * c1 > 10". When names are \
+shared, tools list node columns by name: use those names, also in expressions.
 - propose_edit applies a whole batch of ops or none. add_node starts from the node's defaults. \
 Input nodes use fileInput with dataset_id as a dataset ref. Connect ports by id; most nodes \
 read "in" and write "out". A successful edit lists the output columns of the nodes it \
-touched. An edit may be incomplete; validate and finish need a complete flow with an output.
+touched. A successful edit is also validated: "validated" true means finish may follow \
+directly; otherwise its issues say what is still wrong. An edit may be incomplete; \
+validation and finish need a complete flow with an output.
 - validate runs every check plus a preview and lists each node's columns. Previews run on \
 placeholder rows with the real schema, so they check types and wiring, not values; data \
 checks run when the user runs the flow. Columns named after data values (one-hot, pivot) \
@@ -66,8 +71,8 @@ have no refs and are counted as value_named_columns; a later node uses them impl
 for example an ML node with empty feature_columns uses every column except the target.
 - preview and profile_columns describe one node or dataset.
 
-Finish rule: call validate after your last edit and call finish only when validate returned \
-ok. If the request cannot be met with these tools, call abstain. Never guess which ref is a \
+Finish rule: call finish only when your last edit returned validated true or a later \
+validate returned ok. If the request cannot be met with these tools, call abstain. Never guess which ref is a \
 column the user named: when names are not shared and types do not settle it, call ask_user \
 with the candidate dataset column refs as options; the user sees them by name. Use ask_user \
 for any other choice that settles the request, and abstain only when no option would. \
@@ -179,12 +184,14 @@ def first_message(
         [ids[e["source"]], e.get("sourceHandle") or "out", ids[e["target"]], e.get("targetHandle") or "in"]
         for e in work.graph["edges"]
     ]
+    # The catalog comes first: it is the same on every turn, so providers that cache by
+    # prefix reuse it across turns, not only across the calls of one turn.
     request: dict[str, Any] = {
+        "catalog": catalog.compact_catalog(),
         "question": question,
         "mode": mode,
         "canvas": {"nodes": nodes, "edges": edges},
         "datasets": sorted(ctx.datasets),
-        "catalog": catalog.compact_catalog(),
         "names_shared": ctx.share_names,
         "last_failure": failure or None,
     }
@@ -243,15 +250,40 @@ class _Turn:
         self.ctx.graph, self.ctx.refs = self.work.graph, self.work.refs
 
     async def propose(self, args: edit.ProposeEdit) -> dict[str, Any]:
+        started = monotonic()
         before = {n["id"]: n for n in self.work.graph["nodes"]}
         self.work, result = await edit.propose_edit(self.ctx, args, self.work)
         if result["ok"]:
             self.draft = self.work
             self.sync()
             changed = {n["id"] for n in self.work.graph["nodes"] if before.get(n["id"]) != n}
-            # The model needs these refs for its next edit; listing them saves a preview call.
-            result["columns"] = await verify.columns_of(self.ctx, self.work, changed)
+            # The edit is applied from here on: the checks get their own deadline inside the
+            # tool's, so running out of time reports an unvalidated edit, never a refused one.
+            deadline = TOOL_SECONDS * (1 - CHECK_MARGIN) - (monotonic() - started)
+            try:
+                async with asyncio.timeout(max(deadline, 0)):
+                    result |= await self._checked(changed)
+            except TimeoutError:
+                self.validated = None
+                issue = {"code": "limit", "message": "The edit was applied; checks ran out of time. Call validate."}
+                result |= {"validated": False, "issues": [issue], "columns": {}}
         return result
+
+    async def _checked(self, changed: set[str]) -> dict[str, Any]:
+        """Validating after each edit lets the model finish without a separate validate
+        call, which would resend the whole transcript once more."""
+        try:
+            checked = await self.validate(verify.Validate())
+        except ToolError as exc:
+            # The edit stands; the model sees the failure as when it calls validate.
+            checked = {"ok": False, "issues": [{"code": exc.code, "message": str(exc)}]}
+        if checked["ok"]:
+            refs = {self.work.ref_of(i) for i in changed}
+            columns = {r: v["columns"] for r, v in checked["nodes"].items() if r in refs}
+            return {"validated": True, "columns": columns}
+        # The model needs these refs for its next edit; listing them saves a preview call.
+        columns = await verify.columns_of(self.ctx, self.work, changed)
+        return {"validated": False, "issues": checked["issues"], "columns": columns}
 
     async def validate(self, args: verify.Validate) -> dict[str, Any]:
         result = await verify.validate(self.ctx, args, self.work)
@@ -317,7 +349,9 @@ TOOLS: dict[str, _Tool] = {
         True,
     ),
     # Ending tools are decided by the loop itself.
-    "finish": _Tool(Finish, "End the turn with a short summary. Requires a successful validate.", None, False, False),
+    "finish": _Tool(
+        Finish, "End the turn with a short summary. Requires the last edit to be validated.", None, False, False
+    ),
     "abstain": _Tool(Abstain, "End the turn without a proposal.", None, False, False),
     "ask_user": _Tool(
         AskUser, "End the turn with one question and 2-6 options the user picks from.", None, False, False

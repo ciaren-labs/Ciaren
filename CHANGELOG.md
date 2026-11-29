@@ -6,6 +6,66 @@ Ciaren follows the spirit of [Keep a Changelog](https://keepachangelog.com/)
 and uses semantic versioning. Until the first stable release (`1.0.0`),
 breaking changes may still happen between `0.x` releases.
 
+## [Unreleased]
+
+## [0.5.0] - 2026-11-29
+
+This release diagnoses failed runs on the Flow assistant panel, shows what each
+reply spends, lowers what a turn costs, and exports machine learning flows as
+plain scikit-learn code. It removes the hidden single-format file nodes. No
+database upgrade is needed.
+
+### Added
+
+- **Run diagnosis card.** Diagnose reads a failed run's stored node results,
+  names the failing node, the missing column and the closest match, and offers
+  a fix scoped to that step. Advice is limited to what the run actually read.
+
+- **Assistant usage shows cached and reasoning tokens.** Every reply, including
+  one that ends without a change, lists its provider calls, input tokens with
+  the part read from the provider's prompt cache, and output tokens with the
+  part spent on reasoning, when the provider reports them. The panel also shows
+  the total for the conversation.
+
+### Changed
+
+- **Exported ML code reads like hand-written scikit-learn.** A split, train and
+  predict flow exports as one `ColumnTransformer` and one `Pipeline`, with
+  names such as `df_train`, `df_test`, `features`, `model` and
+  `df_predictions`, and Polars exports convert to pandas once instead of at
+  every step. Results are unchanged.
+- **Assistant turns cost less.** A successful edit is validated on the spot, so
+  a turn can finish without a separate validation call; a wrong column is
+  refused with the columns the step can use; and the node catalog leads the
+  first message so prompt caches reuse it across turns. Anthropic tool turns
+  now request prompt caching. On a DeepSeek build, change and guide session the
+  assistant made 7 to 9 provider calls with 41k to 55k input tokens, down from
+  18 calls and 121k.
+
+### Removed
+
+- **Single-format file nodes.** The hidden `csvInput`, `excelInput`,
+  `parquetInput`, `jsonInput`, `textInput`, `csvOutput`, `excelOutput` and
+  `parquetOutput` nodes are gone; **File Input** and **File Output** cover the
+  same formats. A saved flow that still contains one opens, but validation
+  names the node and points to its replacement, so it no longer runs or
+  exports until you swap it.
+
+### Fixed
+
+- **A trained model gets its own variable in exported code.** When Train was
+  the only step reading its input, the export assigned the model to the
+  training frame's variable and then indexed it as a frame, so the script
+  failed.
+- **Run comparison skips nodes that did not run**, and an empty flow shows as
+  neutral instead of a red error count.
+- **Assistant changes stay reversible after an editor save.** The editor writes
+  the pandas engine into a flow that had none on its next save, which made every
+  earlier assistant change in **Assistant Activity** impossible to reverse.
+- **Guide answers, structural diagnoses and single-call plans report their
+  usage** and count toward the hourly token budget
+  (`CIAREN_ASSISTANT_TOKENS_PER_HOUR`), like agent turns.
+
 ## [0.4.0] - 2026-11-28
 
 This release adds the Flow assistant, which builds and repairs flows from a

@@ -148,7 +148,7 @@ async def _create_flow(client: AsyncClient, dataset_id: str) -> dict:
         "nodes": [
             {
                 "id": "in1",
-                "type": "csvInput",
+                "type": "fileInput",
                 "data": {"config": {"dataset_id": dataset_id}},
             },
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
@@ -212,8 +212,8 @@ async def test_preview_blocked_for_branch_fed_only_by_still_enabled_dataset(clie
     ds_b = await _upload(client, filename="b.csv")
     graph = {
         "nodes": [
-            {"id": "in_a", "type": "csvInput", "data": {"config": {"dataset_id": ds_a["id"]}}},
-            {"id": "in_b", "type": "csvInput", "data": {"config": {"dataset_id": ds_b["id"]}}},
+            {"id": "in_a", "type": "fileInput", "data": {"config": {"dataset_id": ds_a["id"]}}},
+            {"id": "in_b", "type": "fileInput", "data": {"config": {"dataset_id": ds_b["id"]}}},
             {"id": "drop_b", "type": "dropNulls", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in_b", "target": "drop_b"}],
@@ -240,7 +240,7 @@ async def test_preview_only_computes_the_upstream_slice(client: AsyncClient) -> 
     ds = await _upload(client)
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
             # A sibling branch whose assertion always fails (needs >= 99 rows).
             {"id": "boom", "type": "assertRowCount", "data": {"config": {"min_rows": 99}}},
@@ -409,7 +409,6 @@ class _PluginEcho(BaseTransformation):
         {"type": "pluginEchoForPreviewTest", "config": {}},
         {"type": "neverRegisteredNode", "config": {}},
         {"type": "sqlOutput", "config": {}},
-        {"type": "csvOutput", "config": {"path": "x.csv"}},
         {"type": "mlPredict", "config": {"model_uri": "file:///tmp/model.pkl"}},
     ],
     ids=lambda s: s["type"],

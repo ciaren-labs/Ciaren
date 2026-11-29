@@ -29,10 +29,10 @@ that fails fast with clear messages, an **optional third-party dependency**
 
 A plugin node's runtime is **pandas in → pandas out**. Ciaren converts to and from
 the active engine (pandas/polars) around your code. That means a plugin node
-returns **DataFrames, not model objects** — the contract carries dataframes.
+returns **DataFrames, not model objects**; the contract carries dataframes.
 
 So a train node doesn't hand back a fitted estimator. It persists the estimator
-through the host's **ModelStore** (`context.models` — it becomes an MLflow
+through the host's **ModelStore** (`context.models`, which becomes an MLflow
 artifact) and emits a one-row **model reference** frame on a typed `model`
 output handle, plus a **metrics** frame on a second handle. The reference is
 what the core **Predict** and **Feature Importance** nodes consume; the raw
@@ -102,7 +102,7 @@ def resolve_config(config: dict) -> dict:
     return { "target_column": target, "test_size": test_size, ... }
 ```
 
-`hidden_layer_sizes` is worth special handling — accept an int, a list, or a
+`hidden_layer_sizes` is worth special handling: accept an int, a list, or a
 `"64,32"` string, and coerce to the tuple of positive ints scikit-learn expects:
 
 ```python
@@ -128,10 +128,10 @@ example's `plugin.py`.
 
 Two rules for depending on scikit-learn:
 
-1. **Import it lazily**, inside `execute`/`to_python_code` — never at module top
+1. **Import it lazily**, inside `execute`/`to_python_code`, never at module top
    level. Then the plugin still registers and shows in the catalog on machines
    without scikit-learn; running the node raises a clear "install it" message.
-2. **Validate the data**, not just the config — target present, features present
+2. **Validate the data**, not just the config: target present, features present
    and **numeric** (an MLP can't train on strings).
 
 The runtime overrides `execute_with_context` (not plain `execute`) because it
@@ -148,7 +148,7 @@ class MlpClassifierTrainRuntime(NodeRuntime):
         import pandas as pd
         p = resolve_config(config)
 
-        # Editor previews run on sampled data — don't fit or persist anything.
+        # Editor previews run on sampled data; don't fit or persist anything.
         if context.in_preview:
             placeholder = ModelRef(task_type="classification", model_type="mlp_classifier",
                                    target_column=p["target_column"])
@@ -191,7 +191,7 @@ class MlpClassifierTrainRuntime(NodeRuntime):
         # only the typed reference travels through the graph.
         if context.models is None:
             raise ValueError("this server has no ML/MLflow support enabled")
-        # params + seed land in the reference's model_config_json — the model-wire
+        # params + seed land in the reference's model_config_json, the model-wire
         # contract core Cross-Validate rebuilds the estimator from.
         ref = context.models.log_sklearn_model(
             clf, model_type="mlp_classifier", task_type="classification",
@@ -207,8 +207,8 @@ class MlpClassifierTrainRuntime(NodeRuntime):
 
 ### Register the node
 
-The spec declares two outputs — a typed **`model`** port (only connects to model
-inputs; graph validation enforces it) and a regular `metrics` frame — marks the
+The spec declares two outputs (a typed **`model`** port (only connects to model
+inputs; graph validation enforces it) and a regular `metrics` frame), marks the
 node a **flow terminal** (a flow may end at it, since it persists a model), and
 ships a **`config_schema`** so the sidebar renders a real form:
 
@@ -247,7 +247,7 @@ shows once approved.)
 The same plugin also registers a **ModelProvider**, so `mlp_classifier` appears
 in the standard *Train Classifier* model picker and trains through the core
 pipeline (preprocessing, MLflow logging, code export) with zero extra runtime
-code — the plugin only supplies the estimator builder and a hyperparameter form
+code; the plugin only supplies the estimator builder and a hyperparameter form
 schema:
 
 ```python
@@ -259,13 +259,13 @@ class MlpClassifierPlugin(Plugin):
         registry.register_model_provider(_MlpModelProvider())   # see ML Model Plugins
 ```
 
-The full `_MlpModelProvider` is a ~30-line class — walk through it in
+The full `_MlpModelProvider` is a ~30-line class; walk through it in
 [ML Model Plugins](/plugins/ml-model-plugins#path-1-contribute-a-model-type).
 
 ## 4. Export runnable code
 
 `to_python_code` returns a **multi-line** string of real scikit-learn code, and
-`imports()` declares the imports the script needs — Ciaren dedupes and orders them.
+`imports()` declares the imports the script needs; Ciaren dedupes and orders them.
 Derive helper variable names from the output variable so two training nodes in one
 flow can't collide, and read the input variable only *before* assigning the output
 (so Ciaren's variable-reuse optimization stays correct):
@@ -298,7 +298,7 @@ exporters work with no extra code.
 
 ## 5. Generate the manifest and run it
 
-Don't hand-write the manifest — generate it from the code so the two never drift:
+Don't hand-write the manifest; generate it from the code so the two never drift:
 
 ```bash
 ciaren-plugin manifest ./mlp-classifier-plugin \
@@ -344,11 +344,11 @@ ciaren-plugin index add ./mlp.ciarenplugin --index ./marketplace.json
 The example plugin does exactly this in
 [`build_mlp_classifier_ciarenplugin.py`](https://github.com/ciaren-labs/Ciaren/blob/main/examples/plugins/build_mlp_classifier_ciarenplugin.py):
 it regenerates the manifest, packs, signs with the demo key, and copies both the
-package and its index entry into the bundled catalog — which is why a fresh Ciaren
+package and its index entry into the bundled catalog, which is why a fresh Ciaren
 install lists the MLP Classifier in Explore next to the Hello plugin, ready to install.
 
 ## What next?
 
-- **[Writing a Plugin](/plugins/writing-a-plugin)** — the full contract and events
-- **[Installing & Managing Plugins](/plugins/managing-plugins)** — the lifecycle
-- **[Plugin Security & Permissions](/security/plugin-security)** — the trust model
+- **[Writing a Plugin](/plugins/writing-a-plugin)**: the full contract and events
+- **[Installing & Managing Plugins](/plugins/managing-plugins)**: the lifecycle
+- **[Plugin Security & Permissions](/security/plugin-security)**: the trust model

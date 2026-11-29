@@ -4,9 +4,9 @@ search: union concat stack append rows combine multiple inputs variadic concat r
 description: Stack Ciaren inputs in connection order with Concat Rows. Align different schemas, preserve duplicate rows, and compare pandas and Polars exports.
 ---
 
-# Concat Rows (Union / Concat) — `concatRows`
+# Concat Rows (Union / Concat): `concatRows`
 
-Stack multiple inputs row-wise (no config). This is the variadic node — connect
+Stack multiple inputs row-wise (no config). This is the variadic node: connect
 **two or more** upstream nodes to its input handle and they're concatenated in
 order.
 
@@ -39,7 +39,7 @@ after appending Input B (`East/150`, `West/90`). Connect as many inputs as you n
 
 ## Configuration
 
-This node has **no configuration** — it stacks whatever inputs are connected.
+This node has **no configuration**; it stacks whatever inputs are connected.
 
 ## Generated Python code
 
@@ -63,7 +63,7 @@ df_3 = pl.concat([df_1, df_2], how='diagonal_relaxed')
 ## Tips & common mistakes
 
 - **Align columns first.** Inputs with different column names produce sparse rows
-  (missing columns become null) — use [Rename columns](./rename-columns.md) /
+  (missing columns become null); use [Rename columns](./rename-columns.md) /
   [Select columns](./select-columns.md) to match schemas.
 - Concat stacks **rows**; to combine *columns* on a key use [Join](./join.md).
 - Use [Remove duplicates](./remove-duplicates.md) afterward if sources overlap.

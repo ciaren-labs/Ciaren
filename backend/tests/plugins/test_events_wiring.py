@@ -12,8 +12,8 @@ from app.plugin_api.providers import Plugin
 def _identity_graph() -> dict:
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }
@@ -60,7 +60,7 @@ def test_after_node_hook_reports_failure(tmp_path):
     statuses: list[str] = []
     bus.subscribe(Hook.after_node_execute, lambda **kw: statuses.append(kw["status"]))
 
-    # csvInput pointing at a missing dataset path -> the input node fails.
+    # fileInput pointing at a missing dataset path -> the input node fails.
     out_dir = tmp_path / "out"
     out_dir.mkdir()
     FlowExecutor(events=bus).run_with_results(

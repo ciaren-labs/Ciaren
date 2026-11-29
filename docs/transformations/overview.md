@@ -6,16 +6,15 @@ search: transformations nodes all reference config pandas polars
 
 # Transformations Reference
 
-Ciaren has **80 built-in nodes**: 8 input nodes (File Input, SQL Input, Storage
-Input and five legacy single-format file inputs), **66 transformation nodes** for
-cleaning, reshaping, combining, validating, charting, analytics, and scripting
-data, and 6 output nodes (File Output, SQL Output, Storage Output and three
-legacy single-format file outputs). Each node maps to one clear dataframe
-operation and contributes to the exported Python — in the **pandas**, **polars**,
+Ciaren has **72 built-in nodes**: 3 input nodes (File Input, SQL Input and
+Storage Input), **66 transformation nodes** for cleaning, reshaping, combining,
+validating, charting, analytics, and scripting data, and 3 output nodes (File
+Output, SQL Output and Storage Output). Each node maps to one clear dataframe
+operation and contributes to the exported Python, in the **pandas**, **polars**,
 or **lazy polars** version.
 
 This page is the map. **Each node also has its own reference page** with use
-cases, full configuration, generated code, and tips — follow the links below or
+cases, full configuration, generated code, and tips. Follow the links below or
 use the sidebar.
 
 ::: info Source of truth
@@ -28,7 +27,7 @@ Each node's `type` (shown on its page) is the value stored in the flow graph at
 ::: tip Flow assistant
 Describe a step to the [flow assistant](/guide/flow-assistant) and it can add and
 configure most built-in nodes for you. It never writes Python Transform, SQL or
-Storage input/output nodes, legacy single-format outputs, Train Forecaster or
+Storage input/output nodes, Train Forecaster or
 plugin nodes, so add those in the editor. Expression nodes (Filter by Expression,
 Calculated Column, Assert Expression) are highlighted for your review.
 :::
@@ -50,7 +49,7 @@ a single input handle (`in`) and output handle (`out`). Two are special:
 - **[Union / Concat](./union-concat.md)** accepts any number of inputs.
 
 A minimal complete pipeline always starts with at least one **Input** node and
-ends with at least one **Output** node — or a terminal that persists a result on
+ends with at least one **Output** node, or a terminal that persists a result on
 its own, like an ML train node or a [chart node](./charts.md). Everything in
 between is optional cleaning and transformation.
 
@@ -139,7 +138,7 @@ runtime behavior.
 | Join takes two inputs at a time | Chain multiple join nodes |
 | `rank`/`dense_rank` rank by a single order column | Pre-sort, or use a calculated key |
 | `calculatedColumn` evaluates arithmetic expressions | For complex logic, use [Conditional column](./conditional-column.md), [Python transform](./python-transform.md), or export and edit the Python |
-| `pythonTransform` scripts run without sandboxing | Ciaren is local-first — only run scripts from sources you trust |
+| `pythonTransform` scripts run without sandboxing | Ciaren is local-first; only run scripts from sources you trust |
 
 ## Custom transformations
 
@@ -153,6 +152,6 @@ and `to_polars_code`, and is registered in `app/engine/registry.py` with tests.
 
 ## Next steps
 
-- [Examples](/examples/sales-analysis) — sample workflows end to end
-- [Engines](/guide/engines) — polars vs. pandas and code export
-- [REST API](/api/rest-api) — driving flows programmatically
+- [Examples](/examples/sales-analysis): sample workflows end to end
+- [Engines](/guide/engines): polars vs. pandas and code export
+- [REST API](/api/rest-api): driving flows programmatically

@@ -57,6 +57,8 @@ def encoded(salt: str, cfg: Graph, key: str) -> Graph:
 # Version 2 hashes added nodes by type, config and label. Records stored without
 # a version (1) hash the whole added node, position included, and keep that meaning.
 GUARD_VERSION = 2
+# The engine the editor shows and saves for a flow whose graph names none.
+EDITOR_ENGINE = "pandas"
 
 
 def guard(
@@ -279,10 +281,18 @@ async def inverse_graph(db: AsyncSession, event: AssistantActivity, graph: Graph
         raise ConflictError(
             "This entry cannot be reversed automatically because the previous configuration cannot be restored safely."
         )
-    expected = guard(
-        graph, event.id, inv["roots"], inv["added"], inv["upstream_only"], inv["updates"], inv.get("guard_version", 1)
-    )
-    if inv["guard"] != expected:
+    # The editor shows a flow without an engine as pandas and writes "pandas" on
+    # its next save; that save is not an engine change.
+    engines = [graph]
+    if graph.get("engine") in (None, EDITOR_ENGINE):
+        engines.append({**graph, "engine": None if graph.get("engine") else EDITOR_ENGINE})
+    if not any(
+        inv["guard"]
+        == guard(
+            g, event.id, inv["roots"], inv["added"], inv["upstream_only"], inv["updates"], inv.get("guard_version", 1)
+        )
+        for g in engines
+    ):
         raise ConflictError(CONFLICT)
     result = deepcopy(graph)
     nodes = {digest(event.id, n["id"]): n for n in result["nodes"]}

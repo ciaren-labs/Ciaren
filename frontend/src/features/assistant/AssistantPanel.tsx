@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -34,6 +34,7 @@ import {
   sameInstant,
   sendTurn,
   status,
+  totalUsage,
   type ActivityPage,
   type ApplyResult,
   type Inputs,
@@ -53,11 +54,13 @@ import { suggestedPrompts } from "./suggestions";
 import {
   AnswerCard,
   ChoiceCard,
+  DiagnosisCard,
   GuidanceCard,
   PromptChips,
   ProposalCard,
   StatusCard,
   Thinking,
+  UsageLine,
 } from "./ReplyCards";
 
 interface Props {
@@ -89,7 +92,10 @@ const labels: Record<Mode, string> = {
   diagnose: "Diagnose",
 };
 const NARROW = "(max-width: 639px)";
+/** Tallest the request field grows before it scrolls, in pixels (10rem). */
+const REQUEST_MAX = 160;
 const TOAST_MS = 12000;
+const JOIN_HELP = "The first dataset is the left input. A left Join keeps every row from it.";
 /** A request held back because Build and Diagnose read the saved flow. */
 type Held = { text: string; mode: Mode; inputs: Inputs; server?: boolean };
 
@@ -157,6 +163,8 @@ export function AssistantPanel({
     latestRevision.current = revision;
   }, [revision]);
   const pending = turns.some((t) => t.state === "pending");
+  // Turns that reached the provider; the total covers failed and abstained turns too.
+  const spent = turns.map((t) => t.reply?.usage).filter((u) => !!u?.calls);
   const busy = pending || applying || reversing || saving;
   const service = useQuery({
     queryKey: ["assistant-status", flowId],
@@ -220,6 +228,15 @@ export function AssistantPanel({
     else if (next === "cancel") cancelButton.current?.focus();
     else document.getElementById(next)?.focus();
   });
+  // The request field grows from two lines with its text, so the conversation keeps the height.
+  useLayoutEffect(() => {
+    const el = textarea.current;
+    if (!el) return;
+    el.style.height = "auto";
+    // A hidden field measures 0; keep its CSS height instead of collapsing it.
+    if (el.scrollHeight)
+      el.style.height = `${Math.min(el.scrollHeight + el.offsetHeight - el.clientHeight, REQUEST_MAX)}px`;
+  }, [question, open, ready]);
   useEffect(() => {
     if (!toast || toastPaused || toast.busy) return;
     const timer = setTimeout(() => setToast(undefined), TOAST_MS);
@@ -566,6 +583,13 @@ export function AssistantPanel({
         return again({ ...turn.inputs, shareNames: true });
       case "retry":
         return again();
+      case "build_request":
+        // Filled in, not sent: the request names the node and columns, so the user reviews it first.
+        if (suggestion.target) {
+          setMode("build");
+          choose(suggestion.target);
+        }
+        return;
     }
   }
   function edit(turn: Turn) {
@@ -591,6 +615,7 @@ export function AssistantPanel({
     !!question.trim() &&
     !(training && (!target || !mlEnabled || staleTraining)) &&
     !(mode !== "docs" && disabled);
+  const joinHelp = !!secondDataset && !training;
   const ModeIcon = { build: GitPullRequest, docs: BookOpen, diagnose: Stethoscope };
 
   const panel = (
@@ -610,16 +635,24 @@ export function AssistantPanel({
         dockHost ? "h-full" : "fixed inset-y-0 right-0 z-40 shadow-xl",
       )}
     >
-      <div className="assistant-mast flex items-center gap-3 px-4 py-3">
-        <span className="assistant-mast__mark grid size-9 shrink-0 place-items-center rounded-xl">
+      <div className="assistant-mast flex items-center gap-3 px-4 py-2">
+        <span className="assistant-mast__mark grid size-8 shrink-0 place-items-center rounded-xl">
           <AssistantMark className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
           <h2 id="assistant-title" className="text-base font-semibold leading-tight">
             Flow assistant
           </h2>
-          <p id="assistant-flow" className="assistant-mast__sub truncate text-xs">
-            {flowName}
+          <p id="assistant-flow" className="assistant-mast__sub flex min-w-0 gap-1 text-xs">
+            <span className="truncate" title={flowName}>
+              {flowName}
+            </span>
+            {ready && service.data?.model && (
+              <>
+                <span aria-hidden>·</span>
+                <span className="shrink-0">{service.data.model}</span>
+              </>
+            )}
           </p>
         </div>
         <Button
@@ -636,13 +669,13 @@ export function AssistantPanel({
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
         <TabsList
           aria-label="Assistant sections"
-          className="mx-4 my-3 grid h-10 shrink-0 grid-cols-2"
+          className="mx-4 my-2 grid shrink-0 grid-cols-2"
         >
-          <TabsTrigger value="conversation" disabled={reversing} className="min-h-8 motion-reduce:transition-none">
+          <TabsTrigger value="conversation" disabled={reversing} className="min-h-7 motion-reduce:transition-none">
             <MessageSquare aria-hidden className="mr-2 size-4" />
             Conversation
           </TabsTrigger>
-          <TabsTrigger value="activity" disabled={pending || applying} className="min-h-8 motion-reduce:transition-none">
+          <TabsTrigger value="activity" disabled={pending || applying} className="min-h-7 motion-reduce:transition-none">
             <History aria-hidden className="mr-2 size-4" />
             Activity
           </TabsTrigger>
@@ -768,7 +801,15 @@ export function AssistantPanel({
                         }}
                       />
                     ) : turn.state !== "reply" ? (
-                      <StatusCard turn={turn} />
+                      <StatusCard
+                        turn={turn}
+                        busy={busy}
+                        // Only the latest request offers a next step; older ones are history.
+                        {...(turn === turns[turns.length - 1] && {
+                          retry: () => void generate(turn.question, turn.mode, turn.inputs),
+                          edit: () => edit(turn),
+                        })}
+                      />
                     ) : turn.reply?.proposal && turn.reply.delta ? (
                       <ProposalCard
                         turn={turn}
@@ -806,6 +847,13 @@ export function AssistantPanel({
                       />
                     ) : turn.mode === "docs" || turn.reply?.citation ? (
                       <AnswerCard turn={turn} />
+                    ) : turn.reply?.diagnosis ? (
+                      <DiagnosisCard
+                        turn={turn}
+                        busy={busy}
+                        inspectNode={inspectNode}
+                        act={(suggestion) => void act(turn, suggestion)}
+                      />
                     ) : (
                       <GuidanceCard
                         turn={turn}
@@ -816,6 +864,11 @@ export function AssistantPanel({
                   </li>,
                 ])}
               </ol>
+            )}
+            {spent.length > 1 && (
+              <div className="mt-3 border-t border-border pt-2">
+                <UsageLine usage={totalUsage(spent)} label="This conversation" />
+              </div>
             )}
           </div>
           {ready && (
@@ -835,7 +888,7 @@ export function AssistantPanel({
                       type="button"
                       aria-pressed={m === mode}
                       disabled={busy}
-                      className="assistant-mode flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2 text-sm font-semibold hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
+                      className="assistant-mode flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2 text-sm font-semibold hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={() => setMode(m)}
                     >
                       <Icon aria-hidden className="size-4" />
@@ -845,110 +898,124 @@ export function AssistantPanel({
                 })}
               </div>
               {mode !== "docs" && empty && (
-                <label className="grid gap-1 text-sm">
-                  Input dataset
-                  <Select
-                    aria-label="Input dataset"
-                    disabled={busy}
-                    value={dataset}
-                    onChange={(e) => {
-                      setDataset(e.target.value);
-                      setSecondDataset("");
-                      setLookup("");
-                      setTarget("");
-                    }}
-                  >
-                    <option value="">Choose a project dataset</option>
-                    {datasets
-                      .filter((d) => !d.is_disabled)
-                      .map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      ))}
-                  </Select>
-                </label>
-              )}
-              {mode === "build" &&
-                empty &&
-                datasets.some((d) => d.id === dataset && d.source_type === "csv") && (
-                  <label className="grid gap-1 text-sm">
-                    Right input for Join (optional)
+                // Paired compact selects: the inputs take two rows at most, not one per select.
+                <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
+                  <label className="assistant-field only:col-span-2">
+                    Input dataset
                     <Select
-                      aria-label="Right input for Join"
-                      value={secondDataset}
+                      aria-label="Input dataset"
+                      className="h-8"
                       disabled={busy}
+                      value={dataset}
                       onChange={(e) => {
-                        setSecondDataset(e.target.value);
+                        setDataset(e.target.value);
+                        setSecondDataset("");
                         setLookup("");
                         setTarget("");
                       }}
                     >
-                      <option value="">Use one input</option>
+                      <option value="">Choose a project dataset</option>
                       {datasets
-                        .filter(
-                          (d) => !d.is_disabled && d.source_type === "csv" && d.id !== dataset,
-                        )
+                        .filter((d) => !d.is_disabled)
                         .map((d) => (
                           <option key={d.id} value={d.id}>
                             {d.name}
                           </option>
                         ))}
                     </Select>
-                    {secondDataset && !training && (
-                      <span className="text-xs text-muted-foreground">
-                        The first dataset is the left input. A left Join keeps every row from it.
-                      </span>
-                    )}
                   </label>
-                )}
-              {mlEnabled && secondDataset && mode === "build" && empty && (
-                <label className="grid gap-1 text-sm">
-                  Second lookup for regression (optional)
-                  <Select
-                    value={lookup}
-                    disabled={busy}
-                    onChange={(e) => {
-                      setLookup(e.target.value);
-                      setTarget("");
-                    }}
-                  >
-                    <option value="">Use one Join</option>
-                    {datasets
-                      .filter(
-                        (d) =>
-                          !d.is_disabled &&
-                          d.source_type === "csv" &&
-                          d.id !== dataset &&
-                          d.id !== secondDataset,
-                      )
-                      .map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      ))}
-                  </Select>
-                </label>
-              )}
-              {training && (
-                <label className="grid gap-1 text-sm">
-                  Regression target
-                  <Select value={target} disabled={busy} onChange={(e) => setTarget(e.target.value)}>
-                    <option value="">Choose a numeric outcome</option>
-                    {fact?.column_schema
-                      ?.slice(0, 64)
-                      .filter(
-                        (c) =>
-                          ["integer", "float"].includes(c.type) &&
-                          ![secondDataset, lookup]
-                            .map((id) => datasets.find((d) => d.id === id))
-                            .some((d) => d?.column_schema?.some((other) => other.name === c.name)),
-                      )
-                      .map((c) => (
-                        <option key={c.name}>{c.name}</option>
-                      ))}
-                  </Select>
-                </label>
+                  {mode === "build" &&
+                    datasets.some((d) => d.id === dataset && d.source_type === "csv") && (
+                      <label className="assistant-field">
+                        Right input (optional)
+                        <Select
+                          aria-label="Right input for Join"
+                          aria-describedby={joinHelp ? "assistant-join-help" : undefined}
+                          title={joinHelp ? JOIN_HELP : undefined}
+                          className="h-8"
+                          value={secondDataset}
+                          disabled={busy}
+                          onChange={(e) => {
+                            setSecondDataset(e.target.value);
+                            setLookup("");
+                            setTarget("");
+                          }}
+                        >
+                          <option value="">Use one input</option>
+                          {datasets
+                            .filter(
+                              (d) => !d.is_disabled && d.source_type === "csv" && d.id !== dataset,
+                            )
+                            .map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.name}
+                              </option>
+                            ))}
+                        </Select>
+                        {/* The proposal names each Join side, so this help is a description, not a line. */}
+                        {joinHelp && (
+                          <span id="assistant-join-help" className="sr-only">
+                            {JOIN_HELP}
+                          </span>
+                        )}
+                      </label>
+                    )}
+                  {mlEnabled && secondDataset && mode === "build" && (
+                    <label className="assistant-field">
+                      Second lookup (optional)
+                      <Select
+                        aria-label="Second lookup for regression"
+                        className="h-8"
+                        value={lookup}
+                        disabled={busy}
+                        onChange={(e) => {
+                          setLookup(e.target.value);
+                          setTarget("");
+                        }}
+                      >
+                        <option value="">Use one Join</option>
+                        {datasets
+                          .filter(
+                            (d) =>
+                              !d.is_disabled &&
+                              d.source_type === "csv" &&
+                              d.id !== dataset &&
+                              d.id !== secondDataset,
+                          )
+                          .map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name}
+                            </option>
+                          ))}
+                      </Select>
+                    </label>
+                  )}
+                  {training && (
+                    <label className="assistant-field">
+                      Regression target
+                      <Select
+                        className="h-8"
+                        value={target}
+                        disabled={busy}
+                        onChange={(e) => setTarget(e.target.value)}
+                      >
+                        <option value="">Choose a numeric outcome</option>
+                        {fact?.column_schema
+                          ?.slice(0, 64)
+                          .filter(
+                            (c) =>
+                              ["integer", "float"].includes(c.type) &&
+                              ![secondDataset, lookup]
+                                .map((id) => datasets.find((d) => d.id === id))
+                                .some((d) => d?.column_schema?.some((other) => other.name === c.name)),
+                          )
+                          .map((c) => (
+                            <option key={c.name}>{c.name}</option>
+                          ))}
+                      </Select>
+                    </label>
+                  )}
+                </div>
               )}
               {staleTraining && (
                 <p className="text-xs text-muted-foreground">
@@ -960,8 +1027,9 @@ export function AssistantPanel({
                 <textarea
                   ref={textarea}
                   aria-label="Request"
-                  aria-describedby="assistant-submit-hint"
-                  className="min-h-20 rounded-xl border border-input bg-background p-3 placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                  aria-keyshortcuts="Control+Enter Meta+Enter"
+                  rows={2}
+                  className="max-h-40 resize-none rounded-xl border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary"
                   disabled={busy}
                   maxLength={1500}
                   placeholder={
@@ -989,33 +1057,6 @@ export function AssistantPanel({
                   apply proposals. Guides still work.
                 </p>
               )}
-              <details className="text-xs text-muted-foreground">
-                <summary className="flex min-h-8 cursor-pointer items-center gap-1 font-medium text-foreground">
-                  <ShieldCheck aria-hidden className="size-4 text-primary" />
-                  Data shared with provider
-                </summary>
-                <div className="mt-1 space-y-2 leading-relaxed">
-                  <p>
-                    {mode === "docs"
-                      ? "Sends your request and matching passages from the bundled guides."
-                      : training
-                        ? "Sends your request and temporary references for the joins, selected target and numeric predictors. Column names are optional. Files, rows and filenames stay out of the provider request."
-                        : "Sends your request, node types and connections, column types and indexes. Join requests can include matching key indexes or the current Join mode. Diagnosis can include a failure category. Rows, filenames, raw errors and code stay local."}{" "}
-                    Keep secrets out of your request.
-                  </p>
-                  {mode !== "docs" && (
-                    <label className="flex min-h-8 items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={shareNames}
-                        disabled={busy}
-                        onChange={(e) => setShareNames(e.target.checked)}
-                      />
-                      Include column names in this request
-                    </label>
-                  )}
-                </div>
-              </details>
               {held && (held.server || dirty) && (
                 <div role="status" className="assistant-save-hint">
                   <span className="mr-auto">
@@ -1028,11 +1069,43 @@ export function AssistantPanel({
                   </Button>
                 </div>
               )}
-              <div className="flex items-center justify-end gap-2">
-                <span id="assistant-submit-hint" className="mr-auto truncate text-xs text-muted-foreground">
-                  {service.data?.model} · Ctrl+Enter to send
-                </span>
-                <Button type="submit" size="sm" disabled={!canSubmit}>
+              {/* One row: the disclosure and the action. An open disclosure takes the full
+                  width and the action wraps below it. */}
+              <div className="flex flex-wrap items-start justify-end gap-x-2">
+                <details className="min-w-0 flex-1 text-xs text-muted-foreground open:basis-full">
+                  <summary className="flex min-h-8 cursor-pointer items-center gap-1 font-medium text-foreground">
+                    <ShieldCheck aria-hidden className="size-4 text-primary" />
+                    Data shared with provider
+                  </summary>
+                  <div className="mt-1 space-y-2 leading-relaxed">
+                    <p>
+                      {mode === "docs"
+                        ? "Sends your request and matching passages from the bundled guides."
+                        : training
+                          ? "Sends your request and temporary references for the joins, selected target and numeric predictors. Column names are optional. Files, rows and filenames stay out of the provider request."
+                          : "Sends your request, node types and connections, column types and indexes. Join requests can include matching key indexes or the current Join mode. Diagnosis can include a failure category. Rows, filenames, raw errors and code stay local."}{" "}
+                      Keep secrets out of your request.
+                    </p>
+                    {mode !== "docs" && (
+                      <label className="flex min-h-8 items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={shareNames}
+                          disabled={busy}
+                          onChange={(e) => setShareNames(e.target.checked)}
+                        />
+                        Include column names in this request
+                      </label>
+                    )}
+                  </div>
+                </details>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="shrink-0"
+                  title="Ctrl+Enter"
+                  disabled={!canSubmit}
+                >
                   {mode === "build"
                     ? "Create proposal"
                     : mode === "diagnose"

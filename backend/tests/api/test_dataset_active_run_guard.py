@@ -27,7 +27,7 @@ async def _upload(client: AsyncClient, name: str = "d.csv") -> dict:
 
 async def _flow(client: AsyncClient, dataset_id: str, name: str = "f") -> dict:
     graph = {
-        "nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}}],
+        "nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}}],
         "edges": [],
     }
     r = await client.post("/api/flows", json={"name": name, "graph_json": graph})

@@ -114,7 +114,16 @@ async def test_tool_step_round_trip(provider, model, settings, monkeypatch):
         final = await provider_mod.step(provider, "system rules", messages, TOOLS, budget)
 
     assert final.text == "Added a limit step." and final.tool_calls == []
-    assert first.usage == Usage(120, 30) and budget.usage == {"calls": 2, "input_tokens": 320, "output_tokens": 42}
+    # Cache reads and reasoning are reported as parts of the input and output totals.
+    cached, reasoning = {"openai": (40, 10), "anthropic": (20, 0), "deepseek": (64, 8)}[provider]
+    assert first.usage == Usage(120, 30, cached, reasoning)
+    assert budget.usage == {
+        "calls": 2,
+        "input_tokens": 320,
+        "output_tokens": 42,
+        "cached_input_tokens": cached,
+        "reasoning_tokens": reasoning,
+    }
     tool_body, follow_up = wire.bodies
     assert tool_body["model"] == follow_up["model"] == model
     assert "response_format" not in tool_body and KEY not in json.dumps(wire.bodies)
@@ -127,6 +136,7 @@ async def test_tool_step_round_trip(provider, model, settings, monkeypatch):
         assert [i["call_id"] for i in follow_up["input"] if i.get("type") == "function_call_output"] == ids
     elif provider == "anthropic":
         assert tool_body["tools"][0]["input_schema"] == TOOLS[0]["parameters"] and tool_body["system"] == "system rules"
+        assert tool_body["cache_control"] == follow_up["cache_control"] == {"type": "ephemeral"}
         assistant, results = follow_up["messages"][1:]
         assert assistant["content"][0] == {
             "type": "thinking",
@@ -222,6 +232,24 @@ async def test_token_budget_refuses_new_turns(settings, monkeypatch):
         provider_mod.reserve()
     monkeypatch.setattr(settings, "ASSISTANT_TOKENS_PER_HOUR", 500)
     assert provider_mod.reserve().calls == provider_mod.MAX_CALLS
+
+
+async def test_structured_answers_report_usage_and_spend_the_token_budget(settings, monkeypatch):
+    _use(settings, monkeypatch, "deepseek")
+    usage = {"prompt_tokens": 300, "completion_tokens": 20, "prompt_cache_hit_tokens": 250}
+    _wire(monkeypatch, {"choices": [{"finish_reason": "stop", "message": {"content": "{}"}}], "usage": usage})
+    monkeypatch.setattr(settings, "ASSISTANT_TOKENS_PER_HOUR", 300)
+    spent: list[provider_mod.Usage] = []
+    assert await provider_mod.complete("deepseek", "Return JSON.", {}, spent) == {}
+    assert provider_mod.usage_of(spent) == {
+        "calls": 1,
+        "input_tokens": 300,
+        "output_tokens": 20,
+        "cached_input_tokens": 250,
+        "reasoning_tokens": 0,
+    }
+    with pytest.raises(BudgetExhausted):
+        provider_mod.reserve()
 
 
 # The key spelled with JSON escapes survives the envelope check and only

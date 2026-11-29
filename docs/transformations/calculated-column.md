@@ -4,7 +4,7 @@ search: calculated column expression eval compute derived arithmetic formula
 description: Calculate Ciaren columns from arithmetic expressions such as price times quantity. Preserve input fields and compare pandas and Polars exports.
 ---
 
-# Calculated column — `calculatedColumn`
+# Calculated column: `calculatedColumn`
 
 Add a column computed from an expression over existing columns.
 

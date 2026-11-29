@@ -2367,6 +2367,25 @@
         "disconnected"
       ]
     },
+    "Diagnosis": {
+      "properties": {
+        "advice": "anyOf(null|string)",
+        "closest_column": "anyOf(null|string)",
+        "columns": "anyOf(array<string>|null)",
+        "kind": "string{arithmetic,connection,date_parse,empty_input,input_unavailable,invalid_config,join_key_type,missing_column,python_transform,timeout,type_cast,unknown}",
+        "missing_column": "anyOf(null|string)",
+        "next_step": "string",
+        "node_id": "anyOf(null|string)",
+        "node_label": "anyOf(null|string)",
+        "node_type": "anyOf(null|string)",
+        "summary": "string"
+      },
+      "required": [
+        "kind",
+        "next_step",
+        "summary"
+      ]
+    },
     "Engine": {
       "type": "string{pandas,polars}"
     },
@@ -2987,6 +3006,7 @@
         "choices": "anyOf(array<#Choice>|null)",
         "citation": "anyOf(#Citation|null)",
         "delta": "anyOf(#Delta|null)",
+        "diagnosis": "anyOf(#Diagnosis|null)",
         "expires_in": "anyOf(integer|null)",
         "message": "string",
         "notes": "anyOf(array<string>|null)",
@@ -3135,7 +3155,7 @@
     },
     "Suggestion": {
       "properties": {
-        "action": "string{enable_ml,manual_edit,open_docs,retry,save,share_names,switch_mode}",
+        "action": "string{build_request,enable_ml,manual_edit,open_docs,retry,save,share_names,switch_mode}",
         "label": "string",
         "target": "anyOf(null|string)"
       },
@@ -3223,9 +3243,11 @@
     },
     "Usage": {
       "properties": {
+        "cached_input_tokens": "integer",
         "calls": "integer",
         "input_tokens": "integer",
-        "output_tokens": "integer"
+        "output_tokens": "integer",
+        "reasoning_tokens": "integer"
       },
       "required": []
     },

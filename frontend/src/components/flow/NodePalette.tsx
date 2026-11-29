@@ -4,7 +4,6 @@ import { ChevronDown, ChevronLeft, ChevronRight, GripVertical, History, Lock, Se
 import { transformationsApi } from "@/features/transformations/api";
 import {
   getCategoryLabel,
-  HIDDEN_PALETTE_TYPES,
   isPluginNodeDef,
   paletteCategories,
   type NodeTypeDef,
@@ -100,16 +99,14 @@ export function NodePalette({ onAdd: onAddProp, unlocked }: NodePaletteProps) {
   });
   const visibleTypes = useMemo(() => {
     const available = new Set(availableTypes ?? []);
-    return catalog.filter(
-      (n) => (!n.requiresMl || available.has(n.type)) && !HIDDEN_PALETTE_TYPES.has(n.type),
-    );
+    return catalog.filter((n) => !n.requiresMl || available.has(n.type));
   }, [catalog, availableTypes]);
 
   // Built-in categories first, then any plugin-contributed categories present.
   const categories = useMemo(() => paletteCategories(visibleTypes), [visibleTypes]);
 
-  // Recent types resolved against the visible catalog, so uninstalled plugin nodes,
-  // unavailable ML nodes and palette-hidden legacy types never show.
+  // Recent types resolved against the visible catalog, so uninstalled plugin nodes
+  // and unavailable ML nodes never show.
   const recentTypes = useRecentNodeTypes();
   const recentDefs = useMemo(() => {
     const byType = new Map(visibleTypes.map((n) => [n.type, n]));

@@ -177,34 +177,38 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.preprocessing import StandardScaler
 
 df_customers = pd.read_csv('customers.csv')
-df_1, df_2 = train_test_split(df_customers, test_size=0.25, random_state=42, stratify=df_customers['churn'])
-df_1 = df_1.reset_index(drop=True)
-df_2 = df_2.reset_index(drop=True)
-_features = ['tenure', 'monthly_charges', 'support_calls']
-_X = df_1[_features]
-_numeric = [c for c in _features if pd.api.types.is_numeric_dtype(_X[c])]
-_categorical = [c for c in _features if c not in _numeric]
-_transformers = []
-if _numeric:
-    _transformers.append(('num', Pipeline([('impute', SimpleImputer(strategy='median')), ('scale', StandardScaler())]), _numeric))
-if _categorical:
-    _transformers.append(('cat', Pipeline([('impute', SimpleImputer(strategy='most_frequent')), ('encode', OneHotEncoder(handle_unknown='ignore'))]), _categorical))
-_preprocessor = ColumnTransformer(_transformers, remainder='drop')
-_y = df_1['churn']
-df_3 = Pipeline([('preprocessor', _preprocessor), ('model', RandomForestClassifier(random_state=42))])
-df_3.fit(_X, _y)
-df_4 = df_2.copy()
-_model_features = list(getattr(df_3, 'feature_names_in_', df_2.columns))
-df_4['prediction'] = df_3.predict(df_2[_model_features])
+df_train, df_test = train_test_split(df_customers, test_size=0.25, random_state=42, stratify=df_customers['churn'])
+df_train = df_train.reset_index(drop=True)
+df_test = df_test.reset_index(drop=True)
+features = ['tenure', 'monthly_charges', 'support_calls']
+_numeric = [c for c in features if pd.api.types.is_numeric_dtype(df_train[c])]
+_categorical = [c for c in features if c not in _numeric]
+_preprocessor = ColumnTransformer([
+    ('num', Pipeline([
+        ('impute', SimpleImputer(strategy='median')),
+        ('scale', StandardScaler()),
+    ]), _numeric),
+    ('cat', Pipeline([
+        ('impute', SimpleImputer(strategy='most_frequent')),
+        ('encode', OneHotEncoder(handle_unknown='ignore')),
+    ]), _categorical),
+])
+model = Pipeline([
+    ('preprocessor', _preprocessor),
+    ('model', RandomForestClassifier(random_state=42)),
+])
+model.fit(df_train[features], df_train['churn'])
+df_predictions = df_test.copy()
+df_predictions['prediction'] = model.predict(df_test[features])
 _metrics = {
-    'accuracy': accuracy_score(df_4['churn'], df_4['prediction']),
-    'precision': precision_score(df_4['churn'], df_4['prediction'], average='weighted', zero_division=0),
-    'recall': recall_score(df_4['churn'], df_4['prediction'], average='weighted', zero_division=0),
-    'f1': f1_score(df_4['churn'], df_4['prediction'], average='weighted', zero_division=0),
+    'accuracy': accuracy_score(df_predictions['churn'], df_predictions['prediction']),
+    'precision': precision_score(df_predictions['churn'], df_predictions['prediction'], average='weighted', zero_division=0),
+    'recall': recall_score(df_predictions['churn'], df_predictions['prediction'], average='weighted', zero_division=0),
+    'f1': f1_score(df_predictions['churn'], df_predictions['prediction'], average='weighted', zero_division=0),
 }
-df_5 = pd.DataFrame([{'metric': k, 'value': v} for k, v in _metrics.items()])
-df_4.to_csv('test_predictions.csv', index=False)
-df_5.to_csv('metrics.csv', index=False)
+df_metrics = pd.DataFrame([{'metric': k, 'value': v} for k, v in _metrics.items()])
+df_predictions.to_csv('test_predictions.csv', index=False)
+df_metrics.to_csv('metrics.csv', index=False)
 ```
 
 Run it next to `customers.csv` and both output files match the tables above.
@@ -212,8 +216,10 @@ The script does not need Ciaren, but it needs pandas and scikit-learn
 installed. The preprocessing (median imputation and standard
 scaling) is part of the `Pipeline`, so it is reapplied with the training values
 when `predict` runs. Variables follow Ciaren's naming: the input frame is named
-after the dataset, node outputs are `df_1`, `df_2`, … and `_`-prefixed names
-hold intermediate values.
+after the dataset, the split outputs are `df_train` and `df_test`, the fitted
+pipeline is `model` with its feature list in `features`, the scored frame is
+`df_predictions` and the metrics are `df_metrics`. `_`-prefixed names hold
+intermediate values.
 
 ## Variations
 

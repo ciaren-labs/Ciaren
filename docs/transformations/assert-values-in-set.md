@@ -4,9 +4,9 @@ search: assert values in set allowed domain categorical contract validation
 description: The Assert values in set data quality node (assertValuesInSet) fails or warns when a categorical column holds values outside an allowed set.
 ---
 
-# Assert values in set — `assertValuesInSet`
+# Assert values in set: `assertValuesInSet`
 
-Fail or warn when a column contains values outside an allowed set — a domain
+Fail or warn when a column contains values outside an allowed set: a domain
 check for categorical columns. Like the other [data-quality](./overview.md)
 nodes, the output frame is the input passed through unchanged.
 

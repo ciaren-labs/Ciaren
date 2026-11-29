@@ -4,9 +4,9 @@ search: coalesce first non null fallback combine consolidate columns
 description: Choose the first non-null Ciaren value across columns in priority order. Preserve or drop source fields and compare pandas and Polars exports.
 ---
 
-# Coalesce columns — `coalesceColumns`
+# Coalesce columns: `coalesceColumns`
 
-Take the first non-null value across several columns into a new column — a
+Take the first non-null value across several columns into a new column: a
 fallback chain for consolidating redundant fields.
 
 ## Use cases
@@ -47,7 +47,7 @@ df_2 = df_1.with_columns(pl.coalesce([pl.col('mobile'), pl.col('home'), pl.col('
 
 ## Tips & common mistakes
 
-- **Priority is the column order** — put the most-trusted source first.
+- **Priority is the column order**: put the most-trusted source first.
 - To *concatenate* values instead of picking one, use [Combine columns](./combine-columns.md).
 
 ## See also

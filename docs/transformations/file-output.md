@@ -6,7 +6,7 @@ search: output csv tsv excel parquet json jsonl text write save result dataset f
 
 # File output
 
-Write the upstream frame to a file. This is usually the last node in a pipeline —
+Write the upstream frame to a file. This is usually the last node in a pipeline:
 the terminal step that produces a downloadable, versionable dataset.
 
 The single **File Output** node replaces the old per-format output nodes: pick the
@@ -39,14 +39,6 @@ The result is written to the run's output location. When `dataset_name` is set,
 it is also registered as a dataset you can preview, download, or feed into
 another flow; with a blank name the file is still written but no dataset is
 registered.
-
-::: tip Legacy outputs
-Flows built before the consolidation may still contain the old `csvOutput` /
-`excelOutput` / `parquetOutput` nodes. They keep working, but new flows use the
-unified **File Output** node (the old ones are hidden from the palette). The
-[flow assistant](/guide/flow-assistant) adds only File Output, never the legacy
-nodes.
-:::
 
 ## Generated Python code
 
@@ -202,7 +194,7 @@ df_source.write_csv('result.txt', include_header=False, separator='\t')
 
 ## See also
 
-- [SQL output](./sql-output.md) — write to a database table instead of a file
-- [Storage output](./storage-output.md) — write to S3 / GCS / Azure Blob
+- [SQL output](./sql-output.md): write to a database table instead of a file
+- [Storage output](./storage-output.md): write to S3 / GCS / Azure Blob
 - [Projects & Runs](/guide/projects-and-runs)
 - Recipe: [Convert Excel to Parquet](/recipes/convert-excel-to-parquet)

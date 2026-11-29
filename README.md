@@ -1,14 +1,15 @@
 <p align="center">
-  <img src="brand-assets/wordmark-light-800.png" alt="Ciaren — open-source visual ETL and data pipeline builder" width="320">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand-assets/readme-banner-dark.svg">
+    <img src="brand-assets/readme-banner-light.svg" alt="Ciaren wordmark on a dotted canvas beside a small flow: File Input feeds Filter Rows and Group By, which feed a Python node" width="800">
+  </picture>
 </p>
 
-<h3 align="center">
-  Describe a data or ML pipeline in plain language. Review the flow Ciaren proposes, edit it on the canvas, run it locally and export pandas or Polars code.
-</h3>
+<h3 align="center">Pipelines you can see. Code you can keep.</h3>
 
 <p align="center">
-  Open-source, local-first visual ETL for Python. The AI flow assistant (bring your own provider API key) drafts complete flows: inputs, cleaning, joins, reshaping, charts, and ML training, cross-validation and evaluation.<br>
-  Nothing is saved until you approve it, and you can edit every node by hand at any time. Building manually needs no API key.
+  Open-source visual ETL on your machine. Wire the flow, run it on pandas or Polars, export the Python.<br>
+  The optional Flow assistant uses your own provider key, and nothing is saved until you approve it.
 </p>
 
 <p align="center">
@@ -35,9 +36,9 @@
   <a href="https://github.com/ciaren-labs/Ciaren"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ciaren-labs/Ciaren?style=social"></a>
 </p>
 
-![Ciaren builds two joins, splits orders into training and test sets and proposes a shipping cost regressor. After approval and a separate Run, the editor shows held-out error.](docs/public/screenshots/flow-assistant-regression.gif)
+![One request for a whole flow: the assistant proposes a join, filters, an aggregate, a sort, a chart and a CSV output in the chat. Apply creates the flow on the canvas.](brand-assets/assistant-build.gif)
 
-The recording joins 80 synthetic orders to customers and products, learns shipping cost from distance and weight, and evaluates 16 held-out orders. The provider response is simulated. The joins, model fit and metrics run in the packaged application. [Try the shipping cost example](examples/shipping-regression/README.md).
+One request asks for the whole flow: join orders and customers, keep completed 2025 orders, sum revenue by region and month, chart it and write a CSV. The assistant proposes every step in the chat, and nothing changes until you apply. The recording uses synthetic CSVs. [Watch it and the Diagnose recording on ciaren.com](https://ciaren.com/), or [try the shipping cost example](examples/shipping-regression/README.md).
 
 > **The assistant ships in 0.4.0.** Install Ciaren, add a provider key on the
 > Connections page and open a flow (see [Quickstart](#quickstart)).
@@ -87,8 +88,8 @@ editor, so there is no separate frontend package.
 
 | Route | Gets you | Assistant key |
 | --- | --- | --- |
-| `pip install ciaren` | Release 0.4.0 | Saved on the Connections page |
-| GitHub Codespaces | Release 0.4.0 from PyPI | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
+| `pip install ciaren` | Release 0.5.0 | Saved on the Connections page |
+| GitHub Codespaces | Release 0.5.0 from PyPI | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Docker from a checkout | The checked-out source | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Source checkout (below) | The current source | Saved on the Connections page |
 
@@ -107,7 +108,7 @@ export something real before uploading your own data.
 For repeatable evaluation, pin the release version:
 
 ```bash
-python -m pip install "ciaren==0.4.0"
+python -m pip install "ciaren==0.5.0"
 ```
 
 ### Try Ciaren in your browser
@@ -178,8 +179,8 @@ and Swagger docs stay on `http://localhost:8055`.
 
 ## Exported Code Is the Escape Hatch
 
-Every flow exports to a standalone Python script — pandas, eager Polars, or
-lazy Polars — so the visual pipeline never traps your logic.
+Every flow exports to a standalone Python script (pandas, eager Polars, or
+lazy Polars), so the visual pipeline never traps your logic.
 
 [Watch a CSV and SQL workflow export to Polars](docs/public/screenshots/hero-ml-pipeline.gif).
 
@@ -204,7 +205,7 @@ from visual exploration into normal Python projects.
 | --- | --- |
 | **Jupyter notebooks or pandas scripts** | The same dataframe code, but built as a repeatable, previewable, schedulable flow. |
 | **Visual ETL / data-prep tools** (for example KNIME, Alteryx, Orange) | A drag-and-drop canvas whose output is plain pandas or Polars Python, not a proprietary workflow format. |
-| **Airflow, dbt, or Spark** | A lightweight, single-machine option for small and medium datasets — no cluster or warehouse to set up. Ciaren does not replace these tools at scale. |
+| **Airflow, dbt, or Spark** | A lightweight, single-machine option for small and medium datasets, with no cluster or warehouse to set up. Ciaren does not replace these tools at scale. |
 
 Read the full [comparison with notebooks, orchestrators, and visual ETL tools](https://ciaren.com/docs/latest/guide/comparison).
 
@@ -282,8 +283,8 @@ python -m pip install "ciaren[signing]"   # plugin signing support
 
 On a desktop install, the OS keychain is the **recommended** way to hold
 database and API secrets and the assistant's provider keys: the connection form
-(and the `ciaren secret set` command) stores the value in your OS keychain — Windows Credential Manager,
-macOS Keychain, or Secret Service on Linux — and the connection keeps only a
+(and the `ciaren secret set` command) stores the value in your OS keychain (Windows Credential Manager,
+macOS Keychain, or Secret Service on Linux), and the connection keeps only a
 `keyring:NAME` reference. Ciaren never writes the secret to its database.
 Without the extra, connections still work with environment-variable
 (`env:`/`PG_PASSWORD`) or secret-file (`file:/run/secrets/...`) references.
@@ -305,7 +306,7 @@ SDK-focused issue or discussion.
 Start with [CONTRIBUTING.md](CONTRIBUTING.md), then pick a
 [good first issue](https://github.com/ciaren-labs/Ciaren/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 or a [help wanted](https://github.com/ciaren-labs/Ciaren/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
-issue — each one lists the files to touch and the acceptance criteria. Questions and ideas can go to
+issue; each one lists the files to touch and the acceptance criteria. Questions and ideas can go to
 [GitHub Discussions](https://github.com/ciaren-labs/Ciaren/discussions), and
 reproducible bugs or focused feature requests can go to
 [GitHub Issues](https://github.com/ciaren-labs/Ciaren/issues).
@@ -329,11 +330,11 @@ Please report vulnerabilities using the process in [SECURITY.md](SECURITY.md).
 - **Future cloud or hosted services:** not necessarily covered by this open
   source repository license.
 
-In plain language: using Ciaren — locally or self-hosted inside your
-organization — does not obligate you to open-source anything, your flows and
+In plain language: using Ciaren (locally or self-hosted inside your
+organization) does not obligate you to open-source anything, your flows and
 exported Python are yours, and the Apache-2.0 SDK means plugin authors choose
 their own license. And a standing commitment: **capabilities that ship in the
-open core stay in the open core** — commercial offerings, if they ever exist,
+open core stay in the open core**: commercial offerings, if they ever exist,
 add on top rather than carving features out.
 
 See [LICENSE](LICENSE), [NOTICE](NOTICE), and [LICENSES/](LICENSES/) for the
@@ -353,14 +354,14 @@ file):
   title   = {Ciaren},
   url     = {https://github.com/ciaren-labs/Ciaren},
   license = {AGPL-3.0-only},
-  version = {0.4.0},
-  date    = {2026-11-28}
+  version = {0.5.0},
+  date    = {2026-11-29}
 }
 ```
 
 ## Project Status
 
-- Latest release: `0.4.0` (first public release was `0.1.0`) — see the
+- Latest release: `0.5.0` (first public release was `0.1.0`); see the
   [CHANGELOG](CHANGELOG.md) for what's included and for breaking changes.
 - Pin a version in production and read the changelog before upgrading.
 

@@ -27,7 +27,7 @@ def test_bedrock_builds_guide_request_and_returns_text_without_reasoning():
     reply = codec.parse(_response([{"reasoningContent": {"redactedContent": "YQ=="}}, {"text": '{"answer":"Join"}'}]))
     assert reply.text == '{"answer":"Join"}'
     assert reply.tool_calls == []
-    assert reply.usage == Usage(input_tokens=33, output_tokens=3)
+    assert reply.usage == Usage(input_tokens=33, output_tokens=3, cached_input_tokens=17)
 
 
 def test_bedrock_replays_signed_multitool_turn_and_preserves_previous_messages():

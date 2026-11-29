@@ -13,6 +13,7 @@ from app.core.exceptions import NotFoundError, ValidationError
 from app.db.models.flow import DISABLED_BY_DATASET, DISABLED_BY_PROJECT, DISABLED_MANUAL, Flow
 from app.db.models.project import Project
 from app.db.models.run import FlowRun
+from app.engine.graph import REMOVED_FILE_NODE_HINT, REMOVED_FILE_NODE_TYPES
 from app.engine.node_kinds import INPUT_TYPES as _INPUT_TYPES
 from app.engine.node_kinds import OUTPUT_TYPES as _OUTPUT_TYPES
 from app.engine.parameters import ParameterError, validate_parameter_specs
@@ -294,10 +295,12 @@ class FlowService:
             clean_nodes.append(clean)
 
         if unknown:
-            raise ValidationError(
-                f"Unknown node types not available on this server: {sorted(unknown)}. "
-                "Install the matching extra (e.g. [ml]) or edit the document."
+            advice = (
+                REMOVED_FILE_NODE_HINT
+                if unknown <= REMOVED_FILE_NODE_TYPES
+                else "Install the matching extra (e.g. [ml]) or edit the document."
             )
+            raise ValidationError(f"Unknown node types not available on this server: {sorted(unknown)}. {advice}")
 
         clean_edges: list[dict[str, Any]] = []
         for edge in graph.get("edges", []) or []:

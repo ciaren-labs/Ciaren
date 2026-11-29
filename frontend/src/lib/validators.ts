@@ -286,11 +286,6 @@ const mlForecasterSchema = z.object({
 
 export const nodeConfigSchemas: Record<string, z.ZodTypeAny> = {
   fileInput: fileInputConfig,
-  csvInput: inputConfig,
-  excelInput: inputConfig,
-  parquetInput: inputConfig,
-  jsonInput: inputConfig,
-  textInput: inputConfig,
 
   dropNulls: z.object({
     subset: stringArray.optional(),
@@ -661,9 +656,6 @@ export const nodeConfigSchemas: Record<string, z.ZodTypeAny> = {
     format: z.enum(["csv", "tsv", "excel", "parquet", "json", "jsonl", "text"]),
     dataset_name: z.string().min(1, "Dataset name is required"),
   }),
-  csvOutput: z.object({ dataset_name: z.string().min(1, "Dataset name is required") }),
-  excelOutput: z.object({ dataset_name: z.string().min(1, "Dataset name is required") }),
-  parquetOutput: z.object({ dataset_name: z.string().min(1, "Dataset name is required") }),
 
   // ----- Machine learning -----
   trainTestSplit: z.object({

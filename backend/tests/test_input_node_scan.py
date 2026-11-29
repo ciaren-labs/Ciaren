@@ -16,11 +16,8 @@ import pytest
 
 from app.core.exceptions import ValidationError
 from app.engine.node_kinds import FILE_INPUT_TYPE
-from app.engine.node_kinds import INPUT_SOURCE_TYPES as _LEGACY_FILE_INPUT_TYPES
 from app.services.dataset_resolver import _input_refs
 from app.services.flow_service import _references_dataset
-
-_LEGACY_INPUT = next(iter(_LEGACY_FILE_INPUT_TYPES))
 
 
 def _input_node(node_id: str, node_type: str, config: dict) -> dict:
@@ -43,11 +40,6 @@ def test_input_refs_reads_id_and_pinned_version() -> None:
 def test_input_refs_version_defaults_to_none() -> None:
     graph = {"nodes": [_input_node("in", FILE_INPUT_TYPE, {"dataset_id": "ds1"})], "edges": []}
     assert _input_refs(graph) == {("ds1", None)}
-
-
-def test_input_refs_recognizes_legacy_input_types() -> None:
-    graph = {"nodes": [_input_node("in", _LEGACY_INPUT, {"dataset_id": "ds9"})], "edges": []}
-    assert _input_refs(graph) == {("ds9", None)}
 
 
 def test_input_refs_ignores_non_input_nodes() -> None:

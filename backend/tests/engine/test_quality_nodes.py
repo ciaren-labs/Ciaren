@@ -454,12 +454,12 @@ def sample_csv(tmp_path: Path) -> Path:
 
 
 def _assert_graph(dataset_id: str, assert_node: dict) -> dict:
-    """csvInput → assertion_node → csvOutput."""
+    """fileInput → assertion_node → fileOutput."""
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {"id": "assert", **assert_node},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "assert"},
@@ -531,10 +531,10 @@ def test_executor_chain_of_assertions(tmp_path: Path, sample_csv: Path, engine_n
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "a1", "type": "assertNotNull", "data": {"config": {"mode": "warn"}}},
             {"id": "a2", "type": "assertRowCount", "data": {"config": {"min_rows": 1, "mode": "warn"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "a1"},
@@ -571,8 +571,8 @@ def test_executor_non_assertion_node_has_none_fields(tmp_path: Path, sample_csv:
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }

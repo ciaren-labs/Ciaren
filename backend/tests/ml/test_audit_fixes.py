@@ -43,7 +43,7 @@ def test_preview_mode_skips_training_in_full_flow(ml_env, tmp_path):
     classification_df().to_csv(csv, index=False)
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "tr",
                 "type": "mlTrainClassifier",
@@ -90,7 +90,7 @@ def test_preview_output_has_the_runtime_columns(kind, config, expected):
 def test_train_only_flow_is_valid():
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "trainTestSplit", "data": {"config": {"seed": 1}}},
             {
                 "id": "tr",
@@ -109,7 +109,7 @@ def test_train_only_flow_is_valid():
 def test_flow_without_output_or_mltrain_still_rejected():
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "drop"}],
@@ -125,7 +125,7 @@ def test_train_only_flow_runs_and_logs(ml_env, tmp_path):
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "tr",
                 "type": "mlTrainClassifier",
@@ -162,14 +162,14 @@ def test_feature_importance_graph_wiring_validates():
     # mlTrain (single model output) -> featureImportance "model" handle -> output.
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "tr",
                 "type": "mlTrainRegressor",
                 "data": {"config": {"model_type": "ridge", "target_column": "y", "seed": 1}},
             },
             {"id": "fi", "type": "featureImportance", "data": {"config": {}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "tr"},

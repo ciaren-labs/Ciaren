@@ -1,6 +1,6 @@
 # Ciaren Documentation
 
-User-facing documentation for Ciaren — built with VitePress and imported into
+User-facing documentation for Ciaren, built with VitePress and imported into
 [ciaren.com/docs/latest](https://ciaren.com/docs/latest) by the website repository.
 See [Publishing](PUBLISHING.md) for the shared content and navigation contract.
 
@@ -59,7 +59,7 @@ npm run lint
 │   ├── cli.md
 │   ├── changelog.md
 │   └── troubleshooting.md
-├── transformations/                   # Flat — one file per node, no subfolders
+├── transformations/                   # Flat: one file per node, no subfolders
 │   ├── overview.md
 │   ├── filter-rows.md
 │   ├── join.md
@@ -125,7 +125,7 @@ npm run lint
 ```
 
 Static assets (images, sample files, favicon) live in `public/` at the docs
-root, not under `.vitepress/` — see [Assets](#assets) below.
+root, not under `.vitepress/`; see [Assets](#assets) below.
 
 ## Writing Documentation
 
@@ -243,15 +243,15 @@ description: What this example shows
 This repo does not deploy the docs site. `docs-deploy.yml` only lints and
 validates `docs/**` as a PR/push gate:
 
-1. **Tooling & lint** — `npm run test:tooling` and `npm run lint` (markdownlint).
-2. **Build & test** — `npm run build`, then the build output is validated and
+1. **Tooling & lint**: `npm run test:tooling` and `npm run lint` (markdownlint).
+2. **Build & test**: `npm run build`, then the build output is validated and
    checked for broken internal links (`npm run test:links`).
 
 `ciaren.com/docs` is published elsewhere, pulled from `docs/` here manually
 after cutting a release. There is no GitHub Pages
 deploy and no automatic sync in either direction. **What publishes there, which
 custom components are supported, and what fails the sync is documented in
-[PUBLISHING.md](PUBLISHING.md)** — read it before using custom diagram
+[PUBLISHING.md](PUBLISHING.md)**. Read it before using custom diagram
 components or editing the home page.
 
 Run the same checks locally before pushing:

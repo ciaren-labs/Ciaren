@@ -61,9 +61,9 @@ def _run(code: str, tmp_path: Path) -> pd.DataFrame:
 def _multi_join_graph(out_path: str) -> dict:
     return {
         "nodes": [
-            {"id": "oi", "type": "csvInput", "data": {"config": {"dataset_id": "order_items"}}},
-            {"id": "pr", "type": "csvInput", "data": {"config": {"dataset_id": "products"}}},
-            {"id": "ord", "type": "csvInput", "data": {"config": {"dataset_id": "orders"}}},
+            {"id": "oi", "type": "fileInput", "data": {"config": {"dataset_id": "order_items"}}},
+            {"id": "pr", "type": "fileInput", "data": {"config": {"dataset_id": "products"}}},
+            {"id": "ord", "type": "fileInput", "data": {"config": {"dataset_id": "orders"}}},
             {
                 "id": "calc",
                 "type": "calculatedColumn",
@@ -76,7 +76,7 @@ def _multi_join_graph(out_path: str) -> dict:
                 "type": "groupByAggregate",
                 "data": {"config": {"group_by": ["category"], "aggregations": {"line_total": "sum"}}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": out_path}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": out_path}}},
         ],
         "edges": [
             {"id": "e1", "source": "oi", "target": "calc"},
@@ -141,11 +141,11 @@ def test_polars_multi_join_del_is_safe(tmp_path: Path) -> None:
 def _diamond_graph(out_path: str) -> dict:
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "people"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "people"}}},
             {"id": "fa", "type": "filterRows", "data": {"config": {"column": "age", "operator": ">", "value": 25}}},
             {"id": "fb", "type": "filterRows", "data": {"config": {"column": "age", "operator": "<=", "value": 25}}},
             {"id": "cat", "type": "concatRows", "data": {"config": {}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": out_path}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": out_path}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "fa"},

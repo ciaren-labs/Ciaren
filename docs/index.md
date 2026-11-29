@@ -1,6 +1,6 @@
 ---
 layout: home
-title: Ciaren — AI-native visual ETL with pandas and Polars export
+title: "Ciaren: AI-native visual ETL with pandas and Polars export"
 titleTemplate: false
 description: Describe a data or ML pipeline in plain language, review the flow Ciaren proposes, edit it on the canvas, run locally and export pandas or Polars code.
 search: ciaren data engineering machine learning etl plugin platform visual polars pandas duckdb mlflow python code export local-first open source workflow builder
@@ -107,6 +107,30 @@ features:
 
 ## From a Prompt to a Running Pipeline
 
+<div style="margin: 1.5rem 0 2rem; border-radius: 14px; overflow: hidden; border: 1px solid var(--vp-c-divider);">
+  <video controls muted loop playsinline preload="none" aria-label="Recording of the Ciaren flow assistant: one request becomes a proposed flow in the chat, Apply creates it on the canvas, and the run draws a chart" poster="/screenshots/flow-assistant-build-poster.jpg" style="display:block; width:100%; height:auto;">
+    <source src="/screenshots/flow-assistant-build.mp4" type="video/mp4" />
+  </video>
+</div>
+
+Write one request for the whole flow. A prompt that works well names three
+things:
+
+- **The inputs**: the datasets, and the key that joins them.
+- **The steps, in order**: filters, calculated columns, groupings, sorting, or
+  the model to train and the column it predicts.
+- **The result**: a chart, a file to write, or the metric to check.
+
+The request in the recording:
+
+```text
+Join orders and customers on customer_id. Keep completed orders from 2025.
+Sum revenue by region and order_month, sorted by revenue, highest first.
+Add a bar chart of revenue by region and write the result to a CSV.
+```
+
+Then:
+
 1. **Describe.** In a flow, open **Assistant → Build** and write the result you
    want, for example "join orders with customers, compute revenue per country and
    chart it" or "train a random forest with 5-fold cross validation and show
@@ -145,7 +169,7 @@ result on real data, and export it as clean Polars, without leaving the editor.
 <div style="margin: 1.5rem 0 2.5rem; border-radius: 14px; overflow: hidden; box-shadow: 0 16px 48px -16px rgba(109,40,217,0.4); border: 1px solid var(--vp-c-divider);">
   <video autoplay loop muted playsinline aria-label="Demo of the Ciaren editor: a CSV file and a SQL table are joined, cleaned, and used to train a Random Forest classifier, previewed on real data, exported to Polars code, and run end to end" poster="/screenshots/hero-ml-pipeline-poster.jpg" style="display:block; width:100%; height:auto;">
     <source src="/hero-ml-pipeline.mp4" type="video/mp4" />
-    <img src="/screenshots/hero-ml-pipeline.gif" alt="Ciaren editor: a File Input (CSV) and a SQL Input joined, cleaned, and fed through Scale Features, Train/Test Split, a Random Forest classifier and Predict — previewed on real data, exported to clean Polars code, run end to end, and inspected through a Bar Chart node rendering the predicted-status distribution" style="width:100%" />
+    <img src="/screenshots/hero-ml-pipeline.gif" alt="Ciaren editor: a File Input (CSV) and a SQL Input joined, cleaned, and fed through Scale Features, Train/Test Split, a Random Forest classifier and Predict, previewed on real data, exported to clean Polars code, run end to end, and inspected through a Bar Chart node rendering the predicted-status distribution" style="width:100%" />
   </video>
 </div>
 

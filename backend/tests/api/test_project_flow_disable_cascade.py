@@ -11,7 +11,7 @@ import io
 from httpx import AsyncClient
 
 GRAPH = {
-    "nodes": [{"id": "n1", "type": "csvInput", "position": {"x": 0, "y": 0}, "data": {"config": {}}}],
+    "nodes": [{"id": "n1", "type": "fileInput", "position": {"x": 0, "y": 0}, "data": {"config": {}}}],
     "edges": [],
 }
 
@@ -76,7 +76,7 @@ async def test_reenable_keeps_dataset_disabled_flow_off(client: AsyncClient) -> 
     files = {"file": ("orders.csv", io.BytesIO(b"id,amt\n1,10\n"), "text/csv")}
     ds = (await client.post(f"/api/datasets/upload?project_id={proj['id']}", files=files)).json()
     graph = {
-        "nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}}],
+        "nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}}],
         "edges": [],
     }
     dep = await _flow(client, proj["id"], "dep", graph)

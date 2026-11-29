@@ -508,8 +508,8 @@ async def test_patch_dataset_disable_cascades_to_flows(client: AsyncClient) -> N
     up = await _upload(client, _csv(), "sales.csv")
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": up["id"]}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": up["id"]}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }
@@ -525,8 +525,8 @@ async def test_patch_dataset_disable_cascades_to_flows(client: AsyncClient) -> N
 async def _flow_using(client: AsyncClient, dataset_id: str, name: str = "f") -> dict:
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }

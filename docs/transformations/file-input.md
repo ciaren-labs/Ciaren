@@ -7,7 +7,7 @@ search: input csv excel parquet json text read dataset version source
 # File input
 
 Load data from a dataset you've uploaded into the flow. This is usually the first
-node in a pipeline — the entry point for a file-based ETL flow.
+node in a pipeline: the entry point for a file-based ETL flow.
 
 <FlowPipeline
   :nodes='[
@@ -18,7 +18,7 @@ node in a pipeline — the entry point for a file-based ETL flow.
   ]'
 />
 
-Ciaren now uses one uploaded-file input node with a format selector:
+File Input is a single node with a format selector:
 
 | Node type | Format setting | Reads |
 | --- | --- | --- |
@@ -27,11 +27,6 @@ Ciaren now uses one uploaded-file input node with a format selector:
 | `fileInput` | `parquet` | Columnar binary format |
 | `fileInput` | `json` / `jsonl` | JSON array/records or JSON Lines |
 | `fileInput` | `text` | Plain text, one row per line → single `text` column |
-
-Legacy `csvInput`, `excelInput`, `parquetInput`, `jsonInput`, and `textInput`
-nodes still run in existing flows, but new flows should use **File Input**. The
-[flow assistant](/guide/flow-assistant) also adds only File Input and leaves
-existing legacy inputs as they are.
 
 ## Use cases
 
@@ -224,7 +219,7 @@ df_log.write_parquet('readback.parquet')
 - **Pin a version for repeatable runs.** Leaving `dataset_version` empty always
   reads the latest upload; pinning makes a flow deterministic. See
   [Dataset versioning](/guide/projects-and-runs#dataset-versioning).
-- **No datasets listed?** Upload one first on the Datasets page — the form warns
+- **No datasets listed?** Upload one first on the Datasets page; the form warns
   when no compatible dataset exists for the node's format.
 - **JSON shape matters.** `pd.read_json` expects a JSON array (`[{...}, {...}]`)
   or a records-oriented object. Nested structures may require a downstream
@@ -234,8 +229,8 @@ df_log.write_parquet('readback.parquet')
 
 ## See also
 
-- [SQL input](./sql-input.md) — read live from a database instead of a file
-- [Database Connections](/guide/connections) — read files from S3, GCS, Azure Blob, or a local folder via a storage connection
-- [Projects & Runs](/guide/projects-and-runs) — datasets, versions, and runs
+- [SQL input](./sql-input.md): read live from a database instead of a file
+- [Database Connections](/guide/connections): read files from S3, GCS, Azure Blob, or a local folder via a storage connection
+- [Projects & Runs](/guide/projects-and-runs): datasets, versions, and runs
 - [Datasets API](/api/datasets)
 - Recipe: [Convert Excel to Parquet](/recipes/convert-excel-to-parquet)

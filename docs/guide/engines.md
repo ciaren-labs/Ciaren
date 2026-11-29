@@ -6,20 +6,23 @@ search: engines polars pandas default execution mode export code timeout
 
 # Engines: polars & pandas
 
-Ciaren executes flows through a small **engine abstraction**, so the same
-visual flow runs on either **polars** or **pandas**. Every transformation node is
-engine-agnostic — it knows how to run on both and how to generate code for both.
+The same visual flow runs on either **polars** or **pandas**. Every
+transformation node knows how to run on both and how to generate code for both.
 
 ## Which engine runs
 
-- **Editor runs** use the engine in the editor toolbar. A new flow starts on
+A run picks its engine in this order: the engine sent with the run, then the
+engine saved with the flow, then the server default, **polars**.
+
+![Engine choice for a run: an engine named in the run wins, then the engine saved with the flow, then the server default polars; the run records the engine it used](/illustrations/concepts/engine-choice.svg)
+
+- **Editor runs** send the engine in the editor toolbar. A new flow starts on
   **pandas**; the choice is saved with the flow.
 - **Preview** always runs on pandas, whatever the toolbar shows.
-- **API runs** that send no engine use the engine saved with the flow, then the
-  server default, **polars** (`settings.DEFAULT_ENGINE = "polars"`).
+- **API runs** that send no engine use the flow's saved engine, then the server
+  default.
 
-polars is fast and memory-light on small-to-medium data; pandas is fully
-supported. You can change the server-wide default:
+You can change the server-wide default:
 
 ```bash
 # backend/.env
@@ -33,16 +36,15 @@ ciaren serve --engine pandas
 
 ## Choosing an engine per run
 
-A single run can override the default. In the UI, pick the engine when you run a
-flow; over the API, pass it in the run body:
+To override the saved engine for one run over the API, pass it in the run body:
 
 ```bash
 curl -X POST http://localhost:8055/api/flows/{flow_id}/runs \
   -H "Content-Type: application/json" -d '{"engine": "pandas"}'
 ```
 
-The chosen engine is **recorded on the run**, so the run is reproducible and you
-can see which engine produced a given output.
+The engine is **recorded on the run**, so you can see which engine produced a
+given output.
 
 ## Code export: pandas, polars, and lazy polars
 
@@ -50,8 +52,8 @@ can see which engine produced a given output.
 code, all generated from the same graph. In the editor's **Generated code** dialog
 they appear as three tabs (click **Export** in the toolbar):
 
-![Switching the Generated code dialog between pandas, Polars, and lazy Polars — the code regenerates live from the same graph](/screenshots/export-python-code.gif)
- All three are standalone and readable — use whichever
+![Switching the Generated code dialog between pandas, Polars, and lazy Polars: the code regenerates live from the same graph](/screenshots/export-python-code.gif)
+ All three are standalone and readable; use whichever
 your downstream code prefers.
 
 :::code-group
@@ -88,7 +90,7 @@ df_sales.write_csv('summary.csv')
 ```python [polars (lazy)]
 import polars as pl
 
-df_sales = pl.scan_csv('sales.csv')  # LazyFrame — reads only what's needed
+df_sales = pl.scan_csv('sales.csv')  # LazyFrame: reads only what's needed
 
 df_sales = (
     df_sales.drop_nulls(subset='amount')
@@ -113,12 +115,12 @@ keeps its own `df_N` variable, since it must stay alive for every consumer.
 The `polars (lazy)` variant reads with `scan_*` and builds a single
 **`LazyFrame`** query that only materializes at the final `collect()`. This lets
 polars apply projection and predicate pushdown (read fewer columns, filter at the
-scan) and optimize joins — a real speedup on large files for no change in results.
+scan) and optimize joins, a real speedup on large files for no change in results.
 
-Some nodes have no lazy equivalent — [Pivot](/transformations/pivot),
+Some nodes have no lazy equivalent: [Pivot](/transformations/pivot),
 [Sample rows](/transformations/sample-rows),
 [Remove outliers](/transformations/remove-outliers),
-[Bin column](/transformations/bin-column),
+[Bin column](/transformations/bin-column) (equal-width mode),
 [Filter by expression](/transformations/filter-expression),
 [Python transform](/transformations/python-transform), and the six
 **Data Quality** assert nodes (Assert not null, Assert unique, Assert value
@@ -130,7 +132,7 @@ keeps the rest of the plan lazy.
 | Export dialect | When to choose |
 | --- | --- |
 | **pandas** | Existing pandas workflows, Jupyter notebooks, team familiarity |
-| **polars (eager)** | Default — fast, low-memory, idiomatic polars |
+| **polars (eager)** | Default: fast, low-memory, idiomatic polars |
 | **polars (lazy)** | Large files; lets polars push down filters and projections |
 
 ### Freeing intermediates (lower peak memory)
@@ -139,9 +141,9 @@ Pass `?free_intermediates=true` (the **Free intermediate tables (`del`)** checkb
 in the export dialog) to add a `del` after each dataframe's last use in the pandas
 and eager-polars scripts. This releases intermediate tables sooner, lowering peak
 memory on long pipelines. A fully linear flow already reuses one variable
-throughout, so it has nothing to `del` — the option matters for flows with
+throughout, so it has nothing to `del`; the option matters for flows with
 fan-outs or joins, where intermediates outlive the next step. The lazy script is
-unaffected — its variables are query plans, not materialized data, so there is
+unaffected: its variables are query plans, not materialized data, so there is
 nothing to free.
 
 ### Jupyter notebooks (`.ipynb`)
@@ -164,7 +166,7 @@ small.
 
 The above is about *exported code*. Inside Ciaren, the **polars** engine also
 loads CSV and Parquet inputs with a streaming reader (`scan_*` + a streaming
-`collect`), so a large input file is parsed in batches instead of all at once —
+`collect`), so a large input file is parsed in batches instead of all at once,
 lower peak memory at the point that usually dominates it. The result is identical
 to a plain read, so nothing else about your flow changes. (The pandas engine
 reads eagerly.)
@@ -177,7 +179,7 @@ loop** to avoid blocking the API. `EXECUTION_MODE` selects how:
 | Mode | Parallelism | Notes |
 | --- | --- | --- |
 | **`thread`** (default) | GIL-limited *across* runs; polars is still multi-core *within* a run | Simplest and fully featured (precise cancel, plugin node hooks); the right choice for local/interactive use |
-| **`process`** | True multi-core across concurrent runs | Crash isolation and real timeout enforcement, but coarser cancel, no node-level plugin hooks, and slower first run (worker spawn); only picklable args cross the boundary — the DB session stays in the parent |
+| **`process`** | True multi-core across concurrent runs | Crash isolation and real timeout enforcement, but coarser cancel, no node-level plugin hooks, and slower first run (worker spawn); only picklable args cross the boundary; the DB session stays in the parent |
 
 ```bash
 ciaren serve --execution-mode process
@@ -185,15 +187,15 @@ ciaren serve --execution-mode process
 
 **Recommendation:** stay on `thread` unless Ciaren runs as a long-lived shared
 server with scheduled jobs, or you need concurrent pandas-heavy runs to use
-multiple cores. The full decision guide — including cancellation, timeout, and
-plugin-hook trade-offs — is in
-[Advanced Setup → Execution tuning](/guide/advanced-setup#execution-tuning).
+multiple cores. The full decision guide (including cancellation, timeout, and
+plugin-hook trade-offs) is in
+[Advanced Setup → Execution tuning](/guide/execution-tuning).
 
 ## Run timeouts
 
 `RUN_TIMEOUT_SECONDS` (default `0` = no limit) abandons a run that overruns:
 
-- in **`process`** mode, the worker process is recycled to reclaim the CPU —
+- in **`process`** mode, the worker process is recycled to reclaim the CPU,
   immediately if no other run shares the pool, otherwise deferred until they
   finish, so one hung run can't abort its neighbors;
 - in **`thread`** mode, the run is abandoned (the thread itself finishes).
@@ -211,10 +213,10 @@ Each node also records a `duration_ms` in the run, so you can spot the slow step
   dtype inference, ordering) can differ. The exported code mirrors exactly what
   each engine does.
 - `calculatedColumn` uses pandas `df.eval` and polars `pl.sql_expr` under the
-  hood — keep expressions to arithmetic over columns (e.g. `price * quantity`).
+  hood; keep expressions to arithmetic over columns (e.g. `price * quantity`).
 
 ## See also
 
-- [Transformations Reference](/transformations/overview) — per-node generated code
-- [CLI Reference](/guide/cli) — `--engine`, `--execution-mode`, and env vars
-- [Projects & Runs](/guide/projects-and-runs) — inspecting run results
+- [Transformations Reference](/transformations/overview): per-node generated code
+- [CLI Reference](/guide/cli): `--engine`, `--execution-mode`, and env vars
+- [Projects & Runs](/guide/projects-and-runs): inspecting run results

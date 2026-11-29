@@ -70,12 +70,12 @@ in the editor before you run, preview or export the flow.
 
 Two layers, both in `app/flow_schema/validate.py`:
 
-1. **Schema shape** — `validate_document(data)` (Pydantic).
-2. **Graph structure** — `graph_structure_issues(graph)`: node ids present and
+1. **Schema shape**: `validate_document(data)` (Pydantic).
+2. **Graph structure**: `graph_structure_issues(graph)`: node ids present and
    unique, node types present, edges reference existing nodes.
 
 `validate(data)` runs both. `missing_node_types(document, available)` reports node
-types the host does not provide — the basis for a *"install plugin X to open this
+types the host does not provide: the basis for a *"install plugin X to open this
 project"* message.
 
 CLI:

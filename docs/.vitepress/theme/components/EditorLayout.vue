@@ -21,10 +21,10 @@ const PALETTE: { type: string; items: string[] }[] = [
 ]
 
 const CANVAS_NODES: PipelineNode[] = [
-  { label: 'CSV Input', type: 'input' },
+  { label: 'File Input', type: 'input' },
   { label: 'Drop Nulls', type: 'clean' },
   { label: 'Group By', type: 'transform' },
-  { label: 'CSV Output', type: 'output' },
+  { label: 'File Output', type: 'output' },
 ]
 
 const ACTIONS: { label: string; icon: IconName; primary?: boolean }[] = [

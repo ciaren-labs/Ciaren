@@ -559,7 +559,6 @@ class CrossValidate(NodeConfig):
 
 MODELS: dict[str, type[NodeConfig]] = {
     "fileInput": FileInput,
-    **{t: DatasetInput for t in ("csvInput", "excelInput", "parquetInput", "jsonInput", "textInput")},
     "fileOutput": FileOutput,
     "dropNulls": DropNulls,
     "fillNulls": FillNulls,

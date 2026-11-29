@@ -4,7 +4,7 @@ search: select columns keep reorder subset project
 description: Keep and reorder selected columns in a Ciaren dataframe. Configure the output fields and view generated pandas and Polars exports.
 ---
 
-# Select columns — `selectColumns`
+# Select columns: `selectColumns`
 
 Keep only the listed columns (and reorder them).
 
@@ -53,7 +53,7 @@ df_2 = df_1.select(['region', 'amount'])
 
 ## Tips & common mistakes
 
-- **Order matters** — the output columns follow the order you list them in.
+- **Order matters**: the output columns follow the order you list them in.
 - To drop just a couple of columns from a wide frame, use
   [Drop columns](./drop-columns.md) instead.
 

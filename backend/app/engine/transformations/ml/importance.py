@@ -19,6 +19,7 @@ from app.engine.transformations.ml.base import MetadataMLTransformation
 
 class FeatureImportanceTransformation(MetadataMLTransformation):
     type = "featureImportance"
+    export_var_stem = "feature_importance"
     # The single input is a trained model, so it arrives on a dedicated "model"
     # handle (type-checked like mlPredict's) — not a data "in" handle.
     input_handles = ("model",)

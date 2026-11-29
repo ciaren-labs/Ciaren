@@ -41,6 +41,7 @@ def test_gemini_round_trip_preserves_signed_model_parts_and_groups_parallel_resu
         ],
         usageMetadata={
             "promptTokenCount": 8,
+            "cachedContentTokenCount": 5,
             "candidatesTokenCount": 3,
             "thoughtsTokenCount": 2,
             "totalTokenCount": 14,
@@ -48,7 +49,7 @@ def test_gemini_round_trip_preserves_signed_model_parts_and_groups_parallel_resu
     )
     before = deepcopy(first_payload)
     first = CODEC.parse(first_payload)
-    assert first.text is None and first.usage == Usage(8, 6)
+    assert first.text is None and first.usage == Usage(8, 6, cached_input_tokens=5, reasoning_tokens=2)
     assert [call.arguments for call in first.tool_calls] == [{"node": "orders"}, {"node": "catalog"}]
     assert len({call.id for call in first.tool_calls}) == 2
     history = [

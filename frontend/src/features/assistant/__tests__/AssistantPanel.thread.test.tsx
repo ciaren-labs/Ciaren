@@ -8,6 +8,7 @@ import type { GraphJson } from "@/features/flows/types";
 import { useFlowEditorStore } from "@/stores/flowEditorStore";
 import { AssistantPanel } from "../AssistantPanel";
 import { Activity } from "../Activity";
+import { Thinking } from "../ReplyCards";
 
 type Call = { method: string; path: string; body: Record<string, unknown> | undefined };
 type Handler = (call: Call) => unknown;
@@ -183,6 +184,30 @@ describe("docked assistant panel (AC-U1)", () => {
     expect(opener).toHaveFocus();
   });
 
+  it("keeps the composer compact without dropping its hints", async () => {
+    const height = vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(96);
+    setup({ graph: { nodes: [], edges: [] } as never });
+    const { panel, textarea } = await openPanel();
+    // The shortcut is announced on the field instead of a footer hint that truncated.
+    expect(textarea).toHaveAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter");
+    expect(within(panel).queryByText(/Ctrl\+Enter/)).not.toBeInTheDocument();
+    expect(within(panel).getByText("deepseek-chat")).toBeInTheDocument();
+    // The request field grows with its text up to a cap, then scrolls.
+    fireEvent.change(textarea, { target: { value: "Keep 100 rows" } });
+    expect(textarea.style.height).toBe("96px");
+    height.mockReturnValue(900);
+    fireEvent.change(textarea, { target: { value: "Keep 100 rows, sorted by amount" } });
+    expect(textarea.style.height).toBe("160px");
+    height.mockRestore();
+    fireEvent.change(screen.getByLabelText("Input dataset"), { target: { value: "d1" } });
+    const right = screen.getByLabelText("Right input for Join");
+    expect(right).not.toHaveAccessibleDescription();
+    fireEvent.change(right, { target: { value: "d2" } });
+    expect(right).toHaveAccessibleDescription(
+      "The first dataset is the left input. A left Join keeps every row from it.",
+    );
+  });
+
   it("keeps an in-flight request alive when the panel closes", async () => {
     const pending = deferred<unknown>();
     routes["POST /api/assistant/flows/f1/turn"] = () => pending.promise;
@@ -239,8 +264,9 @@ describe("proposal card (AC-U3, AC-U6)", () => {
     expect(screen.getByText("1 new node · 1 updated setting · 1 connection")).toBeInTheDocument();
     expect(screen.getByText("Proposal ready: 1 new node, 1 updated setting, 1 connection")).toBeInTheDocument();
     expect(screen.getByText(/Expires in 3:00/)).toBeInTheDocument();
-    for (const name of ["Apply and save", "Discard", "Edit request", "Regenerate"])
-      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    const actions = within(screen.getByRole("group", { name: "Proposal actions" })).getAllByRole("button");
+    expect(actions.map((b) => b.textContent)).toEqual(["Apply and save", "Regenerate", "Edit request", "Discard"]);
+    for (const action of actions) expect(action).toBeEnabled();
   });
 
   it("uses the server expiry and turns Apply into Regenerate when expired", async () => {
@@ -469,6 +495,85 @@ describe("guidance card (AC-U4, F2)", () => {
   });
 });
 
+describe("diagnosis card", () => {
+  const fix = 'In the Filter Rows node "Completed orders", change the column status to order_status. Change no other node.';
+  const diagnosis = (extra: Record<string, unknown> = {}) => ({
+    message: "Completed orders failed. The column status is not in the input of this step.",
+    diagnosis: {
+      kind: "missing_column",
+      summary: "The column status is not in the input of this step.",
+      next_step: "Change the Filter Rows column from status to order_status.",
+      node_id: "l1",
+      node_label: "Completed orders",
+      node_type: "Filter Rows",
+      missing_column: "status",
+      columns: ["order_id", "order_status", "revenue"],
+      closest_column: "order_status",
+      advice: "Inspect the upstream column types in the local preview.",
+      ...extra,
+    },
+    suggestions: [{ label: "Use order_status", action: "build_request", target: fix }],
+  });
+
+  async function diagnose() {
+    setup();
+    const { panel } = await openPanel();
+    fireEvent.click(within(panel).getByRole("button", { name: "Diagnose" }));
+    await ask("Why did the last run fail?", "Diagnose flow");
+    const heading = await screen.findByRole("heading", { name: "Completed orders failed" });
+    return within(heading.closest("article")!);
+  }
+
+  it("names the failing node, the missing column, the closest one and the next step", async () => {
+    routes["POST /api/assistant/flows/f1/turn"] = () => diagnosis();
+    const card = await diagnose();
+    expect(card.getByText("Filter Rows")).toBeInTheDocument();
+    expect(card.getByText("Missing").nextElementSibling).toHaveTextContent("status");
+    expect(card.getByText("Closest").nextElementSibling).toHaveTextContent("order_status");
+    expect(within(card.getByRole("list", { name: "Input columns" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "order_id",
+      "order_status",
+      "revenue",
+    ]);
+    expect(card.getByText("Next step").nextElementSibling).toHaveTextContent(
+      "Change the Filter Rows column from status to order_status.",
+    );
+    expect(card.getByText("Inspect the upstream column types in the local preview.")).toBeInTheDocument();
+    // The card replaces the generic guidance; the combined message is not repeated.
+    expect(card.queryByText(/^Completed orders failed\. /)).not.toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "Inspect node" }));
+    expect(useFlowEditorStore.getState().selectedNodeId).toBe("l1");
+  });
+
+  it("fills in a Build request scoped to the node without sending it", async () => {
+    routes["POST /api/assistant/flows/f1/turn"] = () => diagnosis();
+    const card = await diagnose();
+    fireEvent.click(card.getByRole("button", { name: "Use order_status" }));
+    expect(screen.getByRole("button", { name: "Build" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("textbox", { name: "Request" })).toHaveValue(fix);
+    expect(turns()).toHaveLength(1);
+  });
+
+  it("omits the inspector link and column details the server did not send", async () => {
+    routes["POST /api/assistant/flows/f1/turn"] = () => ({
+      message: "The run exceeded its time limit or stopped before it finished.",
+      diagnosis: {
+        kind: "timeout",
+        summary: "The run exceeded its time limit or stopped before it finished.",
+        next_step: "Run the flow again, or reduce the input with Limit Rows before the slow step.",
+      },
+    });
+    setup();
+    const { panel } = await openPanel();
+    fireEvent.click(within(panel).getByRole("button", { name: "Diagnose" }));
+    await ask("Why?", "Diagnose flow");
+    const card = within((await screen.findByRole("heading", { name: "The run failed" })).closest("article")!);
+    expect(card.queryByRole("button", { name: "Inspect node" })).not.toBeInTheDocument();
+    expect(card.queryByText("Missing")).not.toBeInTheDocument();
+    expect(card.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
 describe("conflicts and unsaved canvas (F3)", () => {
   it("shows a 409 disabled_flow as guidance, not a failure", async () => {
     routes["POST /api/assistant/flows/f1/turn"] = () =>
@@ -486,6 +591,24 @@ describe("conflicts and unsaved canvas (F3)", () => {
     await ask("Keep 100 rows");
     expect(await screen.findByRole("heading", { name: "Request failed" })).toBeInTheDocument();
     expect(screen.getByText("Stale revision.")).toBeInTheDocument();
+  });
+
+  it("offers Retry and Edit request on the latest failed or cancelled request only", async () => {
+    let n = 0;
+    routes["POST /api/assistant/flows/f1/turn"] = () =>
+      ++n === 1 ? conflict({ detail: "Stale revision." }) : new Promise(() => {});
+    setup();
+    await ask("Keep 100 rows");
+    const failed = (await screen.findByRole("heading", { name: "Request failed" })).closest("article")!;
+    fireEvent.click(within(failed).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(turns()).toHaveLength(2));
+    expect(turns()[1].body?.question).toBe("Keep 100 rows");
+    // The older failure is history now; only the newest request offers actions.
+    expect(within(failed).queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel request" }));
+    const cancelled = screen.getByRole("heading", { name: "Request cancelled" }).closest("article")!;
+    fireEvent.click(within(cancelled).getByRole("button", { name: "Edit request" }));
+    expect(screen.getByRole("textbox", { name: "Request" })).toHaveValue("Keep 100 rows");
   });
 
   it("keeps a server unsaved_changes conflict out of the conversation", async () => {
@@ -558,6 +681,31 @@ describe("proposal trace, removals and server graph (F4, F5)", () => {
     expect(within(trace).getByText("Drafted a change").closest("li")).toHaveTextContent(/did not pass/);
     expect(within(trace).getByText("future_tool")).toBeInTheDocument();
     expect(screen.getByText("3 calls · 1,200 input tokens · 340 output tokens")).toBeInTheDocument();
+  });
+
+  it("shows what every turn spent, abstained ones too, and a conversation total", async () => {
+    let n = 0;
+    routes["POST /api/assistant/flows/f1/turn"] = () =>
+      ++n === 1
+        ? {
+            message: "Not sure.",
+            reason: "abstained",
+            usage: { calls: 4, input_tokens: 9000, output_tokens: 500, cached_input_tokens: 6000 },
+          }
+        : proposal({ usage: { calls: 2, input_tokens: 3000, output_tokens: 200, reasoning_tokens: 120 } });
+    setup();
+    await ask("Pivot by month");
+    const heading = await screen.findByRole("heading", { name: "The assistant was not confident" });
+    expect(within(heading.closest("article")!).getByTestId("assistant-usage")).toHaveTextContent(
+      "4 calls · 9,000 input tokens, 6,000 cached · 500 output tokens",
+    );
+    expect(screen.queryByText(/This conversation/)).not.toBeInTheDocument();
+    await ask("Keep 100 rows");
+    await screen.findByRole("heading", { name: "Proposed changes" });
+    expect(screen.getByText(/200 output tokens, 120 reasoning/)).toBeInTheDocument();
+    expect(screen.getByText(/This conversation/).closest("p")).toHaveTextContent(
+      "This conversation: 6 calls · 12,000 input tokens, 6,000 cached · 700 output tokens, 120 reasoning",
+    );
   });
 
   it("omits trace and usage when the server sends neither", async () => {
@@ -645,6 +793,28 @@ describe("request lifecycle (AC-U6)", () => {
     expect(screen.getByText(/Request cancelled/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+  });
+});
+
+describe("progress steps", () => {
+  const state = (li: HTMLElement) =>
+    li.getAttribute("aria-current") === "step" ? "active" : /done/.test(li.textContent ?? "") ? "done" : "pending";
+
+  it("marks finished, current and pending steps in one progress list", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Thinking mode="build" cancel={() => {}} cancelRef={() => {}} />);
+      const steps = () =>
+        within(screen.getByRole("list", { name: "Assistant progress" })).getAllByRole("listitem");
+      expect(steps().map(state)).toEqual(["active", "pending", "pending"]);
+      act(() => void vi.advanceTimersByTime(2600));
+      expect(steps().map(state)).toEqual(["done", "active", "pending"]);
+      act(() => void vi.advanceTimersByTime(4000));
+      expect(steps().map(state)).toEqual(["done", "done", "active"]);
+      expect(screen.getByRole("button", { name: "Cancel request" })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -809,7 +979,7 @@ describe("request payload fixes (AC-U10)", () => {
     await openPanel();
     fireEvent.change(screen.getByLabelText("Input dataset"), { target: { value: "d1" } });
     fireEvent.change(screen.getByLabelText("Right input for Join"), { target: { value: "d2" } });
-    fireEvent.change(await screen.findByLabelText(/Second lookup/), { target: { value: "d3" } });
+    fireEvent.change(await screen.findByLabelText("Second lookup for regression"), { target: { value: "d3" } });
     fireEvent.change(screen.getByLabelText("Regression target"), { target: { value: "shipping_cost" } });
     rerender(datasets.slice(0, 2));
     fireEvent.change(screen.getByRole("textbox", { name: "Request" }), { target: { value: "Predict cost" } });

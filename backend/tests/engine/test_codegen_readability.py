@@ -10,8 +10,11 @@ alongside them.
    reads as reads / transform blocks / writes.
 3. **Storage nodes** — ``storageInput`` / ``storageOutput`` export a guided
    placeholder in both dialects instead of crashing the whole export.
-4. **Sinks** — legacy typed outputs default to a filename matching their format,
+4. **Sinks** — an unnamed File Output defaults to a filename matching its format,
    and a lazy fan-out to several sinks collects the plan once, not per sink.
+5. **ML flows** — split outputs, the model and its predictions are named by
+   meaning (``df_train``, ``model``, ``df_predictions``), preprocessing is one
+   ColumnTransformer literal, and the polars bridge converts to pandas once.
 """
 
 import os
@@ -63,7 +66,7 @@ def _run_text_export(tmp_path: Path, code: str) -> subprocess.CompletedProcess[s
     )
 
 
-@pytest.mark.parametrize("node_type", ["fileInput", "textInput", "storageInput"])
+@pytest.mark.parametrize("node_type", ["fileInput", "storageInput"])
 @pytest.mark.parametrize("dialect", ["pandas", "polars", "lazy"])
 @pytest.mark.parametrize(
     "payload",
@@ -83,7 +86,7 @@ def test_text_input_export_reads_utf8_lines(tmp_path: Path, node_type: str, dial
     assert source.read_bytes() == payload
 
 
-@pytest.mark.parametrize("node_type", ["fileInput", "textInput", "storageInput"])
+@pytest.mark.parametrize("node_type", ["fileInput", "storageInput"])
 @pytest.mark.parametrize("dialect", ["pandas", "polars", "lazy"])
 @pytest.mark.parametrize("failure", ["missing", "invalid_utf8"])
 def test_text_input_export_preserves_read_failures(tmp_path: Path, node_type: str, dialect: str, failure: str) -> None:
@@ -122,7 +125,7 @@ def _write_text_code_workbook(path: Path) -> None:
     book.save(path)
 
 
-@pytest.mark.parametrize("node_type", ["excelInput", "fileInput", "storageInput"])
+@pytest.mark.parametrize("node_type", ["fileInput", "storageInput"])
 @pytest.mark.parametrize("dialect", ["pandas", "polars", "lazy"])
 def test_excel_text_cells_stay_text_in_export_and_runtime(tmp_path: Path, node_type: str, dialect: str) -> None:
     source = tmp_path / "codes.xlsx"
@@ -233,9 +236,9 @@ def test_short_scripts_are_untouched() -> None:
 def _linear_graph(dataset_id: str = "d") -> dict:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "drop"},
@@ -271,10 +274,10 @@ def test_parameter_prelude_reserves_the_name() -> None:
 def test_two_datasets_with_same_stem_stay_distinct() -> None:
     graph = {
         "nodes": [
-            {"id": "a", "type": "csvInput", "data": {"config": {"dataset_id": "d1"}}},
-            {"id": "b", "type": "csvInput", "data": {"config": {"dataset_id": "d2"}}},
+            {"id": "a", "type": "fileInput", "data": {"config": {"dataset_id": "d1"}}},
+            {"id": "b", "type": "fileInput", "data": {"config": {"dataset_id": "d2"}}},
             {"id": "cat", "type": "concatRows", "data": {"config": {}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "a", "target": "cat"},
@@ -290,7 +293,7 @@ def _sql_graph(table: str) -> dict:
     return {
         "nodes": [
             {"id": "in", "type": "sqlInput", "data": {"config": {"connection_id": "c", "table": table}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "in", "target": "out"}],
     }
@@ -340,7 +343,7 @@ def test_parameterized_storage_path_keeps_parameter_prelude() -> None:
                 "type": "storageInput",
                 "data": {"config": {"connection_id": "c", "path": "{{ obj }}", "format": "parquet"}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "a", "target": "out"}],
         "parameters": [{"name": "obj", "type": "string", "default": "exports/sales.parquet"}],
@@ -420,25 +423,25 @@ def test_storage_nodes_export_guided_placeholders() -> None:
 # --- driver: sink defaults and lazy collect-once ----------------------------------
 
 
-def test_legacy_typed_outputs_default_to_matching_extension() -> None:
-    for out_type, expected in (("excelOutput", "output.xlsx"), ("parquetOutput", "output.parquet")):
+def test_unnamed_file_outputs_default_to_matching_extension() -> None:
+    for fmt, expected in (("excel", "output.xlsx"), ("parquet", "output.parquet")):
         graph = _linear_graph()
-        graph["nodes"][2] = {"id": "out", "type": out_type, "data": {"config": {}}}
+        graph["nodes"][2] = {"id": "out", "type": "fileOutput", "data": {"config": {"format": fmt}}}
         for code in (
             CodeGenerator().generate(graph, {}),
             PolarsCodeGenerator().generate(graph, {}),
         ):
-            assert repr(expected) in code, f"{out_type}: expected {expected!r} in:\n{code}"
+            assert repr(expected) in code, f"{fmt}: expected {expected!r} in:\n{code}"
             assert "'output.csv'" not in code
 
 
 def _multi_sink_graph() -> dict:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
-            {"id": "o1", "type": "csvOutput", "data": {"config": {"path": "a.csv"}}},
-            {"id": "o2", "type": "csvOutput", "data": {"config": {"path": "b.csv"}}},
+            {"id": "o1", "type": "fileOutput", "data": {"config": {"path": "a.csv"}}},
+            {"id": "o2", "type": "fileOutput", "data": {"config": {"path": "b.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "drop"},
@@ -465,6 +468,112 @@ def test_lazy_single_sink_collects_inline(tmp_path: Path) -> None:
     (tmp_path / "people.csv").write_text("name,age\nAlice,30\nBob,\n")
     out = _run(code, tmp_path)
     assert list(out["name"]) == ["Alice"]
+
+
+# --- ML flows: meaningful names, declarative preprocessing, no bridge churn -------
+
+
+def _ml_graph(parameters: list[str] | None = None) -> dict:
+    """input -> filter -> split -> train (train) / predict (test + model) -> output."""
+    return {
+        "nodes": [
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "f", "type": "filterRows", "data": {"config": {"column": "price", "operator": ">", "value": 0}}},
+            {"id": "sp", "type": "trainTestSplit", "data": {"config": {"test_size": 0.25, "seed": 42}}},
+            {
+                "id": "tr",
+                "type": "mlTrainRegressor",
+                "data": {
+                    "config": {
+                        "model_type": "random_forest_regressor",
+                        "target_column": "price",
+                        "feature_columns": ["sqft", "rooms", "city"],
+                        "seed": 42,
+                    }
+                },
+            },
+            {"id": "pr", "type": "mlPredict", "data": {"config": {"output_column": "predicted_price"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
+        ],
+        "edges": [
+            {"id": "e1", "source": "in", "target": "f"},
+            {"id": "e2", "source": "f", "target": "sp"},
+            {"id": "e3", "source": "sp", "target": "tr", "sourceHandle": "train"},
+            {"id": "e4", "source": "sp", "target": "pr", "sourceHandle": "test"},
+            {"id": "e5", "source": "tr", "target": "pr", "sourceHandle": "model", "targetHandle": "model"},
+            {"id": "e6", "source": "pr", "target": "out"},
+        ],
+    }
+
+
+def _ml_export(dialect: str, parameter_lines: list[str] | None = None) -> str:
+    if dialect == "pandas":
+        return CodeGenerator().generate(_ml_graph(), {"d": "listings.csv"}, parameter_lines=parameter_lines)
+    return PolarsCodeGenerator().generate(
+        _ml_graph(), {"d": "listings.csv"}, lazy=dialect == "lazy", parameter_lines=parameter_lines
+    )
+
+
+def _write_listings(tmp_path: Path) -> None:
+    rows = ["sqft,rooms,city,price"]
+    for i in range(60):
+        sqft = "" if i % 9 == 0 else str(400 + 37 * i)
+        rows.append(f"{sqft},{1 + i % 5},{'abc'[i % 3]},{0 if i % 10 == 0 else 1000 + 150 * i}")
+    (tmp_path / "listings.csv").write_text("\n".join(rows) + "\n")
+
+
+@pytest.mark.parametrize("dialect", ["pandas", "polars", "lazy"])
+def test_ml_export_names_frames_and_model_by_meaning(tmp_path: Path, dialect: str) -> None:
+    code = _ml_export(dialect)
+    lines = code.splitlines()
+    split_src = "df_listings" if dialect == "pandas" else "df_listings_pd"
+    assert f"df_train, df_test = train_test_split({split_src}, test_size=0.25, random_state=42)" in lines
+    assert "features = ['sqft', 'rooms', 'city']" in lines
+    assert "model = Pipeline([" in lines
+    assert "model.fit(df_train[features], df_train['price'])" in lines
+    # The in-script model's features are known: no generic getattr alignment.
+    pred_dst = "df_predictions" if dialect == "pandas" else "df_predictions_pd"
+    assert f"{pred_dst}['predicted_price'] = model.predict(df_test[features])" in lines
+    assert "feature_names_in_" not in code
+    # Declarative preprocessing: one ColumnTransformer literal, no if-append blocks.
+    assert "_preprocessor = ColumnTransformer([" in lines
+    assert "if _numeric" not in code and "_transformers" not in code
+    assert max(len(line) for line in lines) <= 88
+    assert "_eager_" not in code and "df_1" not in code
+    _write_listings(tmp_path)
+    out = _run(code, tmp_path)
+    assert out["predicted_price"].notna().all()
+
+
+@pytest.mark.parametrize("lazy", [False, True])
+def test_polars_ml_export_bridges_to_pandas_once(lazy: bool) -> None:
+    code = _ml_export("lazy" if lazy else "polars")
+    # Split outputs feed only pandas-bodied nodes: they stay pandas instead of
+    # round-tripping through polars. Polars returns only for the File Output.
+    to_pandas = "df_listings.collect().to_pandas()" if lazy else "df_listings.to_pandas()"
+    assert f"df_listings_pd = {to_pandas}" in code.splitlines()
+    assert code.count("to_pandas()") == 1
+    assert code.count("pl.from_pandas(") == 1
+    lift = "df_predictions = pl.from_pandas(df_predictions_pd)" + (".lazy()" if lazy else "")
+    assert lift in code.splitlines()
+
+
+@pytest.mark.parametrize("dialect", ["pandas", "polars", "lazy"])
+def test_ml_export_names_yield_to_flow_parameters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dialect: str
+) -> None:
+    params = {"model": 1, "features": 2, "df_train": 3, "df_predictions": 4, "df_listings_pd": 5}
+    code = _ml_export(dialect, parameter_lines=[f"{k} = {v}" for k, v in params.items()])
+    lines = code.splitlines()
+    assert "model_2.fit(df_train_2[features_2], df_train_2['price'])" in lines
+    assert any(line.startswith("df_predictions_2") for line in lines)
+    _write_listings(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    namespace: dict = {}
+    exec(compile(code, "<ml export>", "exec"), namespace)  # noqa: S102 - exercising generated code
+    # No generated name rebinds a flow parameter.
+    assert {k: namespace[k] for k in params} == params
+    assert pd.read_csv(tmp_path / "out.csv")["predicted_price"].notna().all()
 
 
 # --- helpers ----------------------------------------------------------------------

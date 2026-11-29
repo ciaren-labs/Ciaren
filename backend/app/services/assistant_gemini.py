@@ -139,4 +139,10 @@ class GeminiGenerateContent:
         output_tokens = int(metadata.get("candidatesTokenCount") or 0) + int(metadata.get("thoughtsTokenCount") or 0)
         # totalTokenCount includes all request components. Count any remaining overhead toward the budget too.
         output_tokens = max(output_tokens, int(metadata.get("totalTokenCount") or 0) - input_tokens)
-        return Step("".join(text) if text and not calls else None, calls, Usage(input_tokens, output_tokens), content)
+        usage = Usage(
+            input_tokens,
+            output_tokens,
+            min(int(metadata.get("cachedContentTokenCount") or 0), input_tokens),
+            int(metadata.get("thoughtsTokenCount") or 0),
+        )
+        return Step("".join(text) if text and not calls else None, calls, usage, content)

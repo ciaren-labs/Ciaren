@@ -167,7 +167,13 @@ async def test_rf_cv_and_charts_from_an_empty_canvas(client, scripted):
         client, "Random forest with cross-validation and importance chart", dataset_id=dataset["id"]
     )
     assert "proposal" in reply and "reason" not in reply, reply
-    assert reply["usage"] == {"calls": 6, "input_tokens": 600, "output_tokens": 120}
+    assert reply["usage"] == {
+        "calls": 6,
+        "input_tokens": 600,
+        "output_tokens": 120,
+        "cached_input_tokens": 0,
+        "reasoning_tokens": 0,
+    }
     # The real provider step charged the hourly budget per call; unused reservations returned.
     assert len(assistant_provider._turns) == 6
     assert [s["tool"] for s in reply["steps"]][-2:] == ["validate", "finish"]
@@ -318,19 +324,47 @@ async def test_three_invalid_calls_end_the_turn(client, scripted):
     assert issues == ["bad_arguments"] and "everything" not in json.dumps(sent[-1])
 
 
-async def test_finish_requires_a_validate_of_the_final_graph(client, scripted):
+async def test_finish_requires_a_validated_final_graph(client, scripted):
+    # Each successful edit is validated on the spot; finish needs the final graph to pass.
     dataset = await upload(client, "f.csv", "a\n1\n")
-    ops = LIMITED
     sent = scripted(
-        [("propose_edit", {"ops": ops}), ("finish", {"summary": "Early."})],
-        [("validate", {}), ("propose_edit", {"ops": [{"op": "update_config", "node": "lim", "set": {"n": 2}}]})],
-        [("finish", {"summary": "Stale."})],
-        *VALIDATE_FINISH,
+        [("propose_edit", {"ops": [*LIMITED[:2], wire("src", "lim")]}), ("finish", {"summary": "Early."})],
+        [("propose_edit", {"ops": [LIMITED[2], wire("lim", "out")]})],
+        [("propose_edit", {"ops": [{"op": "remove_node", "node": "out"}]}), ("finish", {"summary": "Stale."})],
+        [
+            ("propose_edit", {"ops": [add("again", "fileOutput", dataset_name="Limited"), wire("lim", "again")]}),
+            ("finish", {"summary": "Done."}),
+        ],
     )
     _, _, reply = await turn(client, "Limit", dataset_id=dataset["id"])
+    assert [r["validated"] for r in results(sent[-1], "propose_edit")] == [False, True, False]
     refused = [r for r in results(sent[-1], "finish")]
     assert [r["issues"][0]["code"] for r in refused] == ["not_validated", "not_validated"]
     assert "proposal" in reply and reply["message"] == "Done." and "reason" not in reply
+
+
+async def test_slow_checks_report_an_applied_unvalidated_edit(client, scripted, monkeypatch):
+    # Running out of time after the edit is applied must not read as a refused edit, or
+    # the model repeats ops that already changed the working graph.
+    from app.services.assistant_tools import verify
+
+    dataset = await upload(client, "s.csv", "a\n1\n")
+    monkeypatch.setattr(assistant_agent, "TOOL_SECONDS", 1.0)
+    real, calls = verify.validate, []
+
+    async def slow_once(*args):
+        calls.append(1)
+        if len(calls) == 1:
+            await asyncio.sleep(5)
+        return await real(*args)
+
+    monkeypatch.setattr(verify, "validate", slow_once)
+    sent = scripted([("propose_edit", {"ops": LIMITED})], [("finish", {"summary": "Early."})], *VALIDATE_FINISH)
+    _, _, reply = await turn(client, "Limit", dataset_id=dataset["id"])
+    edited = results(sent[1], "propose_edit")[0]
+    assert edited["ok"] and edited["validated"] is False and edited["issues"][0]["code"] == "limit", edited
+    assert results(sent[2], "finish")[0]["issues"][0]["code"] == "not_validated"
+    assert "proposal" in reply and reply["message"] == "Done."
 
 
 async def test_no_tools_provider_uses_fallbacks_or_explains(client, scripted, structured_planner, monkeypatch):
@@ -603,6 +637,20 @@ async def test_expressions_accept_guessed_names_only_when_shared(client, db_sess
         ops[1] = add("f", "filterExpression", expression="wages > 1")
         _, unknown = await propose_edit(ctx, edit_of(*ops), start({}))
         assert unknown["issues"] == result["issues"]
+        assert "c0, c1" in result["issues"][0]["message"]
+
+
+@pytest.mark.parametrize(("share_names", "listed"), [(False, "c0, c1"), (True, "price, qty")])
+async def test_a_wrong_column_lists_the_input_columns(client, db_session, share_names, listed):
+    # The refusal names what the input offers, so the model fixes the edit without another
+    # tool call; names appear only when they are shared.
+    dataset = await upload(client, "w.csv", "price,qty\n2,3\n")
+    ctx = ToolContext(db_session, dataset["project_id"], {}, datasets={"d0": dataset["id"]}, share_names=share_names)
+    ops = [*LIMITED[:1], add("srt", "sortRows", columns=["c7"]), wire("src", "srt")]
+    _, result = await propose_edit(ctx, edit_of(*ops), start({}))
+    message = result["issues"][0]["message"]
+    assert result["issues"][0]["code"] == "missing_column" and listed in message
+    assert share_names or "price" not in message
 
 
 async def test_names_already_bound_in_the_stored_config_stay_usable(client, db_session):
@@ -644,11 +692,9 @@ async def test_shared_names_win_over_refs(client, db_session, share_names, bound
     assert next(n for n in work.graph["nodes"] if n["type"] == "sortRows")["data"]["config"]["columns"] == [bound]
 
 
-async def test_catalog_in_the_first_message_and_legacy_inputs_hidden(client, scripted):
+async def test_catalog_in_the_first_message(client, scripted):
     dataset = await upload(client, "c.csv", "a\n1\n")
-    legacy = [add("src", "csvInput", dataset_id="d0"), add("lim", "limitRows", n=1), wire("src", "lim")]
     sent = scripted(
-        [("propose_edit", {"ops": legacy}), ("get_node_schema", {"types": ["csvInput", "fileInput"]})],
         # A fileOutput without a name gets a default one.
         [("propose_edit", {"ops": [*LIMITED[:2], add("out", "fileOutput"), wire("src", "lim"), wire("lim", "out")]})],
         *VALIDATE_FINISH,
@@ -656,29 +702,15 @@ async def test_catalog_in_the_first_message_and_legacy_inputs_hidden(client, scr
     flow, url, reply = await turn(client, "Limit", dataset_id=dataset["id"])
     first = json.loads(sent[0][0]["content"])
     types = {entry[0] for entry in first["catalog"]}
-    assert {"fileInput", "join", "mlCrossValidate", "chartBar"} <= types and not types & {"csvInput", "parquetInput"}
+    assert {"fileInput", "join", "mlCrossValidate", "chartBar"} <= types
     assert len(sent[0][0]["content"].encode()) <= assistant_agent.FIRST_MESSAGE_BYTES
-    refused, schema = results(sent[1], "propose_edit")[0], results(sent[1], "get_node_schema")[0]
-    assert refused["issues"][0]["code"] == "policy" and schema["csvInput"] == {"error": "policy"}
+    # The unchanging catalog leads, so a prefix cache covers it on every turn.
+    assert sent[0][0]["content"].startswith('{"catalog": ')
     # A successful edit reports the columns of the nodes it touched, so no preview call is needed.
-    proposed = results(sent[2], "propose_edit")[-1]
+    proposed = results(sent[1], "propose_edit")[-1]
     assert proposed["ok"] and proposed["columns"]["lim"] == {"c0": "integer"}, proposed
     nodes, _ = await applied(client, flow, url, reply)
     assert nodes["fileOutput"]["data"]["config"]["dataset_name"] == "assistant_output"
-
-
-async def test_existing_legacy_inputs_stay_editable(client, db_session):
-    dataset = await upload(client, "l.csv", "a\n1\n")
-    ctx = ToolContext(db_session, dataset["project_id"], {}, datasets={"d0": dataset["id"]})
-    base = {
-        "nodes": [
-            {"id": "i" * 32, "type": "csvInput", "data": {"label": "In", "config": {"dataset_id": dataset["id"]}}}
-        ],
-        "edges": [],
-    }
-    ops = [add("lim", "limitRows", n=1), add("out", "fileOutput"), wire("n0", "lim"), wire("lim", "out")]
-    _, result = await propose_edit(ctx, edit_of(*ops), start(base))
-    assert result["ok"], result
 
 
 @pytest.mark.parametrize(

@@ -22,7 +22,7 @@ def _edge(source, target, target_handle=None):
 
 
 def _input(node_id="in1", dataset_id="ds1"):
-    return _node(node_id, "csvInput", {"dataset_id": dataset_id})
+    return _node(node_id, "fileInput", {"dataset_id": dataset_id})
 
 
 # -- Happy paths ----------------------------------------------------------
@@ -30,7 +30,7 @@ def _input(node_id="in1", dataset_id="ds1"):
 
 def test_simple_pipeline_is_valid():
     graph = {
-        "nodes": [_input(), _node("drop", "dropNulls"), _node("out", "csvOutput")],
+        "nodes": [_input(), _node("drop", "dropNulls"), _node("out", "fileOutput")],
         "edges": [_edge("in1", "drop"), _edge("drop", "out")],
     }
     validate_graph(graph)  # no raise
@@ -42,7 +42,7 @@ def test_join_with_both_sides_is_valid():
             _input("l"),
             _input("r"),
             _node("j", "join", {"on": "id"}),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("l", "j", "left"),
@@ -59,7 +59,7 @@ def test_concat_with_two_inputs_is_valid():
             _input("a"),
             _input("b"),
             _node("c", "concatRows"),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [_edge("a", "c"), _edge("b", "c"), _edge("c", "out")],
     }
@@ -72,8 +72,8 @@ def test_output_fan_out_from_one_node_is_valid():
         "nodes": [
             _input(),
             _node("drop", "dropNulls"),
-            _node("o1", "csvOutput"),
-            _node("o2", "parquetOutput"),
+            _node("o1", "fileOutput"),
+            _node("o2", "fileOutput", {"format": "parquet"}),
         ],
         "edges": [_edge("in1", "drop"), _edge("drop", "o1"), _edge("drop", "o2")],
     }
@@ -89,7 +89,7 @@ def test_two_edges_into_single_input_rejected():
             _input("a"),
             _input("b"),
             _node("drop", "dropNulls"),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("a", "drop"),
@@ -103,7 +103,7 @@ def test_two_edges_into_single_input_rejected():
 
 def test_join_missing_a_side_rejected():
     graph = {
-        "nodes": [_input("l"), _node("j", "join", {"on": "id"}), _node("out", "csvOutput")],
+        "nodes": [_input("l"), _node("j", "join", {"on": "id"}), _node("out", "fileOutput")],
         "edges": [_edge("l", "j", "left"), _edge("j", "out")],
     }
     with pytest.raises(GraphValidationError, match="right"):
@@ -112,7 +112,7 @@ def test_join_missing_a_side_rejected():
 
 def test_output_with_no_input_rejected():
     graph = {
-        "nodes": [_input(), _node("out", "csvOutput")],
+        "nodes": [_input(), _node("out", "fileOutput")],
         "edges": [],
     }
     with pytest.raises(GraphValidationError, match="exactly one input"):
@@ -124,7 +124,7 @@ def test_output_with_two_inputs_rejected():
         "nodes": [
             _input("a"),
             _input("b"),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [_edge("a", "out"), _edge("b", "out")],
     }
@@ -134,7 +134,7 @@ def test_output_with_two_inputs_rejected():
 
 def test_input_node_with_incoming_edge_rejected():
     graph = {
-        "nodes": [_input("a"), _input("b"), _node("out", "csvOutput")],
+        "nodes": [_input("a"), _input("b"), _node("out", "fileOutput")],
         "edges": [_edge("a", "b"), _edge("b", "out")],
     }
     with pytest.raises(GraphValidationError, match="cannot have an incoming"):
@@ -143,7 +143,7 @@ def test_input_node_with_incoming_edge_rejected():
 
 def test_input_node_without_dataset_rejected():
     graph = {
-        "nodes": [_input("a", dataset_id=""), _node("out", "csvOutput")],
+        "nodes": [_input("a", dataset_id=""), _node("out", "fileOutput")],
         "edges": [_edge("a", "out")],
     }
     with pytest.raises(GraphValidationError, match="no dataset"):
@@ -152,7 +152,7 @@ def test_input_node_without_dataset_rejected():
 
 def test_edge_to_unknown_handle_rejected():
     graph = {
-        "nodes": [_input(), _node("drop", "dropNulls"), _node("out", "csvOutput")],
+        "nodes": [_input(), _node("drop", "dropNulls"), _node("out", "fileOutput")],
         "edges": [
             _edge("in1", "drop", "wat"),  # dropNulls only has 'in'
             _edge("drop", "out"),
@@ -164,7 +164,7 @@ def test_edge_to_unknown_handle_rejected():
 
 def test_transform_with_no_input_rejected():
     graph = {
-        "nodes": [_input(), _node("drop", "dropNulls"), _node("out", "csvOutput")],
+        "nodes": [_input(), _node("drop", "dropNulls"), _node("out", "fileOutput")],
         "edges": [_edge("drop", "out")],  # drop has no upstream
     }
     with pytest.raises(GraphValidationError, match="not connected"):
@@ -174,7 +174,7 @@ def test_transform_with_no_input_rejected():
 def test_cycle_detection_works():
     """A back-edge that creates a cycle must be detected."""
     graph = {
-        "nodes": [_input("in1"), _node("a", "dropNulls"), _node("b", "dropNulls"), _node("out", "csvOutput")],
+        "nodes": [_input("in1"), _node("a", "dropNulls"), _node("b", "dropNulls"), _node("out", "fileOutput")],
         "edges": [
             _edge("in1", "a"),
             _edge("a", "b"),
@@ -201,7 +201,7 @@ def test_cycle_detection_is_iterative_for_large_graphs():
     edges = []
     for i in range(n):
         nodes.append(_node(f"t{i}", "dropNulls"))
-    nodes.append(_node("out", "csvOutput"))
+    nodes.append(_node("out", "fileOutput"))
 
     edges.append(_edge("in1", "t0"))
     for i in range(n - 1):
@@ -220,7 +220,7 @@ def test_cycle_detection_is_iterative_for_large_graphs():
 
 
 def _ml_input(node_id="in1", dataset_id="ds1"):
-    return _node(node_id, "csvInput", {"dataset_id": dataset_id})
+    return _node(node_id, "fileInput", {"dataset_id": dataset_id})
 
 
 def test_model_to_model_handle_is_valid():
@@ -231,7 +231,7 @@ def test_model_to_model_handle_is_valid():
             _node("tr", "mlTrainRegressor", {"model_type": "ridge", "target_column": "y", "seed": 1}),
             _node("pr", "mlPredict"),
             _node("fi", "featureImportance"),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("in1", "tr"),
@@ -251,7 +251,7 @@ def test_model_into_data_input_rejected():
             _ml_input(),
             _node("tr", "mlTrainRegressor", {"model_type": "ridge", "target_column": "y", "seed": 1}),
             _node("drop", "dropNulls"),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("in1", "tr"),
@@ -269,7 +269,7 @@ def test_data_into_model_input_rejected():
         "nodes": [
             _ml_input(),
             _node("fi", "featureImportance"),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("in1", "fi", "model"),  # data -> model input
@@ -297,7 +297,7 @@ def test_ancestor_subgraph_keeps_only_upstream_slice():
     graph = {
         "engine": "polars",
         "parameters": [{"name": "keep", "type": "integer", "default": 1}],
-        "nodes": [_n("in", "csvInput"), _n("a"), _n("b"), _n("sibling"), _n("down")],
+        "nodes": [_n("in", "fileInput"), _n("a"), _n("b"), _n("sibling"), _n("down")],
         "edges": [_e("in", "a"), _e("a", "b"), _e("in", "sibling"), _e("b", "down")],
     }
     sub = ancestor_subgraph(graph, "b")
@@ -312,7 +312,7 @@ def test_ancestor_subgraph_diamond_keeps_both_parents():
     from app.engine.graph import ancestor_subgraph
 
     graph = {
-        "nodes": [_n("in", "csvInput"), _n("l"), _n("r"), _n("j", "join")],
+        "nodes": [_n("in", "fileInput"), _n("l"), _n("r"), _n("j", "join")],
         "edges": [
             _e("in", "l"),
             _e("in", "r"),
@@ -356,7 +356,7 @@ def test_ancestor_subgraph_keeps_dangling_edges_into_the_slice():
 
 def _configured_graph(config):
     return {
-        "nodes": [_input(), _node("sel", "selectColumns", config), _node("out", "csvOutput")],
+        "nodes": [_input(), _node("sel", "selectColumns", config), _node("out", "fileOutput")],
         "edges": [_edge("in1", "sel"), _edge("sel", "out")],
     }
 
@@ -379,7 +379,7 @@ def test_missing_required_config_falls_back_to_node_type_label():
 
 def test_unknown_node_type_rejected():
     graph = {
-        "nodes": [_input(), _node("x", "notATransform"), _node("out", "csvOutput")],
+        "nodes": [_input(), _node("x", "notATransform"), _node("out", "fileOutput")],
         "edges": [_edge("in1", "x"), _edge("x", "out")],
     }
     with pytest.raises(GraphValidationError, match="Unknown node type"):
@@ -390,7 +390,7 @@ def test_input_and_output_nodes_are_skipped():
     # Input/output config rules live in validate_graph; validate_node_configs
     # must not require e.g. a dataset on an input node.
     graph = {
-        "nodes": [_node("in1", "csvInput"), _node("out", "csvOutput")],
+        "nodes": [_node("in1", "fileInput"), _node("out", "fileOutput")],
         "edges": [_edge("in1", "out")],
     }
     validate_node_configs(graph)  # no raise

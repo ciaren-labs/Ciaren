@@ -94,4 +94,34 @@ describe("ProposalReview", () => {
     expect(all).toHaveTextContent('hyperparameters: {"n_estimators":200,"max_depth":8}');
     expect(all).toHaveTextContent("class weight: balanced");
   });
+
+  it("titles every map caption with its full name, since narrow columns clip long names", () => {
+    const added = [
+      node("in", "fileInput", "File Input", { dataset_id: "d1" }),
+      node("big", "filterExpression", "Filter by Expression", { expression: "revenue > 100" }),
+      node("agg", "groupByAggregate", "Group By Aggregate", {}),
+    ];
+    render(
+      <ProposalReview
+        delta={{
+          added,
+          changed: [],
+          connected: [
+            { id: "e1", source: "in", target: "big" },
+            { id: "e2", source: "big", target: "agg" },
+          ],
+          disconnected: [],
+        }}
+        base={{ nodes: [], edges: [] }}
+        datasets={[]}
+        inspectNode={() => {}}
+      />,
+    );
+    const captions = [...document.querySelectorAll<HTMLElement>(".assistant-map [data-map-label]")];
+    expect(captions.map((c) => [c.textContent, c.title])).toEqual([
+      ["Input", "Input"],
+      ["Filter by Expression", "Filter by Expression"],
+      ["Group By Aggregate", "Group By Aggregate"],
+    ]);
+  });
 });
