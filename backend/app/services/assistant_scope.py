@@ -16,7 +16,7 @@ from app.db.models.flow import Flow
 from app.db.models.run import FlowRun
 from app.ml.availability import ml_extension_ready
 from app.schemas.assistant import Reason, Reply, Suggestion, Turn
-from app.services import assistant_join, assistant_provider
+from app.services import assistant_diagnosis, assistant_join, assistant_provider
 from app.services.assistant_graph import INPUTS, MAX_EDGES, MAX_NODES, SAFE, STEPS, Graph, inspect
 from app.services.assistant_policy import POLICY
 
@@ -88,20 +88,7 @@ class Route:
     nodes: list[Graph] = field(default_factory=list)
     edges: list[Graph] = field(default_factory=list)
     failure: str = ""
-
-
-def failure_category(raw: str | None) -> str:
-    if not raw:
-        return "No failed run recorded."
-    for terms, category in (
-        (("column", "keyerror"), "A column reference failed. Check transformation columns against the input schema."),
-        (("connect", "cycle", "handle"), "A connection failed validation. Inspect the input and output handles."),
-        (("dataset", "file"), "An input was unavailable. Check the selected dataset and version."),
-        (("type", "cast", "numeric"), "A type conversion failed. Check column types and transformation settings."),
-    ):
-        if any(t in raw.lower() for t in terms):
-            return category
-    return "The last failed run reported an unclassified error. Review its details locally."
+    diagnosis: assistant_diagnosis.Diagnosis | None = None
 
 
 def unsupported(reason: Reason, message: str, *suggestions: Suggestion, supported: list[str] | None = None) -> Reply:
@@ -157,22 +144,22 @@ async def preflight(db: AsyncSession, flow: Flow, body: Turn) -> Route | Reply:
             EDIT,
         )
     nodes, edges = inspect(base)
-    failure = ""
+    route = Route("plan", base, nodes, edges)
     if body.mode == "diagnose":
-        error = await db.scalar(
-            select(FlowRun.error_message)
+        run = await db.scalar(
+            select(FlowRun)
             .where(FlowRun.flow_id == flow.id, FlowRun.status == "failed")
             .order_by(FlowRun.created_at.desc())
             .limit(1)
         )
-        if error is None:
+        if run is None:
             return unsupported(
                 "no_failed_run",
                 "Diagnose explains the latest failed run, and this flow has none.",
                 Suggestion(label="Switch to Build", action="switch_mode", target="build"),
             )
-        failure = failure_category(error)
-    route = Route("plan", base, nodes, edges, failure)
+        route.diagnosis = await assistant_diagnosis.diagnose(db, flow.project_id, run, nodes)
+        route.failure = route.diagnosis.summary
     if body.training is not None:
         if not ml_extension_ready():
             return unsupported(

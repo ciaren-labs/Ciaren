@@ -220,7 +220,7 @@ def _build(base: Graph, ops: list[AnyOp]) -> tuple[Graph, Graph]:
 
 
 async def propose(
-    db: AsyncSession, project: str, body: Turn, base: Graph, failure: str
+    db: AsyncSession, project: str, body: Turn, base: Graph, failure: Graph | None = None
 ) -> tuple[Graph, Graph, list[InputVersion]] | None:
     nodes, edges = inspect(base)
     join = next((n for n in nodes if n["type"] == "join"), None)

@@ -181,8 +181,45 @@ class Refused(ClosedModel):
 
 class Suggestion(ClosedModel):
     label: str
-    action: Literal["save", "switch_mode", "open_docs", "enable_ml", "manual_edit", "share_names", "retry"]
+    action: Literal[
+        "save", "switch_mode", "open_docs", "enable_ml", "manual_edit", "share_names", "retry", "build_request"
+    ]
+    #: The mode for ``switch_mode``, a docs URL for ``open_docs``, the request text for ``build_request``.
     target: str | None = None
+
+
+DiagnosisKind = Literal[
+    "missing_column",
+    "type_cast",
+    "date_parse",
+    "join_key_type",
+    "arithmetic",
+    "empty_input",
+    "input_unavailable",
+    "connection",
+    "timeout",
+    "python_transform",
+    "invalid_config",
+    "unknown",
+]
+
+
+class Diagnosis(ClosedModel):
+    """The latest failed run, explained on the server. Shown to the user only."""
+
+    kind: DiagnosisKind
+    summary: str
+    next_step: str
+    #: Present when the failing node is still on the canvas.
+    node_id: str | None = None
+    node_label: str | None = None
+    node_type: str | None = None
+    missing_column: str | None = None
+    #: The failing node's input columns, from the run's stored results.
+    columns: list[str] | None = None
+    closest_column: str | None = None
+    #: The fixed check text the provider selected, if any.
+    advice: str | None = None
 
 
 class Choice(ClosedModel):
@@ -238,3 +275,4 @@ class Reply(ClosedModel):
     #: For ``needs_choice``: the question as the model wrote it, and the options to pick from.
     ask: str | None = None
     choices: list[Choice] | None = None
+    diagnosis: Diagnosis | None = None

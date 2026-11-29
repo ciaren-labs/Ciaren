@@ -280,7 +280,9 @@ async def test_review_apply_replay_export_and_diagnosis(client, enabled, db_sess
     exported = await client.post(f"/api/flows/{flow['id']}/export/python")
     assert exported.status_code == 200 and exported.json()["code"] and exported.json()["polars"]
     assert KEY not in exported.text
-    db_session.add(FlowRun(flow_id=flow["id"], status="failed", error_message="column error: " + ROW))
+    # The Polars wording for a missing column; the run stored no node results.
+    missing = f'unable to find column "{ROW}"; valid columns: ["private_column"]'
+    db_session.add(FlowRun(flow_id=flow["id"], status="failed", error_message=missing))
     await db_session.commit()
     body.update(mode="diagnose", revision=flow["updated_at"], graph=graph)
     completion.return_value = {"replace": 1, "steps": [{"kind": "limitRows", "count": 2}]}
