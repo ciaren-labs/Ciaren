@@ -23,16 +23,17 @@ class GraphValidationError(Exception):
 
 
 # Former single-format file node types, replaced by File Input and File Output. A
-# stored flow can still contain one; validation then names the replacement.
-_REMOVED_FILE_NODE_TYPES = frozenset(
+# stored flow can still contain one; validation and import then name the replacement.
+REMOVED_FILE_NODE_TYPES = frozenset(
     {"csvInput", "excelInput", "parquetInput", "jsonInput", "textInput", "csvOutput", "excelOutput", "parquetOutput"}
 )
+REMOVED_FILE_NODE_HINT = "Single-format file nodes were removed: replace it with a File Input or File Output node."
 
 
 def _unknown_node_type(node_type: str) -> GraphValidationError:
     message = f"Unknown node type: {node_type!r}"
-    if node_type in _REMOVED_FILE_NODE_TYPES:
-        message += ". Single-format file nodes were removed: replace it with a File Input or File Output node."
+    if node_type in REMOVED_FILE_NODE_TYPES:
+        message += f". {REMOVED_FILE_NODE_HINT}"
     return GraphValidationError(message)
 
 

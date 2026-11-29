@@ -134,13 +134,18 @@ async def test_import_node_without_type_is_400(client: AsyncClient) -> None:
     assert r.status_code == 400, r.text
 
 
-async def test_import_unknown_node_type_is_400_and_names_it(client: AsyncClient) -> None:
+@pytest.mark.parametrize(
+    "node_type, hint",
+    [("wat", "Install the matching extra"), ("csvInput", "replace it with a File Input or File Output node")],
+)
+async def test_import_unknown_node_type_is_400_and_names_it(client: AsyncClient, node_type: str, hint: str) -> None:
     r = await client.post(
         "/api/flows/import",
-        json={"graph_json": {"nodes": [{"id": "x", "type": "wat", "data": {}}], "edges": []}},
+        json={"graph_json": {"nodes": [{"id": "x", "type": node_type, "data": {}}], "edges": []}},
     )
     assert r.status_code == 400
-    assert "wat" in r.json()["detail"]
+    assert node_type in r.json()["detail"]
+    assert hint in r.json()["detail"]
 
 
 # -- sanitization ------------------------------------------------------------
