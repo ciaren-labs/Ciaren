@@ -75,8 +75,26 @@ export interface Suggestion {
     | "enable_ml"
     | "manual_edit"
     | "share_names"
-    | "retry";
+    | "retry"
+    | "build_request";
+  /** The mode for `switch_mode`, a docs URL for `open_docs`, the request text for `build_request`. */
   target?: string;
+}
+/** The latest failed run, explained on the server with the names the user sees. */
+export interface Diagnosis {
+  kind: string;
+  summary: string;
+  next_step: string;
+  /** Present when the failing node is still on the canvas. */
+  node_id?: string;
+  node_label?: string;
+  node_type?: string;
+  missing_column?: string;
+  /** The failing node's input columns in that run. */
+  columns?: string[];
+  closest_column?: string;
+  /** A fixed check the model picked. */
+  advice?: string;
 }
 /** Provider calls and tokens one turn spent; cached and reasoning tokens are parts of the totals. */
 export interface Usage {
@@ -125,6 +143,7 @@ export interface Reply {
   /** For `needs_choice`: the question as the model wrote it, sent back with the pick. */
   ask?: string;
   choices?: Choice[];
+  diagnosis?: Diagnosis;
 }
 /** An option of a `needs_choice` reply: shown by `label`, sent back as `reply`. */
 export interface Choice {

@@ -406,6 +406,125 @@ const ASSISTANT_GUIDE = docsPage("guide/flow-assistant");
 const docsUrl = (target?: string) =>
   target && /^https:\/\//.test(target) ? target : ASSISTANT_GUIDE;
 
+function SuggestionButtons({
+  suggestions,
+  busy,
+  act,
+}: {
+  suggestions: Suggestion[];
+  busy: boolean;
+  act: (suggestion: Suggestion) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {suggestions.map((s, i) =>
+        // Links and actions share one button shape, so a row of them lines up.
+        s.action === "open_docs" ? (
+          <Button key={i} asChild size="sm" variant="outline">
+            <a href={docsUrl(s.target)} target="_blank" rel="noreferrer">
+              {s.label}
+            </a>
+          </Button>
+        ) : s.action === "enable_ml" ? (
+          <Button key={i} asChild size="sm" variant="outline">
+            <Link to="/settings">{s.label}</Link>
+          </Button>
+        ) : (
+          <Button
+            key={i}
+            size="sm"
+            variant={i === 0 ? "default" : "outline"}
+            // A column name can be long; the label wraps inside the 22rem dock.
+            className="h-auto min-h-8 max-w-full whitespace-normal break-words text-left"
+            disabled={busy}
+            onClick={() => act(s)}
+          >
+            {s.label}
+          </Button>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** Why the latest run failed, worked out on the server, with the fix it implies. */
+export function DiagnosisCard({
+  turn,
+  busy,
+  inspectNode,
+  act,
+}: {
+  turn: Turn;
+  busy: boolean;
+  inspectNode: (id: string) => void;
+  act: (suggestion: Suggestion) => void;
+}) {
+  const reply = turn.reply!;
+  const d = reply.diagnosis!;
+  const node = d.node_label ?? d.node_type;
+  return (
+    <Card
+      turn={turn}
+      icon={<CircleAlert aria-hidden className="size-4 shrink-0 text-destructive" />}
+      title={node ? `${node} failed` : "The run failed"}
+    >
+      <div className="grid min-w-0 gap-2 text-sm [overflow-wrap:anywhere]">
+        {(d.node_type || d.node_id) && (
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {d.node_type && d.node_type !== node && <span>{d.node_type}</span>}
+            {d.node_id && (
+              <button
+                type="button"
+                className="font-medium text-primary underline"
+                onClick={() => inspectNode(d.node_id!)}
+              >
+                Inspect node
+              </button>
+            )}
+          </p>
+        )}
+        <p>{d.summary}</p>
+        {d.missing_column && (
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+            <dt className="text-muted-foreground">Missing</dt>
+            <dd className="font-medium">{d.missing_column}</dd>
+            {d.closest_column && (
+              <>
+                <dt className="text-muted-foreground">Closest</dt>
+                <dd className="font-medium">{d.closest_column}</dd>
+              </>
+            )}
+            {!!d.columns?.length && (
+              <>
+                <dt className="text-muted-foreground">Input had</dt>
+                <dd>
+                  <ul aria-label="Input columns" className="flex flex-wrap gap-1">
+                    {d.columns.map((c) => (
+                      <li key={c} className="rounded-md bg-muted px-1.5 py-0.5">
+                        {c}
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </>
+            )}
+          </dl>
+        )}
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Next step
+          </p>
+          <p>{d.next_step}</p>
+        </div>
+        {d.advice && <p className="text-muted-foreground">{d.advice}</p>}
+      </div>
+      {!!reply.suggestions?.length && (
+        <SuggestionButtons suggestions={reply.suggestions} busy={busy} act={act} />
+      )}
+    </Card>
+  );
+}
+
 /** Shown when the reply proposes nothing: explain why and offer next actions. */
 export function GuidanceCard({
   turn,
@@ -447,32 +566,7 @@ export function GuidanceCard({
         </div>
       )}
       {!!reply.suggestions?.length && (
-        <div className="flex flex-wrap gap-2">
-          {reply.suggestions.map((s, i) =>
-            // Links and actions share one button shape, so a row of them lines up.
-            s.action === "open_docs" ? (
-              <Button key={i} asChild size="sm" variant="outline">
-                <a href={docsUrl(s.target)} target="_blank" rel="noreferrer">
-                  {s.label}
-                </a>
-              </Button>
-            ) : s.action === "enable_ml" ? (
-              <Button key={i} asChild size="sm" variant="outline">
-                <Link to="/settings">{s.label}</Link>
-              </Button>
-            ) : (
-              <Button
-                key={i}
-                size="sm"
-                variant={i === 0 ? "default" : "outline"}
-                disabled={busy}
-                onClick={() => act(s)}
-              >
-                {s.label}
-              </Button>
-            ),
-          )}
-        </div>
+        <SuggestionButtons suggestions={reply.suggestions} busy={busy} act={act} />
       )}
     </Card>
   );

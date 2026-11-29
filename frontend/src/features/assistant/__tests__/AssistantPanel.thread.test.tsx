@@ -495,6 +495,85 @@ describe("guidance card (AC-U4, F2)", () => {
   });
 });
 
+describe("diagnosis card", () => {
+  const fix = 'In the Filter Rows node "Completed orders", change the column status to order_status. Change no other node.';
+  const diagnosis = (extra: Record<string, unknown> = {}) => ({
+    message: "Completed orders failed. The column status is not in the input of this step.",
+    diagnosis: {
+      kind: "missing_column",
+      summary: "The column status is not in the input of this step.",
+      next_step: "Change the Filter Rows column from status to order_status.",
+      node_id: "l1",
+      node_label: "Completed orders",
+      node_type: "Filter Rows",
+      missing_column: "status",
+      columns: ["order_id", "order_status", "revenue"],
+      closest_column: "order_status",
+      advice: "Inspect the upstream column types in the local preview.",
+      ...extra,
+    },
+    suggestions: [{ label: "Use order_status", action: "build_request", target: fix }],
+  });
+
+  async function diagnose() {
+    setup();
+    const { panel } = await openPanel();
+    fireEvent.click(within(panel).getByRole("button", { name: "Diagnose" }));
+    await ask("Why did the last run fail?", "Diagnose flow");
+    const heading = await screen.findByRole("heading", { name: "Completed orders failed" });
+    return within(heading.closest("article")!);
+  }
+
+  it("names the failing node, the missing column, the closest one and the next step", async () => {
+    routes["POST /api/assistant/flows/f1/turn"] = () => diagnosis();
+    const card = await diagnose();
+    expect(card.getByText("Filter Rows")).toBeInTheDocument();
+    expect(card.getByText("Missing").nextElementSibling).toHaveTextContent("status");
+    expect(card.getByText("Closest").nextElementSibling).toHaveTextContent("order_status");
+    expect(within(card.getByRole("list", { name: "Input columns" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "order_id",
+      "order_status",
+      "revenue",
+    ]);
+    expect(card.getByText("Next step").nextElementSibling).toHaveTextContent(
+      "Change the Filter Rows column from status to order_status.",
+    );
+    expect(card.getByText("Inspect the upstream column types in the local preview.")).toBeInTheDocument();
+    // The card replaces the generic guidance; the combined message is not repeated.
+    expect(card.queryByText(/^Completed orders failed\. /)).not.toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "Inspect node" }));
+    expect(useFlowEditorStore.getState().selectedNodeId).toBe("l1");
+  });
+
+  it("fills in a Build request scoped to the node without sending it", async () => {
+    routes["POST /api/assistant/flows/f1/turn"] = () => diagnosis();
+    const card = await diagnose();
+    fireEvent.click(card.getByRole("button", { name: "Use order_status" }));
+    expect(screen.getByRole("button", { name: "Build" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("textbox", { name: "Request" })).toHaveValue(fix);
+    expect(turns()).toHaveLength(1);
+  });
+
+  it("omits the inspector link and column details the server did not send", async () => {
+    routes["POST /api/assistant/flows/f1/turn"] = () => ({
+      message: "The run exceeded its time limit or stopped before it finished.",
+      diagnosis: {
+        kind: "timeout",
+        summary: "The run exceeded its time limit or stopped before it finished.",
+        next_step: "Run the flow again, or reduce the input with Limit Rows before the slow step.",
+      },
+    });
+    setup();
+    const { panel } = await openPanel();
+    fireEvent.click(within(panel).getByRole("button", { name: "Diagnose" }));
+    await ask("Why?", "Diagnose flow");
+    const card = within((await screen.findByRole("heading", { name: "The run failed" })).closest("article")!);
+    expect(card.queryByRole("button", { name: "Inspect node" })).not.toBeInTheDocument();
+    expect(card.queryByText("Missing")).not.toBeInTheDocument();
+    expect(card.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
 describe("conflicts and unsaved canvas (F3)", () => {
   it("shows a 409 disabled_flow as guidance, not a failure", async () => {
     routes["POST /api/assistant/flows/f1/turn"] = () =>

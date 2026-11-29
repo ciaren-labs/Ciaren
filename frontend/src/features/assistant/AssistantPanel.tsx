@@ -54,6 +54,7 @@ import { suggestedPrompts } from "./suggestions";
 import {
   AnswerCard,
   ChoiceCard,
+  DiagnosisCard,
   GuidanceCard,
   PromptChips,
   ProposalCard,
@@ -582,6 +583,13 @@ export function AssistantPanel({
         return again({ ...turn.inputs, shareNames: true });
       case "retry":
         return again();
+      case "build_request":
+        // Filled in, not sent: the request names the node and columns, so the user reviews it first.
+        if (suggestion.target) {
+          setMode("build");
+          choose(suggestion.target);
+        }
+        return;
     }
   }
   function edit(turn: Turn) {
@@ -839,6 +847,13 @@ export function AssistantPanel({
                       />
                     ) : turn.mode === "docs" || turn.reply?.citation ? (
                       <AnswerCard turn={turn} />
+                    ) : turn.reply?.diagnosis ? (
+                      <DiagnosisCard
+                        turn={turn}
+                        busy={busy}
+                        inspectNode={inspectNode}
+                        act={(suggestion) => void act(turn, suggestion)}
+                      />
                     ) : (
                       <GuidanceCard
                         turn={turn}
