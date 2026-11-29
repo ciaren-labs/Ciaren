@@ -320,8 +320,10 @@ class Take:
         self.moves = [(at(e["frame"]), e["move"]) for e in events if "move" in e]
         # Each journaled move ends in a click on its target once the glide lands.
         self.clicks = [(t + GLIDE, move[2:]) for t, move in self.moves]
-        self.pops = [(at(e["frame"]), e["nodes"]) for e in events if "nodes" in e and e.get("kind") != "map"]
-        self.walks = [(at(e["frame"]), e["nodes"]) for e in events if e.get("kind") == "map"]
+        nodes = [(at(e["frame"]), e) for e in events if "nodes" in e]
+        nodes = [(t, e) for t, e in nodes if 0 <= t < self.length]
+        self.pops = [(t, e["nodes"]) for t, e in nodes if e.get("kind") != "map"]
+        self.walks = [(t, e["nodes"]) for t, e in nodes if e.get("kind") == "map"]
         self.master = Master(folder / MASTER)
 
     def time(self, frame):

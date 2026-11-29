@@ -144,6 +144,9 @@ class ArchivedTakeTests(unittest.TestCase):
         self.assertShows(diagnose, diagnose.length - 1e-3, 17)
         self.assertEqual([c["callout"] for c in build.callouts], ["prompt", "proposal", "proposal", "usage line"])
         self.assertEqual([(c["callout"], c["t0"]) for c in diagnose.callouts], [("proposal", 2.0)])
+        # The build's journaled nodes stay in the build cut.
+        self.assertEqual((len(build.walks), len(build.pops)), (1, 1))
+        self.assertEqual((diagnose.walks, diagnose.pops), ([], []))
         self.assertIsNone(diagnose.state(0.5)["caption"], "A cut shows no caption of the scene before it.")
         self.assertEqual(diagnose.state(1.0)["caption"], (1.0, "Diagnose starts"))
         self.assertEqual(build.state(11.5)["caption"], (11.0, "Build ends"))
