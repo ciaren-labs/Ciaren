@@ -900,7 +900,7 @@ describe("request payload fixes (AC-U10)", () => {
     await openPanel();
     fireEvent.change(screen.getByLabelText("Input dataset"), { target: { value: "d1" } });
     fireEvent.change(screen.getByLabelText("Right input for Join"), { target: { value: "d2" } });
-    fireEvent.change(await screen.findByLabelText(/Second lookup/), { target: { value: "d3" } });
+    fireEvent.change(await screen.findByLabelText("Second lookup for regression"), { target: { value: "d3" } });
     fireEvent.change(screen.getByLabelText("Regression target"), { target: { value: "shipping_cost" } });
     rerender(datasets.slice(0, 2));
     fireEvent.change(screen.getByRole("textbox", { name: "Request" }), { target: { value: "Predict cost" } });

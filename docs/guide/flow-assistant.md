@@ -91,7 +91,7 @@ Ciaren does not enable tool calling for the prelisted OpenCode Console models. W
 
 ## Join two datasets
 
-On an empty canvas select the left dataset, then the optional **Right input for Join**. Both must belong to the flow's project, and the right input appears only when both datasets are CSV files. With a tool-calling model, describe the join in your own words. The assistant chooses the key from the columns and builds the rest of the flow.
+On an empty canvas select the left dataset, then the optional **Right input** for a Join. Both must belong to the flow's project, and the right input appears only when both datasets are CSV files. With a tool-calling model, describe the join in your own words. The assistant chooses the key from the columns and builds the rest of the flow.
 
 With a model that has no tool calling, Ciaren uses a fixed Join plan. Both CSVs need one same-named key of the same type within the first 64 columns of each input and no other overlapping column names. Open **Data shared with provider** and choose **Include column names in this request** if the question refers to specific fields. Review the two filenames, versions, key, join mode and left/right wiring before applying.
 
@@ -114,7 +114,7 @@ Diagnose is for runs that failed. When the latest run succeeded but rows are mis
 With the ML extension enabled, Build can generate a fixed regression plan from three CSVs: two inner joins followed by a seeded train/test split, linear regression, held-out prediction, evaluation and a metrics CSV. It works with any provider, including models without tool calling. This plan starts on an empty canvas. The first CSV supplies the numeric target, and each lookup contributes one numeric predictor. Identifiers used for joining cannot be training features or targets. With a tool-calling model you can also describe a different training flow in your own words, as in the examples above.
 
 1. Upload `orders.csv`, `customers.csv` and `catalog.csv` from the [shipping regression example](https://github.com/ciaren-labs/Ciaren/tree/main/examples/shipping-regression) into the same project. Create a blank flow there.
-2. Open **Assistant → Build**. Choose orders under **Input dataset**, customers under **Right input for Join** and catalog under **Second lookup for regression**. Select **shipping_cost** as the **Regression target**.
+2. Open **Assistant → Build**. Choose orders under **Input dataset**, customers under **Right input** and catalog under **Second lookup**. Select **shipping_cost** as the **Regression target**.
 3. Open **Data shared with provider** and allow column names for this request. Ask: **Join orders to customers and catalog. Predict shipping cost from distance and weight with linear regression. Evaluate on held-out orders.** Choose **Create proposal**.
 4. Check both Join keys (`customer_id`, then `sku`), the features (`distance_km`, `weight_kg`) and the target. Check that Split's **train** port feeds the regressor while **test** and the fitted **model** feed Predict. Choose **Apply and save** after review.
 5. Choose **Run**. Select **File Output → Download output**. This synthetic example keeps 80 orders, trains on 64 and evaluates 16. The reference run has mean absolute error of about 0.27 currency units and R² of 0.997.

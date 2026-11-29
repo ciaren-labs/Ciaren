@@ -133,8 +133,8 @@ The Conversation tab works from top to bottom:
   questions from the bundled documentation, and **Diagnose** looks at the
   latest failed run.
 - **Input dataset.** On an empty canvas, pick the dataset to start from. Build
-  can also offer **Right input for Join** and, with the ML extension,
-  **Second lookup for regression** and **Regression target**.
+  can also offer a **Right input** for a Join and, with the ML extension,
+  a **Second lookup** and a **Regression target** for regression.
 - **Request box.** Type up to 1,500 characters, then choose **Create
   proposal** (Build), **Diagnose flow** or **Ask the guides**. Ctrl+Enter sends.
   The box shows the model in use.

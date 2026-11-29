@@ -949,6 +949,7 @@ export function AssistantPanel({
                     <label className="assistant-field">
                       Second lookup (optional)
                       <Select
+                        aria-label="Second lookup for regression"
                         className="h-8"
                         value={lookup}
                         disabled={busy}
