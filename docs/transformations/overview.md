@@ -6,13 +6,16 @@ search: transformations nodes all reference config pandas polars
 
 # Transformations Reference
 
-Ciaren has **80 built-in nodes**: 8 input nodes (File Input, SQL Input, Storage
-Input and five legacy single-format file inputs), **66 transformation nodes** for
-cleaning, reshaping, combining, validating, charting, analytics, and scripting
-data, and 6 output nodes (File Output, SQL Output, Storage Output and three
-legacy single-format file outputs). Each node maps to one clear dataframe
+Ciaren has **72 built-in nodes**: 3 input nodes (File Input, SQL Input and
+Storage Input), **66 transformation nodes** for cleaning, reshaping, combining,
+validating, charting, analytics, and scripting data, and 3 output nodes (File
+Output, SQL Output and Storage Output). Each node maps to one clear dataframe
 operation and contributes to the exported Python, in the **pandas**, **polars**,
 or **lazy polars** version.
+
+Flows saved with the older single-format file nodes (CSV, Excel, Parquet, JSON
+and Text inputs; CSV, Excel and Parquet outputs) still open and run. File Input
+and File Output replace them, so they no longer appear in the palette.
 
 This page is the map. **Each node also has its own reference page** with use
 cases, full configuration, generated code, and tips. Follow the links below or
