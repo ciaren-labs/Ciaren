@@ -762,7 +762,42 @@ def _listings(path):
     frame.to_csv(path, index=False)
 
 
-@pytest.mark.parametrize("graph_factory", [_hero_regression_graph, _two_classifiers_graph])
+def _linear_importance_graph(output_path, *, scale=False):
+    """input [-> scaleFeatures] -> train -> featureImportance: Train is the only
+    consumer of its input, so a variable-reuse driver must still give the model
+    its own variable (the fit reads the input after the model is assigned)."""
+    steps = [("scale", "scaleFeatures", {"method": "standard", "columns": ["sqft"]})] if scale else []
+    steps += [
+        (
+            "tr",
+            "mlTrainClassifier",
+            {
+                "model_type": "random_forest_classifier",
+                "target_column": "label",
+                "feature_columns": ["sqft", "rooms", "city"],
+                "hyperparameters": {"n_estimators": 10},
+                "seed": 9,
+            },
+        ),
+        ("fi", "featureImportance", {}),
+    ]
+    nodes = [{"id": "input", "type": "fileInput", "data": {"config": {"dataset_id": "data"}}}]
+    nodes += [{"id": i, "type": t, "data": {"config": c}} for i, t, c in steps]
+    nodes.append({"id": "out", "type": "fileOutput", "data": {"config": {"path": output_path}}})
+    ids = [n["id"] for n in nodes]
+    edges = [{"id": f"{a}-{b}", "source": a, "target": b} for a, b in zip(ids, ids[1:])]
+    edges[ids.index("tr")]["targetHandle"] = "model"  # tr -> fi
+    return {"nodes": nodes, "edges": edges}
+
+
+def _scaled_importance_graph(output_path):
+    return _linear_importance_graph(output_path, scale=True)
+
+
+@pytest.mark.parametrize(
+    "graph_factory",
+    [_hero_regression_graph, _two_classifiers_graph, _linear_importance_graph, _scaled_importance_graph],
+)
 @pytest.mark.parametrize("engine_name,lazy", [("pandas", False), ("polars", False), ("polars", True)])
 def test_ml_flow_export_matches_runtime(ml_env, tmp_path, graph_factory, engine_name, lazy):
     from app.engine.executor import FlowExecutor, dataset_ref_key

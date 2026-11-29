@@ -283,9 +283,11 @@ class PolarsCodeGenerator:
             node_type = nodes_by_id[node_id]["type"]
             pdf_inputs = names.code_inputs(node_type, pdf_inputs)
             model_handles = model_output_handles(node_type)
-            reuse = None
-            if not transformation.export_var_stem:  # a named result keeps its own name
-                reuse = reusable_output_var(idx, edges_in, node_outputs, len(handles), last_use)
+            reuse = names.reusable(
+                node_type,
+                transformation.export_var_stem,
+                reusable_output_var(idx, edges_in, node_outputs, len(handles), last_use),
+            )
             if reuse is not None and reuse in converted:
                 dels.cancel(idx, reuse)
                 outs = {handles[0]: reuse}

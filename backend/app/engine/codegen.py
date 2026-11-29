@@ -256,11 +256,11 @@ class CodeGenerator:
                 transformation = get_transformation(node_type)
                 input_vars = collect_input_vars(incoming[node_id], node_outputs)
                 handles = output_handles(node_type)
-                reuse = reusable_output_var(idx, incoming[node_id], node_outputs, len(handles), last_use)
-                if reuse is not None and (transformation.export_var_stem or names.is_model(reuse)):
-                    # A named result (df_predictions) keeps its own name; a model
-                    # variable never ends up holding a frame.
-                    reuse = None
+                reuse = names.reusable(
+                    node_type,
+                    transformation.export_var_stem,
+                    reusable_output_var(idx, incoming[node_id], node_outputs, len(handles), last_use),
+                )
                 if reuse is not None:
                     output_vars = {handles[0]: reuse}
                     # The variable now holds this node's output — cancel the del

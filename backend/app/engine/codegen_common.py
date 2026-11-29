@@ -313,8 +313,15 @@ class OutputNames:
             out[h] = var
         return out
 
-    def is_model(self, var: str) -> bool:
-        return var in self._models
+    def reusable(self, node_type: str, stem: str | None, var: str | None) -> str | None:
+        """``var`` (from :func:`reusable_output_var`) if this node may write its
+        output into it, else None. Reuse is for frame-to-frame steps only: a
+        named result (df_predictions) keeps its name, a model output gets its
+        own variable (Train's fit reads the input after assigning the model),
+        and a model variable never ends up holding a frame."""
+        if var is None or stem or model_output_handles(node_type) or var in self._models:
+            return None
+        return var
 
     def code_outputs(self, output_vars: dict[str, str]) -> dict[str, str]:
         """``output_vars`` plus the feature-list variable of a Train node's model."""
