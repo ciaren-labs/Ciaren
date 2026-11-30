@@ -15,8 +15,7 @@ uses the visual editor. An API-only version is at the end.
 :::tip Prefer to describe the flow?
 With your own provider API key, the AI flow assistant can propose a flow like the
 one below from a sentence, and you edit it on the canvas afterwards. Follow the
-[AI quick start](flow-assistant-quick-start.md). It is available from
-release 0.4.0.
+[AI quick start](flow-assistant-quick-start.md).
 :::
 
 ## Do I need an API key to use Ciaren?

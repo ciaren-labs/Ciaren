@@ -40,8 +40,8 @@
 
 One request asks for the whole flow: join orders and customers, keep completed 2025 orders, sum revenue by region and month, chart it and write a CSV. The assistant proposes every step in the chat, and nothing changes until you apply. The recording uses synthetic CSVs. [Watch it and the Diagnose recording on ciaren.com](https://ciaren.com/), or [try the shipping cost example](examples/shipping-regression/README.md).
 
-> **The assistant ships in 0.4.0.** Install Ciaren, add a provider key on the
-> Connections page and open a flow (see [Quickstart](#quickstart)).
+To use the assistant, add a provider key under **Connections → Assistant API
+keys** and open a flow. See the [AI quick start](docs/guide/flow-assistant-quick-start.md).
 
 ## From a prompt to a running pipeline
 
@@ -88,8 +88,8 @@ editor, so there is no separate frontend package.
 
 | Route | Gets you | Assistant key |
 | --- | --- | --- |
-| `pip install ciaren` | Release 0.5.0 | Saved on the Connections page |
-| GitHub Codespaces | Release 0.5.0 from PyPI | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
+| `pip install ciaren` | Latest PyPI release | Saved on the Connections page |
+| GitHub Codespaces | Latest PyPI release | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Docker from a checkout | The checked-out source | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Source checkout (below) | The current source | Saved on the Connections page |
 

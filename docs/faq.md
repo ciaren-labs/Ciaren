@@ -27,11 +27,11 @@ Assistant API keys**; Ciaren stores it in the OS keychain. The manual editor,
 runs, scheduling and Python export need no model key. A ChatGPT or Claude chat
 subscription does not include an API key, and the provider can bill API calls.
 
-### Is the assistant in the published release?
+### How do I enable the assistant?
 
-Yes, from release 0.4.0. `pip install ciaren` lets you save a provider key on
-the **Connections** page; a container or Codespace takes the key from the
-server environment instead. The
+On a local installation, add a provider key under **Connections → Assistant
+API keys**. For Docker or GitHub Codespaces, configure a server-managed key
+instead. The
 [AI quick start](/guide/flow-assistant-quick-start#open-an-editor-with-assistant)
 has the steps.
 
