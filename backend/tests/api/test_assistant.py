@@ -470,7 +470,7 @@ async def test_docs_citation_abstention(client, enabled, monkeypatch):
     [
         ("How do I set up an API key?", "paste the key and confirm the storage notice", "connections"),
         ("Where can I see the history of assistant changes?", "**Preview reversal**", "flow-assistant-quick-start"),
-        ("Do I need an API key to use Ciaren?", "visual pipeline builder without an API key", "quick-start"),
+        ("Do I need an API key to use Ciaren?", "Building by hand needs no model provider key", "quick-start"),
         (
             "Can Ciaren build a pipeline from a prompt?",
             "proposes real nodes, settings and connections",
