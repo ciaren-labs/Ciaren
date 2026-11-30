@@ -43,13 +43,13 @@ async def test_normalized_copy_is_read_identically_by_both_engines(client: Async
     ds = await _upload(client, "ventas_run.csv", _EURO_CSV)
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
             {
                 "id": "f",
                 "type": "filterRows",
                 "data": {"config": {"column": "precio", "operator": ">", "value": 2}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "f"},
@@ -141,8 +141,8 @@ async def test_tsv_with_encoding_and_decimal_exports_valid_polars(client: AsyncC
 
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "in", "target": "out"}],
     }
@@ -181,8 +181,8 @@ async def test_export_reproduces_original_dialect(client: AsyncClient) -> None:
     ds = await _upload(client, "ventas_export.csv", _EURO_CSV)
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "in", "target": "out"}],
     }

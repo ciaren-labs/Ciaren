@@ -12,17 +12,17 @@ def _paths(**by_id):
 
 
 def _pipeline_graph():
-    """csvInput -> dropNulls -> renameColumns -> csvOutput."""
+    """fileInput -> dropNulls -> renameColumns -> fileOutput."""
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
             {
                 "id": "ren",
                 "type": "renameColumns",
                 "data": {"config": {"mapping": {"a": "alpha"}}},
             },
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "drop"},
@@ -65,10 +65,10 @@ def test_join_pipeline(tmp_path):
 
     graph = {
         "nodes": [
-            {"id": "l", "type": "csvInput", "data": {"config": {"dataset_id": "L"}}},
-            {"id": "r", "type": "csvInput", "data": {"config": {"dataset_id": "R"}}},
+            {"id": "l", "type": "fileInput", "data": {"config": {"dataset_id": "L"}}},
+            {"id": "r", "type": "fileInput", "data": {"config": {"dataset_id": "R"}}},
             {"id": "j", "type": "join", "data": {"config": {"on": "id", "how": "inner"}}},
-            {"id": "o", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "o", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "l", "target": "j", "targetHandle": "left"},
@@ -91,10 +91,10 @@ def test_concat_pipeline(tmp_path):
 
     graph = {
         "nodes": [
-            {"id": "a", "type": "csvInput", "data": {"config": {"dataset_id": "A"}}},
-            {"id": "b", "type": "csvInput", "data": {"config": {"dataset_id": "B"}}},
+            {"id": "a", "type": "fileInput", "data": {"config": {"dataset_id": "A"}}},
+            {"id": "b", "type": "fileInput", "data": {"config": {"dataset_id": "B"}}},
             {"id": "c", "type": "concatRows", "data": {"config": {}}},
-            {"id": "o", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "o", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "a", "target": "c"},
@@ -136,9 +136,9 @@ def test_run_with_results_marks_failed_and_skipped(tmp_path, input_csv):
     # dropColumns on a non-existent column fails mid-graph.
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "drop", "type": "dropColumns", "data": {"config": {"columns": ["nope"]}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "drop"},
@@ -165,7 +165,7 @@ def test_unknown_engine_raises(tmp_path, input_csv):
 
 def test_graph_without_input_rejected(tmp_path):
     graph = {
-        "nodes": [{"id": "o", "type": "csvOutput", "data": {"config": {}}}],
+        "nodes": [{"id": "o", "type": "fileOutput", "data": {"config": {}}}],
         "edges": [],
     }
     with pytest.raises(GraphValidationError):
@@ -175,7 +175,7 @@ def test_graph_without_input_rejected(tmp_path):
 def test_codegen_fill_strategy_and_filter_ops_compile():
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "fill",
                 "type": "fillNulls",
@@ -191,7 +191,7 @@ def test_codegen_fill_strategy_and_filter_ops_compile():
                 "type": "filterRows",
                 "data": {"config": {"column": "b", "operator": "in", "value": "x, y"}},
             },
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "fill"},
@@ -204,6 +204,7 @@ def test_codegen_fill_strategy_and_filter_ops_compile():
     assert ".mean()" in code
     assert ".between(1, 9)" in code
     assert ".isin(['x', 'y'])" in code
+    assert "_filter_value" not in code  # non-numeric text needs no runtime typing
     compile(code, "<generated>", "exec")
 
 

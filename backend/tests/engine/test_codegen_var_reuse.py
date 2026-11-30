@@ -65,11 +65,11 @@ def test_no_reuse_from_multi_output_source() -> None:
 def _linear_graph() -> dict:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
             {"id": "flt", "type": "filterRows", "data": {"config": {"column": "age", "operator": ">", "value": 21}}},
             {"id": "srt", "type": "sortRows", "data": {"config": {"columns": ["age"]}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "drop"},
@@ -107,11 +107,11 @@ def _fanout_graph() -> dict:
     consumer may take over df_1."""
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "fa", "type": "filterRows", "data": {"config": {"column": "age", "operator": ">", "value": 25}}},
             {"id": "fb", "type": "filterRows", "data": {"config": {"column": "age", "operator": "<=", "value": 25}}},
             {"id": "cat", "type": "concatRows", "data": {"config": {}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "fa"},
@@ -204,13 +204,13 @@ def test_fanout_free_intermediates_still_correct(tmp_path: Path) -> None:
 
 
 def _cast_chain_graph() -> dict:
-    """csvInput -> castDtypes -> csvOutput: castDtypes seeds its snippet with
+    """fileInput -> castDtypes -> fileOutput: castDtypes seeds its snippet with
     ``dst = src``, which under reuse degenerates to ``df_1 = df_1``."""
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
             {"id": "c", "type": "castDtypes", "data": {"config": {"casts": {"a": "float", "t": "datetime"}}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "c"},

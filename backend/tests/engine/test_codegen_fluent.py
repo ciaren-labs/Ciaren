@@ -132,7 +132,7 @@ def test_assign_referencing_source_may_start_chain() -> None:
 
 def test_fanout_start_rooted_in_other_variable_fuses() -> None:
     lines = [
-        "df_2 = df_1.groupby(['r']).agg({'v': 'sum'}).reset_index()",
+        "df_2 = df_1.groupby(['r'], dropna=False).agg({'v': 'sum'}).reset_index()",
         "df_2 = df_2.rename(columns={'v': 'total'})",
     ]
     fused = fuse_method_chains(lines)
@@ -140,7 +140,7 @@ def test_fanout_start_rooted_in_other_variable_fuses() -> None:
     # in df_1, with df_2's intermediate assignment gone.
     assert fused == [
         "df_2 = (",
-        "    df_1.groupby(['r'])",
+        "    df_1.groupby(['r'], dropna=False)",
         "    .agg({'v': 'sum'})",
         "    .reset_index()",
         "    .rename(columns={'v': 'total'})",
@@ -238,14 +238,14 @@ def test_unicode_column_names_split_at_real_spine_dots() -> None:
     # worst case onto a '.' inside a later string literal, emitting code that
     # doesn't compile.
     lines = [
-        "df_1 = df_1.groupby(['ééééééé']).agg({'.y': 'sum'}).reset_index()",
+        "df_1 = df_1.groupby(['ééééééé'], dropna=False).agg({'.y': 'sum'}).reset_index()",
         "df_1 = df_1.rename(columns={'zzzzzzzzzzzzzzzzzzzzzz': 'w'})",
     ]
     fused = fuse_method_chains(list(lines))
     compile("\n".join(fused), "<fused>", "exec")
     assert fused == [
         "df_1 = (",
-        "    df_1.groupby(['ééééééé'])",
+        "    df_1.groupby(['ééééééé'], dropna=False)",
         "    .agg({'.y': 'sum'})",
         "    .reset_index()",
         "    .rename(columns={'zzzzzzzzzzzzzzzzzzzzzz': 'w'})",
@@ -256,7 +256,7 @@ def test_unicode_column_names_split_at_real_spine_dots() -> None:
 def test_unicode_fused_statements_compute_same_frame() -> None:
     df = pd.DataFrame({"région": ["n", "s", "n"], "montant": [1.0, 2.0, 3.0]})
     lines = [
-        "df_1 = df_1.groupby(['région']).agg({'montant': 'sum'}).reset_index()",
+        "df_1 = df_1.groupby(['région'], dropna=False).agg({'montant': 'sum'}).reset_index()",
         "df_1 = df_1.rename(columns={'montant': 'total récolté'})",
         "df_1 = df_1.sort_values(by=['total récolté'], ascending=False)",
     ]
@@ -325,7 +325,7 @@ def test_fused_multi_ref_start_computes_same_frame() -> None:
 def _sales_graph() -> dict:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
             {"id": "f", "type": "filterRows", "data": {"config": {"column": "amount", "operator": ">", "value": 0}}},
             {
                 "id": "g",
@@ -334,7 +334,7 @@ def _sales_graph() -> dict:
             },
             {"id": "r", "type": "renameColumns", "data": {"config": {"mapping": {"amount": "total_sales"}}}},
             {"id": "s", "type": "sortRows", "data": {"config": {"columns": ["total_sales"], "ascending": False}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "f"},
@@ -377,7 +377,7 @@ def test_pandas_generator_emits_fluent_chain(tmp_path: Path) -> None:
     assert "df_in = (" in code
     # The filter's callable form chains like any other step.
     assert "\n    df_in.loc[lambda _d: _d['amount'] > 0]\n" in code
-    assert "\n    .groupby('region')\n" in code
+    assert "\n    .groupby('region', dropna=False)\n" in code
     out = _run(code, tmp_path)
     assert list(out["region"]) == ["north", "south", "east"]
     assert list(out["total_sales"]) == [30, 7, 3]

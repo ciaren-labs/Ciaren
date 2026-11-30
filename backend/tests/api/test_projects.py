@@ -16,7 +16,7 @@ import pytest
 from httpx import AsyncClient
 
 GRAPH = {
-    "nodes": [{"id": "n1", "type": "csvInput", "position": {"x": 0, "y": 0}, "data": {}}],
+    "nodes": [{"id": "n1", "type": "fileInput", "position": {"x": 0, "y": 0}, "data": {}}],
     "edges": [],
 }
 
@@ -277,7 +277,7 @@ async def test_dataset_flows_lineage(client: AsyncClient) -> None:
         "nodes": [
             {
                 "id": "in",
-                "type": "csvInput",
+                "type": "fileInput",
                 "position": {"x": 0, "y": 0},
                 "data": {"config": {"dataset_id": ds["id"]}},
             }

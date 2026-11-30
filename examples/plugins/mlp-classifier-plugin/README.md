@@ -46,7 +46,7 @@ export CIAREN_PLUGINS_DIR=/path/to/examples/plugins
 ciaren serve
 ```
 
-Then on the canvas: a **CSV Input** with numeric feature columns and a label
+Then on the canvas: a **File Input** with numeric feature columns and a label
 column → **MLP Classifier (train + evaluate)** (set `target_column`) → **Preview**.
 You'll see the metrics row. **Export → Python** emits the scikit-learn training code.
 

@@ -1,15 +1,14 @@
 ---
 title: CLI Reference
-description: "Reference for the ciaren command-line tool: serve, init, info, check, db, transformations, flow, and secret commands, their flags, and environment variables."
+description: "Reference for the ciaren command-line tool: serve, init, info, check, db, transformations, flow and secret commands, with flags and environment variables."
 search: cli ciaren serve init info check command env variables flags
 ---
 
 # CLI Reference
 
-Installing Ciaren (`pip install ciaren`, or `pip install -e .` from a
-source checkout) exposes a `ciaren` command — the
-setup surface for running and configuring Ciaren. It uses only the standard
-library, so there's nothing extra to install.
+Installing Ciaren (`pip install ciaren`, or `pip install -e .` from a source
+checkout) adds the `ciaren` command, which runs and configures the server. It
+uses only the standard library, so it needs nothing extra.
 
 ```bash
 ciaren --help
@@ -18,8 +17,8 @@ ciaren --version
 
 ## `ciaren serve`
 
-Run the API server **and** the background scheduler in a single process (no
-broker, no extra services). This is the recommended way to start Ciaren.
+Run the API server, the editor, and the background scheduler in one process, with
+no broker or extra services. This is the recommended way to start Ciaren.
 
 ```bash
 ciaren serve
@@ -33,18 +32,18 @@ ciaren serve --no-scheduler
 | `--host` | `127.0.0.1` | Bind host |
 | `--port` | `8055` | Bind port |
 | `--reload` | off | Auto-reload on code changes (development only) |
-| `--db-url` | — | Async database URL; overrides `CIAREN_DATABASE_URL` |
-| `--data-dir` | — | Uploads/outputs directory; overrides `CIAREN_DATA_DIR` |
-| `--engine` | — | Default engine `polars` \| `pandas`; overrides `CIAREN_DEFAULT_ENGINE` |
-| `--execution-mode` | — | `thread` \| `process`; overrides `CIAREN_EXECUTION_MODE` |
-| `--log-level` | — | uvicorn log level (`critical`…`trace`) |
+| `--db-url` | None | Async database URL; overrides `CIAREN_DATABASE_URL` |
+| `--data-dir` | None | Uploads/outputs directory; overrides `CIAREN_DATA_DIR` |
+| `--engine` | None | Default engine `polars` \| `pandas`; overrides `CIAREN_DEFAULT_ENGINE` |
+| `--execution-mode` | None | `thread` \| `process`; overrides `CIAREN_EXECUTION_MODE` |
+| `--log-level` | None | uvicorn log level (`critical`…`trace`) |
 | `--no-scheduler` | off | Start the API without the background scheduler |
 | `--no-demo` | off | Skip seeding the built-in Demo project on first boot |
 | `--run-seed-flows` | off | Run every newly seeded demo flow once after first-boot seeding |
-| `--env-file` | — | Load environment variables from this file before resolving settings |
+| `--env-file` | None | Load environment variables from this file before resolving settings |
 
-Flags are translated into the matching environment variables before the app is
-imported, so they take precedence over your `.env`.
+Flags become the matching environment variables before the app loads, so they
+win over your `.env` file and the shell.
 
 ### Pointing at a specific env file
 
@@ -55,10 +54,10 @@ By default Ciaren reads `./.env`. Use `--env-file` to load a different file
 ciaren serve --env-file /etc/ciaren/production.env
 ```
 
-Precedence is **flags > existing environment variables > `--env-file` > defaults**,
-so values already exported in your shell are not overridden by the file. The same
-flag works on `ciaren info` and `ciaren check`, which is handy for
-inspecting or validating a specific config:
+Precedence is **flags > environment variables already set in your shell >
+`--env-file` > defaults**, so the file never overrides what you exported. The same
+flag works on `ciaren info`, `ciaren check`, and `ciaren db`, which lets you inspect
+or validate a specific config:
 
 ```bash
 ciaren info  --env-file /etc/ciaren/production.env
@@ -78,11 +77,10 @@ ciaren init --no-ml         # skip provisioning the default local MLflow directo
 
 ## `ciaren info`
 
-Print the **resolved** configuration the server would use (the database password
-is redacted). Handy for confirming which `.env` / env vars are in effect.
-Note: values overridden from the [Settings page](/guide/advanced-setup#the-settings-page)
-live in the database and take precedence once the server is running; `ciaren info`
-shows the environment-level resolution only.
+Print the **resolved** configuration the server would use, with the database
+password redacted. It shows the environment-level result only: values overridden
+on the [Settings page](/guide/advanced-setup#the-settings-page) live in the
+database and win once the server is running.
 
 ```bash
 ciaren info
@@ -101,15 +99,16 @@ Ciaren resolved configuration:
 
 ## `ciaren check`
 
-Validate the environment and exit non-zero on failure — useful in setup scripts
+Validate the environment and exit non-zero on failure, which suits setup scripts
 and CI. It checks that:
 
 - the data directory is writable,
 - the database URL uses an **async** driver,
 - the database is reachable,
-- the dataframe engines are importable, and
+- the dataframe engines are importable,
+- the ML libraries import when ML is enabled, and
 - (Windows) the MLflow tracking path is short enough to log models under the
-  260-character path limit — see the `ml_path` line below.
+  260-character path limit; see the `ml_path` line below.
 
 ```bash
 ciaren check
@@ -127,12 +126,12 @@ All checks passed.
 
 :::tip Windows MLflow path check
 On Windows without long-path support, a deeply nested `mlruns` directory can push
-MLflow's model-artifact paths past the legacy 260-character limit, so training
-runs finish green but the model comes back **untracked**. When the tracking store
-is a local folder, `ciaren check` adds an `ml_path` line — `[ok]` when the path
-has room, or a non-fatal `[warn]` telling you to enable long paths or set a
-shorter `CIAREN_MLFLOW_TRACKING_URI`. See
-[Troubleshooting](/guide/troubleshooting#ml-training-succeeds-but-the-model-isn-t-tracked-windows).
+MLflow's model-artifact paths past the 260-character limit, and a training node
+then fails because the model cannot be saved. When the tracking store is a local
+folder, `ciaren check` adds an `ml_path` line: `[ok]` when the path has room, or
+a non-fatal `[warn]` telling you to enable long paths or set a shorter
+`CIAREN_MLFLOW_TRACKING_URI`. See
+[Troubleshooting](/guide/troubleshooting#ml-training-fails-because-the-model-could-not-be-saved-windows).
 :::
 
 Both `info` and `check` accept `--output json` for scripting and CI:
@@ -144,9 +143,8 @@ ciaren check --output json   # {"ok": true, "checks": [...]}; exit 1 on failure
 
 ## `ciaren db`
 
-Manage the database schema through **Alembic migrations**. This is the
-production-grade path: it versions the schema and applies changes in order,
-across SQLite, PostgreSQL, and MySQL.
+Manage the database schema through **Alembic migrations**, which version the
+schema and apply changes in order on SQLite, PostgreSQL, and MySQL.
 
 ```bash
 ciaren db upgrade            # apply all migrations up to the latest revision
@@ -167,7 +165,7 @@ All three accept `--env-file` so you can target a specific environment's config.
 `ciaren serve` creates any missing tables on startup, so an existing
 Ciaren database has the full schema but no migration history. The first
 `ciaren db upgrade` detects this and **adopts** the schema (records the
-current revision) instead of trying to re-create existing tables — so adopting
+current revision) instead of trying to re-create existing tables, so adopting
 Alembic never destroys or rewrites your data. From then on, upgrades apply only
 the new migrations.
 :::
@@ -177,16 +175,16 @@ the new migrations.
 environments. It refuses to run in production unless you pass `--force`.
 :::
 
-### Recommended production flow
+### Deploy flow
 
-1. Set `CIAREN_DATABASE_URL` to your async Postgres/MySQL URL.
-2. Run `ciaren db upgrade` as part of each deploy (before starting the app).
+1. Set `CIAREN_DATABASE_URL` to your async PostgreSQL or MySQL URL.
+2. Run `ciaren db upgrade` on each deploy, before you start the app.
 3. Start the server with `ciaren serve`.
 
 ## `ciaren transformations`
 
-Inspect the transformation node types the engine supports — the same set the
-visual editor exposes.
+List the transformation node types the engine supports, the same set the editor
+offers.
 
 ```bash
 ciaren transformations list
@@ -203,15 +201,15 @@ ciaren transformations list --output json
 
 ## `ciaren flow`
 
-Validate and migrate [`.flow` document](/specs/flow-format) files — the portable,
-versioned description of a flow. Useful in CI to catch a malformed or outdated
-project before importing it.
+Validate and migrate [`.flow` document](/specs/flow-format) files, the portable,
+versioned description of a flow. In CI, this catches a malformed or outdated file
+before you import it.
 
 ```bash
 ciaren flow validate project.flow              # schema + graph structure
 ciaren flow validate project.flow --output json
 ciaren flow migrate  project.flow              # print the document migrated to the current schema version
-ciaren flow migrate  project.flow --to 3       # target a specific schema version instead of the latest
+ciaren flow migrate  project.flow --to 1.0.0   # target a specific schema version instead of the latest
 ciaren flow migrate  project.flow --write      # write back (keeps a .bak)
 ```
 
@@ -220,44 +218,35 @@ ciaren flow migrate  project.flow --write      # write back (keeps a .bak)
 | `validate` | Validate document shape **and** graph structure. Exits non-zero (and prints `INVALID`) on failure. |
 | `migrate` | Migrate to a newer schema version (default: the latest this build supports; `--to VERSION` targets a specific one). Prints to stdout unless `--write`. |
 
-:::warning `--write` never mutates silently
-`migrate --write` keeps a `.bak` backup of the original next to the file before
-writing the migrated version.
-:::
+`migrate --write` saves a `.bak` copy of the original next to the file before it
+writes the migrated version.
 
 ## `ciaren secret`
 
 Manage connection secrets in the **OS keychain** (Windows Credential Manager,
-macOS Keychain, Secret Service on Linux desktops) — the **recommended** secret
-source on a desktop install. Requires the optional extra:
-
-```bash
-pip install ciaren[keyring]
-```
-
-Then:
+macOS Keychain, or Secret Service on Linux desktops), the recommended secret
+source on a desktop install. Keychain support is part of the base install.
 
 ```bash
 ciaren secret set pg-main      # prompts for the value (hidden, confirmed)
 ciaren secret unset pg-main    # removes it from the keychain
 ```
 
-Headless servers and containers have no keychain daemon — use `env:` or
+Headless servers and containers have no keychain daemon; use `env:` or
 `file:` references there.
 
-A stored secret is referenced from a connection's secret field as
-`keyring:pg-main`. The value never touches Ciaren's database, the API, or your
-shell history — see [Connections](/guide/connections#security-model) for the
-full secret-reference model (`env:`, `keyring:`, `file:`).
+A connection's secret field refers to the stored secret as `keyring:pg-main`.
+The value never touches Ciaren's database, the API, or your shell history. See
+[Connection secrets](/guide/connection-secrets) for the three reference types
+(`env:`, `keyring:`, `file:`).
 
 ## Plugin tooling: `ciaren-plugin`
 
-Installing, inspecting, and (for publishers) signing plugins is a separate
-command — `ciaren-plugin`, from the same `ciaren` distribution — so the
-everyday `ciaren` CLI doesn't carry the plugin-authoring surface. See the
-[Plugin CLI Reference](/plugins/cli-reference) for every subcommand, and
-[Packaging & Distribution](/plugins/packaging-and-distribution) for the full
-publishing workflow.
+Installing, inspecting, and signing plugins is a separate command,
+`ciaren-plugin`, installed with the same package. See the
+[Plugin CLI Reference](/plugins/cli-reference) for every subcommand and
+[Packaging & Distribution](/plugins/packaging-and-distribution) for the publishing
+workflow.
 
 ```bash
 ciaren-plugin list                          # discovered plugins + status
@@ -269,51 +258,10 @@ Running the old `ciaren plugin ...` form prints a pointer to the new command.
 
 ## Environment variables
 
-All settings use the `CIAREN_` prefix and can be set via the environment or a
-`.env` file in the backend directory.
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `CIAREN_DATABASE_URL` | `sqlite+aiosqlite:///./ciaren.db` | Async database URL |
-| `CIAREN_DATA_DIR` | `.data` | Where uploads, outputs, and previews are written |
-| `CIAREN_DEFAULT_ENGINE` | `polars` | Default engine for runs (`polars` \| `pandas`) |
-| `CIAREN_EXECUTION_MODE` | `thread` | Compute offload mode (`thread` \| `process`) |
-| `CIAREN_RUN_TIMEOUT_SECONDS` | `0` | Abandon a run after N seconds (0 = no limit) |
-| `CIAREN_LOG_FORMAT` | `auto` | Log output format (`auto` \| `text` \| `json`) |
-| `CIAREN_CORS_ORIGINS` | `["http://localhost:5173"]` | Allowed CORS origins (JSON list); also trusted by the CSRF origin guard |
-| `CIAREN_TRUSTED_HOSTS` | `[]` | Extra hostnames the CSRF origin guard trusts beyond localhost |
-| `CIAREN_MAX_UPLOAD_SIZE_MB` | `100` | Maximum upload size |
-| `CIAREN_ENVIRONMENT` | `development` | Environment label |
-| `CIAREN_DEBUG` | `false` | Extra debug behavior |
-| `CIAREN_API_TOKEN` | — | Optional bearer token required for `/api/*` requests |
-| `CIAREN_WEBHOOK_SECRET` | — | Enables `POST /api/flows/{id}/trigger` webhook auth |
-| `CIAREN_PYTHON_TRANSFORM_STRICT` | `false` | Enable stricter static checks for Python Transform scripts |
-| `CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS` | `false` | Block connector endpoints that resolve to private/internal addresses |
-| `CIAREN_STORAGE_ALLOWED_ROOTS` | `[]` | Restrict Local Storage connector roots to these directories |
-| `CIAREN_SECRET_ENV_ALLOWLIST` | `[]` | Env vars (or `PREFIX*` patterns) a connection's `env:` secret reference may name |
-| `CIAREN_SECRET_FILE_DIRS` | `[]` | Folders `file:` secret references may read (default: `<DATA_DIR>/secrets` and `/run/secrets`) |
-| `CIAREN_FRONTEND_DIST` | — | Explicit path to a built frontend to serve from `ciaren serve` |
-| `CIAREN_DATASET_RETENTION_DAYS` | `30` | Days to retain soft-deleted dataset files before purge |
-| `CIAREN_SEED_DEMO` | `true` | Seed the built-in Demo project on first boot |
-| `CIAREN_SEED_RUN_FLOWS` | `false` | Run newly seeded demo flows once |
-| `CIAREN_SCHEDULER_ENABLED` | `true` | Run the background scheduler |
-| `CIAREN_SCHEDULER_POLL_INTERVAL_SECONDS` | `30` | Scheduler poll interval |
-| `CIAREN_SCHEDULER_MAX_CONCURRENT_RUNS` | `1` | Max simultaneous scheduled runs |
-| `CIAREN_NOTIFY_WEBHOOK_URL` | _(unset)_ | POST a JSON alert here when a run fails or a schedule auto-disables |
-| `CIAREN_NOTIFY_WEBHOOK_SECRET` | _(unset)_ | Sent as `X-Ciaren-Secret` so the receiver can verify the sender |
-| `CIAREN_SCHEDULER_MAX_CONSECUTIVE_FAILURES` | `5` | Failures before auto-disable (0 = never) |
-| `CIAREN_ML_ENABLED` | `true` | Enable ML routes/nodes (built in; set `false` to disable) |
-| `CIAREN_MLFLOW_TRACKING_URI` | `./mlruns` | Default MLflow tracking URI |
-| `CIAREN_MLFLOW_REGISTRY_URI` | — | Optional MLflow registry URI; defaults to tracking URI |
-| `CIAREN_ML_ARTIFACT_DIR` | `ml_artifacts` | Local model artifact root, under `DATA_DIR` when relative |
-| `CIAREN_ML_MAX_MODEL_SIZE_MB` | `500` | Maximum model artifact size accepted by ML guardrails |
-| `CIAREN_ML_MAX_TRAINING_ROWS` | `5000000` | Maximum rows accepted for one training job |
-| `CIAREN_ML_MAX_FEATURE_COLUMNS` | `500` | Maximum feature columns accepted for one training job |
-| `CIAREN_MARKETPLACE_INDEX` | bundled catalog | Local marketplace index JSON path for Explore catalog; set `none` to disable |
-| `CIAREN_MARKETPLACE_LICENSE_ISSUER_KEYS` | unset | Registers a `TokenLicenseProvider` per configured issuer key, for validating plugin license tokens at startup |
-| `CIAREN_REQUIRE_TRUSTED_PLUGINS` | `false` | Require trusted signatures for marketplace/UI installs |
-| `CIAREN_PLUGINS_DIR` | — | Extra plugin directories to scan (`os.pathsep`-separated); see [Writing a plugin](/plugins/writing-a-plugin) |
-| `CIAREN_PLUGIN_PERMISSION_ENFORCEMENT` | `off` | Runtime enforcement of plugin permissions: `off` / `warn` / `enforce` — see [Advanced Setup](/guide/advanced-setup#environment-variables) |
+Every setting is a `CIAREN_*` environment variable, read from the shell or a
+`.env` file in the directory you run the command from. Each variable, with its
+default, is in the [Configuration Reference](/guide/configuration-reference).
+[Advanced Setup](/guide/advanced-setup) explains which source wins.
 
 :::warning Async driver required
 `CIAREN_DATABASE_URL` must use an async driver: `sqlite+aiosqlite://`,
@@ -323,6 +271,7 @@ non-async URL.
 
 ## See also
 
-- [Installation](/guide/installation) — first-time setup
-- [Engines](/guide/engines) — `--engine`, `--execution-mode`, run timeouts
-- [Scheduling](/guide/scheduling) — the background scheduler
+- [Installation](/guide/installation): first-time setup
+- [Engines](/guide/engines): `--engine`, `--execution-mode`, run timeouts
+- [Scheduling](/guide/scheduling): the background scheduler
+- [Run the assistant on a server](/guide/flow-assistant-server): server-side assistant configuration

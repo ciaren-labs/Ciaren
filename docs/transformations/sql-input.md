@@ -4,7 +4,7 @@ search: sql input database table query connection live read postgres mysql mongo
 description: Read live SQL tables and queries in Ciaren. Compare exact pandas and Polars exports, runnable SQLite examples and PostgreSQL secret references.
 ---
 
-# SQL input — `sqlInput`
+# SQL input: `sqlInput`
 
 Read rows **live** from a database at run time, via a reusable
 [Connection](/guide/connections). Because the read happens on every run,
@@ -13,9 +13,13 @@ scheduled flows always process **fresh data**.
 During a Ciaren run, SQL sources are materialized to Parquet before the engine
 executes the flow. The portable examples below read the database directly.
 
+::: tip Flow assistant
+The [flow assistant](/guide/flow-assistant) never adds or edits SQL Input nodes, connections or credentials. Add and configure it in the editor.
+:::
+
 <FlowPipeline
   :nodes='[
-    {"type":"input","label":"SQL Input","detail":"orders table — live DB"},
+    {"type":"input","label":"SQL Input","detail":"orders table, live DB"},
     {"type":"clean","label":"Filter Rows","detail":"status = shipped"},
     {"type":"transform","label":"Group By","detail":"revenue by region"},
     {"type":"output","label":"File Output","detail":"daily report"}
@@ -129,7 +133,7 @@ df_1.write_parquet('result.parquet')
 ## Tips & common mistakes
 
 - **Passwords are never embedded.** Exported code resolves the secret at
-  runtime from its reference scheme — `os.environ[...]` for a bare name or
+  runtime from its reference scheme: `os.environ[...]` for a bare name or
   `env:NAME`, `keyring.get_password(...)` for `keyring:NAME` (recommended on
   desktop), or a `file:/path` read for a mounted secret file. See
   [Connections](/guide/connections) for the full scheme list.
@@ -146,6 +150,6 @@ df_1.write_parquet('result.parquet')
 
 ## See also
 
-- [Database Connections](/guide/connections) — create and manage connections
+- [Database Connections](/guide/connections): create and manage connections
 - [SQL output](./sql-output.md)
 - [Connections API](/api/connections)

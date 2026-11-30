@@ -325,7 +325,7 @@ def test_executor_runs_train_and_attaches_metadata(ml_env, tmp_path):
     # complete train-only flow — no file-output node needed.
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "tr",
                 "type": "mlTrainClassifier",

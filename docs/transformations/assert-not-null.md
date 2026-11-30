@@ -4,7 +4,7 @@ description: The Assert not null data quality node (assertNotNull) fails the run
 search: assert not null data quality validation missing values contract check
 ---
 
-# Assert not null — `assertNotNull`
+# Assert not null: `assertNotNull`
 
 Verify that one or more columns contain no null (missing) values.
 

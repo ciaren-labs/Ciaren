@@ -52,7 +52,7 @@ this until there's a real backport request.
 
 ## Release Policy
 
-Ciaren is currently alpha software. Releases should include:
+Ciaren is pre-1.0 software. Releases should include:
 
 - A short changelog or release notes.
 - Passing CI for backend, frontend, docs, packaging, and security checks.
@@ -74,6 +74,12 @@ Ciaren is currently alpha software. Releases should include:
   tag runs the complete backend release matrix, builds both wheels/sdists,
   and publishes only after all three gates succeed. Publication uses trusted
   publishing (OIDC), no API token needed.
+- After PyPI publishes, snapshot the docs: run the website repository's
+  `bump-docs` workflow with the tag as both `ref` and `version`. The app, the
+  package metadata and the Codespaces welcome link to `ciaren.com/docs/stable`,
+  which serves the newest snapshot. Until this runs they show the previous
+  release's docs, and links to pages that are new in the release (for 0.4.0,
+  the Flow assistant guides) return 404, so run it right after publishing.
 - Before pushing a release candidate, run the installed local preflight. The
   backend's complete gate is `uv run python tools/run_tests.py` after
   `uv sync --all-groups --extra ml`. It collects the full suite, runs modules

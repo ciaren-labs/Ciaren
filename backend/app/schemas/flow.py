@@ -13,6 +13,7 @@ class FlowCreate(BaseModel):
 
 
 class FlowUpdate(BaseModel):
+    expected_revision: datetime | None = Field(None, description="Require this saved flow revision before proceeding.")
     name: str | None = Field(None, min_length=1, max_length=255)
     description: str | None = None
     project_id: str | None = None
@@ -34,6 +35,14 @@ class FlowDocument(BaseModel):
     graph_json: dict[str, Any]
 
 
+class FlowDocumentProject(BaseModel):
+    """The ``project`` block of a versioned ``.flow`` document: the flow's identity.
+    No length limit here: the import trims the name to 255 characters, as before."""
+
+    name: str | None = None
+    description: str | None = None
+
+
 class FlowImport(BaseModel):
     """Payload for importing a flow document. Environment-specific bindings
     (dataset/connection ids) in the graph are stripped on import.
@@ -52,11 +61,17 @@ class FlowImport(BaseModel):
     graph_json: dict[str, Any] | None = None
     graph: dict[str, Any] | None = None
     schema_version: str | None = Field(None, alias="schemaVersion")
+    project: FlowDocumentProject | None = None
 
     @model_validator(mode="after")
     def _require_a_graph(self) -> "FlowImport":
         if self.graph_json is None and self.graph is None:
             raise ValueError("either 'graph_json' or 'graph' is required")
+        # A spec-shaped document names the flow in ``project``; top-level fields win.
+        if self.project is not None:
+            self.name = self.name or self.project.name
+            if self.description is None:
+                self.description = self.project.description
         return self
 
 

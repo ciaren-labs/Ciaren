@@ -4,7 +4,7 @@ search: string transform lower upper strip lstrip rstrip title capitalize len re
 description: Clean Ciaren text columns with casing, trimming, replacement or padding operations. Configure a step and compare pandas and Polars exports.
 ---
 
-# String transform — `stringTransform`
+# String transform: `stringTransform`
 
 Apply a string operation to a column.
 
@@ -63,7 +63,7 @@ df_2 = df_1.with_columns(pl.col('region').cast(pl.Utf8).str.strip_chars())
 
 - **`capitalize` vs `title`:** `capitalize` upper-cases only the first character
   of the whole string; `title` upper-cases the first letter of every word.
-- **`replace` needs `find`; `pad` needs `width`** — the form blocks saving
+- **`replace` needs `find`; `pad` needs `width`**: the form blocks saving
   otherwise.
 - `len` produces an integer column (character counts), not text.
 

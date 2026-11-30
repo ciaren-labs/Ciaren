@@ -6,9 +6,12 @@ search: webhook trigger secret ci cd airflow pipeline http external automation
 
 # Webhook Trigger
 
-Ciaren exposes a `POST /api/flows/{flow_id}/trigger` endpoint that lets any
-HTTP-capable system start a run with a single request — no knowledge of the full
-REST API needed. Access is controlled by a pre-shared secret.
+`POST /api/flows/{flow_id}/trigger` lets any system that can send an HTTP request
+start a flow run, without learning the rest of the REST API. A pre-shared secret
+controls access. Ciaren also has a second, outbound webhook that alerts you when
+a run fails; it is covered under [Failure notifications](#failure-notifications).
+
+![Inbound trigger: a caller posts with the secret header, Ciaren checks the secret and idempotency key, runs the flow and returns the run. Outbound alert: a failed run or auto-disabled schedule posts a JSON alert to your receiver.](/illustrations/guide/webhook-flow.svg)
 
 ## Configuration
 
@@ -25,8 +28,9 @@ or inline:
 CIAREN_WEBHOOK_SECRET=my-strong-secret-here ciaren serve
 ```
 
-When the variable is unset the trigger endpoint returns **404** — there is no
-open trigger surface on a fresh install.
+When the variable is unset, the trigger endpoint returns **404**, so a fresh
+install has no open trigger surface. The endpoint is exempt from
+`CIAREN_API_TOKEN`: it authenticates with the webhook secret alone.
 
 ::: tip Generating a strong secret
 
@@ -56,7 +60,7 @@ curl -X POST http://localhost:8055/api/flows/FLOW_ID/trigger \
   -H "Content-Type: application/json"
 ```
 
-The endpoint **blocks until the run completes** and returns the full run object:
+The request **blocks until the run finishes** and returns the run object:
 
 ```json
 {
@@ -72,8 +76,9 @@ The endpoint **blocks until the run completes** and returns the full run object:
 }
 ```
 
-Check `status` to know whether the run succeeded (`"success"`) or failed
-(`"failed"`). On failure, `error_message` contains the reason.
+Check `status`: `"success"` or `"failed"`. On failure, `error_message` holds the
+reason. A flow that fails while running still answers with HTTP 200, so test
+`status` rather than the HTTP code.
 
 ## Passing options
 
@@ -86,6 +91,10 @@ curl -X POST http://localhost:8055/api/flows/FLOW_ID/trigger \
     "parameters": { "date": "2026-06-25", "limit": 5000 }
   }'
 ```
+
+The flow must declare `date` and `limit` as [parameters](/guide/parameters); a
+flow without them answers `400` with `declares no parameters, but overrides were
+given`.
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -105,30 +114,34 @@ curl -X POST http://localhost:8055/api/flows/FLOW_ID/trigger \
   -H "Content-Type: application/json"
 ```
 
-A second request with the same key (for the same flow) returns the **original**
-run instead of starting a new one — safe to retry as many times as needed. A
-different flow, or a request with no key at all, always starts a fresh run.
+A second request with the same key for the same flow returns the **original** run
+instead of starting a new one, so you can retry safely. A different flow, or a
+request with no key, always starts a fresh run.
 
 ## Error responses
 
 | Status | Reason |
 | --- | --- |
-| `404` | `CIAREN_WEBHOOK_SECRET` is not configured |
-| `403` | Header missing or value does not match the configured secret |
-| `404` | Flow ID not found |
+| `404` | `CIAREN_WEBHOOK_SECRET` is not configured, or the flow ID does not exist |
+| `403` | The header is missing or does not match the secret |
+| `400` | The flow is disabled, the engine is unknown, or the body sets `parameters` the flow does not declare |
 
 ## GitHub Actions example
 
 ```yaml
 - name: Trigger Ciaren pipeline
   run: |
-    curl -f -X POST ${{ vars.CIAREN_URL }}/api/flows/${{ vars.FLOW_ID }}/trigger \
+    status=$(curl -sf -X POST ${{ vars.CIAREN_URL }}/api/flows/${{ vars.FLOW_ID }}/trigger \
       -H "X-Ciaren-Secret: ${{ secrets.CIAREN_WEBHOOK_SECRET }}" \
-      -H "Content-Type: application/json"
+      -H "Content-Type: application/json" \
+      | python3 -c "import json, sys; print(json.load(sys.stdin)['status'])")
+    echo "Run status: $status"
+    test "$status" = "success"
 ```
 
-Store the server URL and flow ID as Actions variables, the secret as an Actions
-secret.
+Store the server URL and flow ID as Actions variables and the secret as an Actions
+secret. `curl -f` fails the step on an HTTP error, and the last line fails it when
+the run itself failed.
 
 ## Airflow example
 
@@ -147,17 +160,50 @@ trigger = SimpleHttpOperator(
 
 ## Security notes
 
-- The secret is compared with `hmac.compare_digest` to prevent timing attacks.
-- Use HTTPS in production so the secret is never sent in plain text.
-- Rotate the secret by updating `CIAREN_WEBHOOK_SECRET` and restarting the
-  server — all callers must update their copy simultaneously.
+- Ciaren compares the secret in constant time (`hmac.compare_digest`).
+- Use HTTPS in production, so the secret never travels in plain text.
+- To rotate the secret, change `CIAREN_WEBHOOK_SECRET` and restart the server.
+  Every caller must switch to the new value at the same time.
+
+## Failure notifications
+
+The outbound webhook tells you about failures without watching the UI. Set
+`CIAREN_NOTIFY_WEBHOOK_URL` and Ciaren sends a JSON `POST` there when:
+
+- **a run fails**, whatever started it (event `run_failed`), or
+- **a schedule disables itself** after too many failures (event
+  `schedule_auto_disabled`).
+
+Point it at a chat webhook bridge, an ntfy topic, or any internal endpoint.
+
+```json
+{
+  "event": "run_failed",
+  "timestamp": "2026-06-25T14:00:03+00:00",
+  "flow_id": "FLOW_ID",
+  "flow_name": "Daily sales",
+  "run_id": "run-abc123",
+  "trigger": "schedule",
+  "engine": "polars",
+  "error": "Column 'amount' not found"
+}
+```
+
+A `schedule_auto_disabled` event carries `schedule_id`, `flow_id`, `reason`,
+`consecutive_failures`, and `last_run_id` instead.
+
+- If `CIAREN_NOTIFY_WEBHOOK_SECRET` is set, Ciaren sends it as
+  `X-Ciaren-Secret`, so the receiver can reject spoofed posts.
+- Delivery is best effort. It runs in the background with a 5 second timeout,
+  does not retry, and never fails the run. Redirects are refused, so the
+  receiver must answer at the configured URL.
+- The URL is an environment variable only. It is not editable in the UI or the
+  REST API, which keeps it from becoming a way to make the server call arbitrary
+  hosts. `CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS` applies to it too.
 
 ## See also
 
-- [Python SDK](/guide/sdk) — a typed Python client wrapping this endpoint
-- [Scheduling](/guide/scheduling) — cron-based triggers that don't need a caller
-- [REST API: Runs](/api/runs) — the full runs API
-- [Advanced Setup](/guide/advanced-setup) — the *outbound* failure-notification
-  webhook (`CIAREN_NOTIFY_WEBHOOK_URL`), a separate, env-only setting that
-  POSTs when a run fails or a schedule auto-disables — not configurable
-  through the UI or REST API, to avoid making it an SSRF vector
+- [Python SDK](/guide/sdk): a typed Python client for this endpoint
+- [Scheduling](/guide/scheduling): cron triggers that need no caller
+- [REST API: Runs](/api/runs): the full runs API
+- [Configuration Reference](/guide/configuration-reference#scheduler-and-notifications)

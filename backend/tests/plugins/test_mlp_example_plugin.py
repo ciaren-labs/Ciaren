@@ -210,18 +210,18 @@ def _loaded_plugin(monkeypatch, tmp_path):
 
 
 def _train_graph() -> dict:
-    """csvInput -> MLP train; metrics -> csvOutput, model -> mlPredict -> csvOutput."""
+    """fileInput -> MLP train; metrics -> fileOutput, model -> mlPredict -> fileOutput."""
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "mlp",
                 "type": "sklearn.mlpClassifierTrain",
                 "data": {"config": {"target_column": "label", "hidden_layer_sizes": "16", "max_iter": 300}},
             },
             {"id": "pred", "type": "mlPredict", "data": {"config": {"output_column": "prediction"}}},
-            {"id": "metrics_out", "type": "csvOutput", "data": {"config": {}}},
-            {"id": "pred_out", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "metrics_out", "type": "fileOutput", "data": {"config": {}}},
+            {"id": "pred_out", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "mlp"},
@@ -295,7 +295,7 @@ def test_exports_valid_sklearn_code_on_both_engines(_loaded_plugin):
     from app.engine.polars_codegen import PolarsCodeGenerator
 
     graph = {
-        "nodes": _train_graph()["nodes"][:2] + [{"id": "m_out", "type": "csvOutput", "data": {"config": {}}}],
+        "nodes": _train_graph()["nodes"][:2] + [{"id": "m_out", "type": "fileOutput", "data": {"config": {}}}],
         "edges": [
             {"id": "e1", "source": "in1", "target": "mlp"},
             {"id": "e2", "source": "mlp", "sourceHandle": "metrics", "target": "m_out"},

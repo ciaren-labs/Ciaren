@@ -8,7 +8,6 @@ from typing import Any
 from app.engine.backends import AnyFrame, EngineBackend, get_engine
 from app.engine.graph import GraphValidationError, topological_sort, validate_graph, validate_node_configs
 from app.engine.node_kinds import FILE_INPUT_TYPE, PRE_MATERIALIZED_INPUT_TYPES, primary_output_handle
-from app.engine.node_kinds import INPUT_SOURCE_TYPES as _LEGACY_FILE_INPUT_TYPES
 from app.engine.node_kinds import OUTPUT_SUFFIX as _OUTPUT_SUFFIX
 from app.engine.node_kinds import OUTPUT_TYPES as _OUTPUT_TYPES
 from app.engine.node_kinds import input_source_type as _input_source_type
@@ -187,7 +186,6 @@ def _snapshot_transformations(graph: dict[str, Any]) -> dict[str, "BaseTransform
         if (
             node_type in snapshot
             or node_type in PRE_MATERIALIZED_INPUT_TYPES
-            or node_type in _LEGACY_FILE_INPUT_TYPES
             or node_type == FILE_INPUT_TYPE
             or node_type in _OUTPUT_TYPES
         ):
@@ -236,7 +234,7 @@ class FlowExecutor:
             # Both sqlInput and storageInput are resolved in the parent async layer
             # to parquet snapshots; the executor just loads the snapshot.
             return {"out": engine.read(str(pre_paths[node_id]), "parquet")}, None
-        if node_type in _LEGACY_FILE_INPUT_TYPES or node_type == FILE_INPUT_TYPE:
+        if node_type == FILE_INPUT_TYPE:
             key = dataset_ref_key(config["dataset_id"], config.get("dataset_version"))
             return {"out": engine.read(str(dataset_paths[key]), _input_source_type(node_type, config))}, None
         if node_type in _OUTPUT_TYPES:

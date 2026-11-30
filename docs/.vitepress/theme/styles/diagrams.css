@@ -1,0 +1,218 @@
+/**
+ * Docs diagram primitives (components/diagram/), shared by every diagram
+ * component. Values mirror the ciaren.com docs diagrams
+ * (website: components/docs/diagrams/shared.tsx + the site tokens), so the
+ * same page reads the same in both renderings. Text floor is 12px.
+ *
+ * Diagrams render inside .vp-doc, whose list, link, code and table rules
+ * would otherwise leak in; the resets below carry one extra class of
+ * specificity to win over them.
+ */
+
+.cd-frame {
+  container-type: inline-size;
+  margin: 24px 0;
+  border: 1px solid var(--vp-c-border);
+  border-radius: var(--ciaren-radius);
+  background: color-mix(in oklab, var(--ciaren-muted) 30%, transparent);
+  color: var(--vp-c-text-1);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.cd-frame__caption {
+  border-bottom: 1px solid var(--vp-c-border);
+  padding: 8px 16px;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.375;
+}
+
+.cd-frame__body {
+  padding: 16px;
+}
+
+.cd-frame__body--flush {
+  padding: 0;
+}
+
+.cd-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* The one card surface every diagram uses. */
+.cd-card {
+  min-width: 0;
+  border: 1px solid var(--vp-c-border);
+  border-radius: var(--ciaren-radius);
+  background: var(--vp-c-bg);
+}
+
+.cd-node {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+}
+
+.cd-node__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cd-node__title {
+  color: var(--vp-c-text-1);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.375;
+  text-wrap: pretty;
+}
+
+.cd-node__detail {
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  line-height: 1.375;
+  text-wrap: pretty;
+}
+
+/* Circled step number that keeps a sequence readable once a row wraps. */
+.cd-step {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--ciaren-muted);
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Small uppercase label tinted with an accent colour (AccentBadge.vue). */
+.cd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cd-badge .cd-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.cd-connector {
+  display: flex;
+  flex-shrink: 0;
+  align-self: center;
+  justify-content: center;
+  margin: 0 auto;
+  color: var(--vp-c-text-2);
+}
+
+/* Small uppercase heading for a group inside a diagram. */
+.cd-group-label {
+  margin-bottom: 8px;
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
+/* Vertical sequence: each item followed by a down connector. */
+.cd-steps {
+  display: flex;
+  flex-direction: column;
+}
+
+.cd-steps > li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cd-steps > li > .cd-connector {
+  margin-bottom: 4px;
+}
+
+/* ── .vp-doc resets ───────────────────────────────────────── */
+.vp-doc :is(.cd-frame, .cd-grid) :is(ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vp-doc :is(.cd-frame, .cd-grid) li + li {
+  margin-top: 0;
+}
+
+/* Inline code inside a diagram (ScheduleCycle). */
+.cd-frame code.cd-code {
+  border-radius: 4px;
+  background: var(--ciaren-muted);
+  padding: 0 4px;
+  color: inherit;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* Data tables inside a diagram (DataTransform, EditorLayout). */
+.cd-frame table.cd-table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  overflow: visible;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.cd-frame .cd-table tr:nth-child(n) {
+  border: 0;
+  background: transparent;
+  transition: none;
+}
+
+.cd-frame .cd-table :is(th, td) {
+  border: 0;
+  border-bottom: 1px solid var(--vp-c-border);
+  background: transparent;
+  padding: 6px 12px;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.cd-frame .cd-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.cd-frame .cd-table th {
+  color: var(--vp-c-text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cd-frame .cd-table td {
+  font-variant-numeric: tabular-nums;
+}

@@ -17,7 +17,7 @@ project is created automatically; every dataset and flow belongs to one.
 | `PUT` | `/api/projects/{project_id}` | Update a project |
 | `DELETE` | `/api/projects/{project_id}` | Delete a project (its items move to `Default`) |
 
-Deleting a project never deletes its datasets or flows — they're reassigned to
+Deleting a project never deletes its datasets or flows; they're reassigned to
 the `Default` project. The `Default` project itself can't be deleted (`400`).
 
 Project names must be unique (case-insensitive); creating or renaming a

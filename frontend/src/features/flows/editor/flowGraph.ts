@@ -19,16 +19,6 @@ export interface GraphEdgeLike {
   targetHandle?: string | null;
 }
 
-/** Input node type -> the dataset source_type it is allowed to read. */
-export const INPUT_SOURCE_TYPE: Record<string, DatasetSourceType> = {
-  fileInput: "csv",
-  csvInput: "csv",
-  excelInput: "excel",
-  parquetInput: "parquet",
-  jsonInput: "json",
-  textInput: "text",
-};
-
 export const FILE_INPUT_FORMAT_TO_SOURCE: Record<string, DatasetSourceType> = {
   csv: "csv",
   tsv: "tsv",
@@ -40,12 +30,12 @@ export const FILE_INPUT_FORMAT_TO_SOURCE: Record<string, DatasetSourceType> = {
 };
 
 export function isInputType(type: string | undefined): boolean {
-  return type ? type in INPUT_SOURCE_TYPE : false;
+  return type === "fileInput";
 }
 
 /** All node types that can act as the first node in a flow. */
 const FLOW_START_TYPES = new Set([
-  ...Object.keys(INPUT_SOURCE_TYPE),
+  "fileInput",
   "sqlInput",
   "storageInput",
 ]);

@@ -21,6 +21,7 @@ from typing import Any
 
 from app.core.config import get_settings
 from app.engine.backends.base import AnyFrame, EngineBackend
+from app.engine.codegen_common import FEATURES_VAR
 from app.engine.codegen_params import CodeRef
 from app.engine.preview_context import in_preview
 from app.engine.transformations.base import NodeMetadata
@@ -404,38 +405,27 @@ class BaseTrainTransformation(SklearnPipelineMixin, MetadataMLTransformation):
     def to_python_code(self, input_vars: dict[str, str], output_vars: dict[str, str], config: dict[str, Any]) -> str:
         src = input_vars["in"]
         model_var = output_vars.get("model", "model")
+        # The drivers name the feature list (features, features_2, …) so a
+        # downstream mlPredict can score with it; standalone use falls back.
+        features_var = output_vars.get(FEATURES_VAR, "_features")
         target = config.get("target_column")
         features = config.get("feature_columns")
         feat_expr = repr(features) if features else f"[c for c in {src}.columns if c != {target!r}]"
         spec = get_model_spec(config["model_type"])
-        est_repr = self._estimator_repr(config)
-        lines = [
-            f"_features = {feat_expr}",
-            f"_X = {src}[_features]",
-        ]
+        lines = [f"{features_var} = {feat_expr}"]
         # Mirror execute(): bundle the same preprocessing into the Pipeline so the
         # exported script reproduces the run (imputation/scaling/encoding) and runs
         # on categorical or null-containing data — not just on clean numerics.
-        pre_lines, steps = self._preprocessor_code(config)
+        pre_lines, steps = self._preprocessor_code(config, features_var, src)
         lines += pre_lines
-        steps.append(f"('model', {est_repr})")
-        pipeline_expr = "Pipeline([" + ", ".join(steps) + "])"
-        if spec.supervised:
-            lines += [
-                f"_y = {src}[{target!r}]",
-                f"{model_var} = {pipeline_expr}",
-                f"{model_var}.fit(_X, _y)",
-            ]
-        else:
-            lines += [
-                f"{model_var} = {pipeline_expr}",
-                f"{model_var}.fit(_X)",
-            ]
+        steps.append(f"('model', {self._estimator_repr(config)})")
+        lines += [f"{model_var} = Pipeline([", *(f"    {step}," for step in steps), "])"]
+        target_arg = f", {src}[{target!r}]" if spec.supervised else ""
+        lines.append(f"{model_var}.fit({src}[{features_var}]{target_arg})")
         return "\n".join(lines)
 
     def imports(self, config: dict[str, Any]) -> list[str]:
-        # joblib lets the exported training script persist the fitted pipeline.
-        return ["import joblib", *self._pipeline_imports(config)]
+        return self._pipeline_imports(config)
 
 
 class BaseModelDefinitionTransformation(BaseTrainTransformation):

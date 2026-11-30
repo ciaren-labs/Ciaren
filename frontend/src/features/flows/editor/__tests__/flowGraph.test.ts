@@ -42,8 +42,6 @@ function edge(source: string, target: string, targetHandle?: string): GraphEdgeL
 describe("isInputType", () => {
   it("recognises input node types", () => {
     expect(isInputType("fileInput")).toBe(true);
-    expect(isInputType("csvInput")).toBe(true);
-    expect(isInputType("excelInput")).toBe(true);
     expect(isInputType("dropColumns")).toBe(false);
     expect(isInputType(undefined)).toBe(false);
   });
@@ -55,7 +53,7 @@ describe("hasReadyInput", () => {
   });
 
   it("is false when an input node has no dataset chosen", () => {
-    expect(hasReadyInput([node("in", "csvInput", { dataset_id: "" })])).toBe(false);
+    expect(hasReadyInput([node("in", "fileInput", { dataset_id: "" })])).toBe(false);
   });
 
   it("is false when only non-input nodes exist", () => {
@@ -63,7 +61,7 @@ describe("hasReadyInput", () => {
   });
 
   it("is true once an input node has a dataset", () => {
-    expect(hasReadyInput([node("in", "csvInput", { dataset_id: "d1" })])).toBe(true);
+    expect(hasReadyInput([node("in", "fileInput", { dataset_id: "d1" })])).toBe(true);
   });
 
   it("is true once a File Input node has a dataset", () => {
@@ -73,7 +71,7 @@ describe("hasReadyInput", () => {
 
 describe("topologicalOrder", () => {
   it("orders sources before targets", () => {
-    const nodes = [node("a", "csvInput"), node("b", "dropColumns"), node("c", "csvOutput")];
+    const nodes = [node("a", "fileInput"), node("b", "dropColumns"), node("c", "fileOutput")];
     const edges = [edge("a", "b"), edge("b", "c")];
     const order = topologicalOrder(nodes, edges);
     expect(order.indexOf("a")).toBeLessThan(order.indexOf("b"));
@@ -89,7 +87,7 @@ describe("topologicalOrder", () => {
 
 describe("hasCycle", () => {
   it("is false for a linear pipeline", () => {
-    const nodes = [node("a", "csvInput"), node("b", "csvOutput")];
+    const nodes = [node("a", "fileInput"), node("b", "fileOutput")];
     expect(hasCycle(nodes, [edge("a", "b")])).toBe(false);
   });
 
@@ -123,14 +121,14 @@ describe("computeNodeColumns", () => {
   const datasets = [dataset("d1", ["name", "age", "score"])];
 
   it("seeds input nodes from the dataset schema", () => {
-    const nodes = [node("in", "csvInput", { dataset_id: "d1" })];
+    const nodes = [node("in", "fileInput", { dataset_id: "d1" })];
     const cols = computeNodeColumns(nodes, [], datasets);
     expect(cols.get("in")?.output).toEqual(["name", "age", "score"]);
   });
 
   it("propagates columns and applies dropColumns", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d1" }),
+      node("in", "fileInput", { dataset_id: "d1" }),
       node("drop", "dropColumns", { columns: ["age"] }),
     ];
     const cols = computeNodeColumns(nodes, [edge("in", "drop")], datasets);
@@ -140,7 +138,7 @@ describe("computeNodeColumns", () => {
 
   it("applies selectColumns and renameColumns", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d1" }),
+      node("in", "fileInput", { dataset_id: "d1" }),
       node("sel", "selectColumns", { columns: ["name", "age"] }),
       node("ren", "renameColumns", { mapping: { name: "full_name" } }),
     ];
@@ -152,7 +150,7 @@ describe("computeNodeColumns", () => {
 
   it("adds the calculated column to the output schema", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d1" }),
+      node("in", "fileInput", { dataset_id: "d1" }),
       node("calc", "calculatedColumn", { column_name: "total", expression: "age * 2" }),
     ];
     const cols = computeNodeColumns(nodes, [edge("in", "calc")], datasets);
@@ -161,7 +159,7 @@ describe("computeNodeColumns", () => {
 
   it("adds the bin column to the output schema", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d1" }),
+      node("in", "fileInput", { dataset_id: "d1" }),
       node("bin", "binColumn", { column: "age", new_column: "age_bucket", bins: 3 }),
     ];
     const cols = computeNodeColumns(nodes, [edge("in", "bin")], datasets);
@@ -171,7 +169,7 @@ describe("computeNodeColumns", () => {
   it("adds extracted date-part columns", () => {
     const ds = [dataset("d1", ["when"])];
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d1" }),
+      node("in", "fileInput", { dataset_id: "d1" }),
       node("ex", "extractDateParts", { column: "when", parts: ["year", "month"] }),
     ];
     const cols = computeNodeColumns(nodes, [edge("in", "ex")], ds);
@@ -181,7 +179,7 @@ describe("computeNodeColumns", () => {
   it("reshapes columns for unpivot", () => {
     const ds = [dataset("d1", ["id", "jan", "feb"])];
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d1" }),
+      node("in", "fileInput", { dataset_id: "d1" }),
       node("u", "unpivot", { id_vars: ["id"], var_name: "month", value_name: "amount" }),
     ];
     const cols = computeNodeColumns(nodes, [edge("in", "u")], ds);
@@ -191,8 +189,8 @@ describe("computeNodeColumns", () => {
   it("unions the two sides of a join", () => {
     const ds = [dataset("d1", ["id", "name"]), dataset("d2", ["id", "amount"])];
     const nodes = [
-      node("l", "csvInput", { dataset_id: "d1" }),
-      node("r", "csvInput", { dataset_id: "d2" }),
+      node("l", "fileInput", { dataset_id: "d1" }),
+      node("r", "fileInput", { dataset_id: "d2" }),
       node("j", "join", { on: "id", how: "inner" }),
     ];
     const edges = [edge("l", "j", "left"), edge("r", "j", "right")];
@@ -204,8 +202,8 @@ describe("computeNodeColumns", () => {
   it.each(["semi", "anti"])("keeps only left output columns for a %s join", (how) => {
     const ds = [dataset("d1", ["id", "name"]), dataset("d2", ["id", "amount"])];
     const nodes = [
-      node("l", "csvInput", { dataset_id: "d1" }),
-      node("r", "csvInput", { dataset_id: "d2" }),
+      node("l", "fileInput", { dataset_id: "d1" }),
+      node("r", "fileInput", { dataset_id: "d2" }),
       node("j", "join", { on: "id", how }),
     ];
     const edges = [edge("l", "j", "left"), edge("r", "j", "right")];
@@ -222,7 +220,7 @@ describe("computeNodeColumns", () => {
     // those columns to the data schema — only the data "in" wire does.
     const ds = [dataset("d1", ["x1", "x2", "target"])];
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d1" }),
+      node("in", "fileInput", { dataset_id: "d1" }),
       node("tr", "mlTrainClassifier", { model_type: "random_forest_classifier", target_column: "target" }),
       node("pr", "mlPredict", { output_column: "prediction" }),
     ];
@@ -242,7 +240,7 @@ describe("computeNodeColumns", () => {
   it("gives featureImportance no data columns from its model wire", () => {
     const ds = [dataset("d1", ["x1", "x2", "target"])];
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d1" }),
+      node("in", "fileInput", { dataset_id: "d1" }),
       node("tr", "mlTrainClassifier", { model_type: "random_forest_classifier", target_column: "target" }),
       node("fi", "featureImportance", {}),
     ];
@@ -348,7 +346,7 @@ describe("cleanStaleColumnRefs — no-op cases", () => {
   });
 
   it("returns hadStale=false for unknown node types (no-op)", () => {
-    expectClean("csvOutput", { path: "out.csv" });
+    expectClean("fileOutput", { path: "out.csv" });
     expectClean("concatRows", {});
     expectClean("limitRows", { n: 10 });
   });

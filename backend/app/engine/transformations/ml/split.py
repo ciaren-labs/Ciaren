@@ -23,6 +23,7 @@ MIN_TRAIN_ROWS = 10
 class TrainTestSplitTransformation(MLTransformation):
     type = "trainTestSplit"
     input_handles = ("in",)
+    preserves_input_dtypes = True
 
     def validate_config(self, config: dict[str, Any]) -> None:
         seed = config.get("seed")

@@ -15,7 +15,7 @@ from app.engine.polars_codegen import PolarsCodeGenerator
 def _graph(fmt: str) -> dict:
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "out1", "type": "fileOutput", "data": {"config": {"format": fmt, "dataset_name": "result"}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
@@ -25,7 +25,6 @@ def _graph(fmt: str) -> dict:
 def test_output_source_type_resolves_format():
     assert output_source_type("fileOutput", {"format": "json"}) == "json"
     assert output_source_type("fileOutput", {}) == "csv"  # default
-    assert output_source_type("csvOutput", {}) == "csv"  # legacy still works
 
 
 def test_output_source_type_rejects_unknown_format():

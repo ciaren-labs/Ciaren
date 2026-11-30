@@ -20,7 +20,6 @@ from app.engine.executor import dataset_ref_key
 
 # File inputs only — SQL inputs carry no dataset_id and are resolved separately.
 from app.engine.node_kinds import FILE_INPUT_TYPE
-from app.engine.node_kinds import INPUT_SOURCE_TYPES as _LEGACY_FILE_INPUT_TYPES
 from app.flow_schema import FlowGraph
 
 
@@ -81,7 +80,7 @@ def _guard_dataset_available(ver: DatasetVersion) -> None:
 def _input_refs(graph: dict[str, Any]) -> set[tuple[str, int | None]]:
     refs: set[tuple[str, int | None]] = set()
     for node in FlowGraph.model_validate(graph).typed_nodes():
-        if node.type not in _LEGACY_FILE_INPUT_TYPES and node.type != FILE_INPUT_TYPE:
+        if node.type != FILE_INPUT_TYPE:
             continue
         dataset_id = node.config.get("dataset_id")
         if not dataset_id:
