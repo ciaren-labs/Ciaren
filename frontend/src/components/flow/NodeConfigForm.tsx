@@ -79,15 +79,7 @@ export function NodeConfigForm({
   const sqlWriteConnections = sqlConnections.filter((cn) => cn.connection_type !== "api");
   const storageConnections = connections.filter((cn) => cn.connection_type === "storage");
 
-  const FILE_INPUT_SOURCE: Record<string, string> = {
-    fileInput: "csv",
-    csvInput: "csv",
-    excelInput: "excel",
-    parquetInput: "parquet",
-    jsonInput: "json",
-    textInput: "text",
-  };
-  if (type in FILE_INPUT_SOURCE) {
+  if (type === "fileInput") {
     const fileInputFormats = [
       { value: "csv", label: "CSV" },
       { value: "tsv", label: "TSV" },
@@ -106,9 +98,8 @@ export function NodeConfigForm({
       jsonl: "jsonl",
       text: "text",
     };
-    const isUnified = type === "fileInput";
-    const format = isUnified ? String(c.format ?? "csv") : FILE_INPUT_SOURCE[type];
-    const accepted = datasetSourceForFormat[format] ?? FILE_INPUT_SOURCE[type];
+    const format = String(c.format ?? "csv");
+    const accepted = datasetSourceForFormat[format] ?? "csv";
     const projectDatasets = projectId ? datasets.filter((d) => d.project_id === projectId) : datasets;
     const compatible = projectDatasets.filter((d) => d.source_type === accepted);
     const selected = projectDatasets.find((d) => d.id === c.dataset_id);
@@ -118,32 +109,26 @@ export function NodeConfigForm({
 
     return (
       <>
-        {isUnified && (
-          <Field
-            label="File type"
-            error={errors.format}
-            help="How this uploaded dataset should be read at run time."
+        <Field
+          label="File type"
+          error={errors.format}
+          help="How this uploaded dataset should be read at run time."
+        >
+          <Select
+            value={format}
+            onChange={(e) => set({ format: e.target.value, dataset_id: "", dataset_version: null })}
           >
-            <Select
-              value={format}
-              onChange={(e) => set({ format: e.target.value, dataset_id: "", dataset_version: null })}
-            >
-              {fileInputFormats.map((f) => (
-                <option key={f.value} value={f.value}>
-                  {f.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
+            {fileInputFormats.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field
           label="Dataset"
           error={errors.dataset_id}
-          help={
-            isUnified
-              ? `Only datasets compatible with ${format.toUpperCase()} are listed.`
-              : `Only ${accepted.toUpperCase()} datasets can be loaded by this node.`
-          }
+          help={`Only datasets compatible with ${format.toUpperCase()} are listed.`}
         >
           <Select
             value={(c.dataset_id as string) ?? ""}
@@ -280,24 +265,6 @@ export function NodeConfigForm({
             />
           </Field>
         </>
-      );
-
-    case "csvOutput":
-    case "excelOutput":
-    case "parquetOutput":
-      return (
-        <Field
-          label="Dataset name"
-          hint="e.g. cleaned_sales"
-          help="The output is saved as a reusable dataset in your project under this name. Re-running adds a new version."
-          error={errors.dataset_name}
-        >
-          <Input
-            value={c.dataset_name ?? ""}
-            onChange={(e) => set({ dataset_name: e.target.value })}
-            placeholder="my_output_dataset"
-          />
-        </Field>
       );
 
     // ----- Machine learning -----

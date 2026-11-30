@@ -4,9 +4,9 @@ search: assert values in set allowed domain categorical contract validation
 description: The Assert values in set data quality node (assertValuesInSet) fails or warns when a categorical column holds values outside an allowed set.
 ---
 
-# Assert values in set — `assertValuesInSet`
+# Assert values in set: `assertValuesInSet`
 
-Fail or warn when a column contains values outside an allowed set — a domain
+Fail or warn when a column contains values outside an allowed set: a domain
 check for categorical columns. Like the other [data-quality](./overview.md)
 nodes, the output frame is the input passed through unchanged.
 
@@ -37,7 +37,7 @@ Each value in the column is checked against the allowed set. Violations either
 
 ```python
 df_2 = df_1
-_set_mask = df_2["status"].isin(["paid", "pending", "failed"]) | df_2["status"].isna()
+_set_mask = df_2['status'].isin(['paid', 'pending', 'failed']) | df_2['status'].isna()
 if not _set_mask.all():
     raise ValueError(f"assertValuesInSet: {(~_set_mask).sum()} row(s) in 'status' outside the allowed set")
 ```

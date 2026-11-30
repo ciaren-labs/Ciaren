@@ -261,14 +261,14 @@ def test_executor_python_transform(tmp_path: Path, sample_csv: Path, engine_name
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "py1",
                 "type": "pythonTransform",
                 # .head(2) works on both pandas and polars DataFrames.
                 "data": {"config": {"script": "return df.head(2)"}},
             },
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "py1"},
@@ -287,7 +287,7 @@ def test_executor_syntax_error_fails_node(tmp_path: Path, sample_csv: Path):
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "py1",
                 "type": "pythonTransform",
@@ -295,7 +295,7 @@ def test_executor_syntax_error_fails_node(tmp_path: Path, sample_csv: Path):
                 # the script was already validated so syntax errors come from exec.
                 "data": {"config": {"script": "return df[df['a'] > 1]"}},
             },
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "py1"},
@@ -311,13 +311,13 @@ def test_executor_none_return_fails_run(tmp_path: Path, sample_csv: Path):
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "py1",
                 "type": "pythonTransform",
                 "data": {"config": {"script": "result = df  # no return"}},
             },
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "py1"},

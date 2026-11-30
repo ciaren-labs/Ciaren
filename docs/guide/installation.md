@@ -1,40 +1,33 @@
 ---
 title: Installation
-description: Install Ciaren from PyPI with pip, run it in Docker, or from source with Python 3.12+. Covers configuration, database setup, and install troubleshooting.
-search: install setup download run requirements frontend backend
+description: Install Ciaren from PyPI with pip, run it in Docker or GitHub Codespaces, or build it from source with Python 3.12+. Includes first-run checks and install fixes.
+search: install setup download run requirements frontend backend pip docker codespaces
 ---
 
-# Installation Guide
+# Installation
 
-**For:** anyone setting up Ciaren locally. **You get:** a running app at
-`http://localhost:8055`, with the shortest route (PyPI) first.
+**You get:** Ciaren running at `http://localhost:8055`. The PyPI package is the
+shortest route.
 
-Ciaren has two parts:
-
-- a **backend** (FastAPI + the execution engine and scheduler), and
-- a **frontend** (the React visual editor).
-
-You can run the backend on its own and drive it through the
-[REST API](/api/rest-api), or run both for the full visual experience.
+Ciaren has a **backend** (FastAPI, the execution engine, and the scheduler) and a
+**frontend** (the React editor). The PyPI wheel and the Docker image bundle both and
+serve them from one port. You can also run the backend alone and drive it through
+the [REST API](/api/rest-api).
 
 ## Requirements
 
 | Install method | You need |
 | --- | --- |
-| [PyPI package](#recommended-pypi-package) (recommended) | **Python 3.12+** — [Download Python](https://www.python.org/downloads/) |
+| [PyPI package](#recommended-pypi-package) (recommended) | **Python 3.12+** ([download](https://www.python.org/downloads/)) |
 | [Docker](#alternative-docker) | **Docker** with Compose, and **Git** to clone the repository |
-| [GitHub Codespaces](#no-install-github-codespaces) | A **GitHub account**; nothing installed locally |
-| [From source](#run-from-source) | **Python 3.12+**, **Node.js 22.22.2+ (22.x), 24.15.0+ (24.x), or 26+** for the frontend — [Download Node.js](https://nodejs.org/en/download) — and **Git** — [Download Git](https://git-scm.com/) |
+| [GitHub Codespaces](#no-install-github-codespaces) | A **GitHub account**. Nothing is installed locally |
+| [From source](#run-from-source) | **Python 3.12+**, **Node.js** (see [Install from source](/guide/install-from-source)), and **Git** |
 
-A database is **optional**: SQLite is the zero-setup default. PostgreSQL / MySQL
-are supported via an async driver.
+A database is optional: SQLite is the zero-setup default, and PostgreSQL or MySQL
+work through an async driver. The editor needs a current browser: Chrome 111+,
+Firefox 128+, or Safari 16.4+.
 
-The visual editor needs a modern browser: Chrome 111+, Firefox 128+, or
-Safari 16.4+. Use a current browser for the best experience.
-
-## Recommended: PyPI Package
-
-Use the PyPI package when you want the simplest local install.
+## Recommended: PyPI package
 
 ```bash
 python -m pip install --upgrade pip
@@ -44,43 +37,33 @@ ciaren serve
 
 Open `http://localhost:8055`.
 
-The published wheel bundles the web UI, so `ciaren serve` can serve the visual
-editor, API, and background scheduler from one process. The first start creates
-the SQLite database automatically and seeds a **Demo project** with sample
-datasets and example flows.
+The wheel bundles the web UI, so `ciaren serve` serves the editor, the API, and
+the background scheduler from one process. The first start creates the SQLite
+database and seeds a **Demo project** with sample datasets and example flows.
 
-:::tip Pin the version if you need reproducibility
-For repeatable tutorials, CI jobs, or controlled internal evaluation, pin the
-exact version:
+![The one-process layout: browser, ciaren serve, database, and data directory](/illustrations/guide/architecture.svg)
 
-```bash
-python -m pip install "ciaren==0.3.1"
-```
+To pin a version for repeatable tutorials or CI, use
+`python -m pip install "ciaren==0.5.0"`.
 
-:::
+### Optional extras
 
-:::tip Optional extras from PyPI
 The base install includes the core app, scikit-learn models, MLflow tracking,
-pandas, and polars. Install extras only when you need specific drivers or
-optional model families:
+pandas, and polars. Add an extra only for a specific driver or model family:
 
 ```bash
-python -m pip install "ciaren[postgres]"
-python -m pip install "ciaren[s3]"
-python -m pip install "ciaren[ml]"        # adds XGBoost and LightGBM choices
-python -m pip install "ciaren[keyring]"   # recommended on desktop: OS-keychain connection secrets
+python -m pip install "ciaren[postgres]"   # PostgreSQL as Ciaren's own database
+python -m pip install "ciaren[s3]"         # AWS S3 storage connections
+python -m pip install "ciaren[ml]"         # adds XGBoost and LightGBM model choices
 ```
 
-For a full list, see [Connections](/guide/connections) and
-[Machine Learning Quick Start](/guide/ml-quickstart).
-:::
+[Connections](/guide/connections#supported-databases) lists the connector extras,
+and the [ML Quick Start](/guide/ml-quickstart) covers `ml`.
 
 ## Alternative: Docker
 
-Use Docker when you want to try Ciaren quickly or evaluate the full app without
-setting up Python and Node.js separately. It builds the backend, builds the
-visual editor, serves everything at one URL, and keeps app data in a Docker
-volume.
+Docker builds the backend and the editor, serves them at one URL, and keeps app
+data in a Docker volume. You need no local Python or Node.js.
 
 ```bash
 git clone https://github.com/ciaren-labs/Ciaren.git
@@ -88,365 +71,97 @@ cd Ciaren
 docker compose up --build
 ```
 
-Open `http://localhost:8055`.
+Open `http://localhost:8055`. The first start creates the database and seeds the
+same Demo project. To add connector or ML packages, pass `EXTRAS` at build time,
+for example `EXTRAS=ml docker compose up --build`. The [Docker guide](/guide/docker)
+covers extras, persistence, and production settings.
 
-The first start creates the database and seeds the same **Demo project** as the
-PyPI install.
+## No install: GitHub Codespaces
 
-:::tip Optional Docker extras
-The base Docker build keeps dependencies lean. To include optional connector or
-ML packages, pass `EXTRAS` at build time:
-
-```bash
-EXTRAS=ml docker compose up --build
-EXTRAS=all-connectors docker compose up --build
-```
-
-The available extras are documented in `docker-compose.yml` and the backend
-package metadata.
-:::
-
-## No Install: GitHub Codespaces
-
-Use Codespaces to try Ciaren in your browser without installing anything. Open
-[codespaces.new/ciaren-labs/Ciaren](https://codespaces.new/ciaren-labs/Ciaren?quickstart=1)
+Open [codespaces.new/ciaren-labs/Ciaren](https://codespaces.new/ciaren-labs/Ciaren?quickstart=1)
 (or the **Open in GitHub Codespaces** badge in the README) and create the
-codespace.
+codespace. The setup in `.devcontainer/` installs the released Ciaren package from
+PyPI (currently 0.5.0), starts `ciaren serve` on port 8055 in the codespace
+terminal, and opens the editor in a new tab with the **Demo project** loaded. The
+first start takes about two minutes. On a development branch whose version is not
+on PyPI yet, the setup builds the editor from the checkout instead, which needs
+Node.js.
 
-The repository's `.devcontainer/` setup installs the released Ciaren package
-from PyPI, starts `ciaren serve` on port 8055 in the codespace terminal, and
-opens the editor in a new browser tab with the **Demo project** loaded. The
-first start takes about two minutes; restarting a stopped codespace is faster.
-If your browser blocks the new tab, click the link printed in the terminal, or
-open the **Ports** panel and click the globe icon next to **Ciaren editor**. On
-a development branch whose version is not on PyPI yet, the setup builds the
-editor from the checkout instead, which needs Node.js.
-
-When VS Code asks whether you trust the authors of the folder, choose **Trust**:
-the server starts in a terminal, and VS Code runs terminal commands only in a
-trusted folder.
-
-- It runs on your GitHub account's free monthly Codespaces hours. Stop or delete
-  the codespace when you are done.
-- The forwarded port stays private, so only your GitHub account can open it.
-  The server trusts exactly that forwarded URL for changes (through
-  `CIAREN_CORS_ORIGINS`), and still refuses cross-site requests from any other
-  origin.
-- Data and the server log live in `/workspaces/.ciaren/data` inside the codespace and are
-  deleted with it. To restart the server after you stop it, run
+- If your browser blocks the new tab, click the link in the terminal, or open the
+  **Ports** panel and click the globe icon next to **Ciaren editor**.
+- When VS Code asks whether you trust the authors of the folder, choose
+  **Trust**. VS Code runs terminal commands only in a trusted folder, and the
+  server starts in a terminal.
+- It uses your GitHub account's free monthly Codespaces hours. Stop or delete the
+  codespace when you finish.
+- The forwarded port stays private, so only your GitHub account can open it. The
+  server trusts exactly that forwarded URL for changes (through
+  `CIAREN_CORS_ORIGINS`) and refuses cross-site requests from any other origin.
+- Data and the server log live in `/workspaces/.ciaren/data` and are deleted with
+  the codespace. To restart a stopped server, run
   `bash .devcontainer/ciaren.sh serve` in the terminal.
 
-## Run From Source
+## Run from source
 
-Use this path when you want to contribute, debug locally, or run the backend and
-frontend in development mode.
+To contribute, debug, or run the backend and frontend in development mode, follow
+[Install from source](/guide/install-from-source).
 
-### 1. Clone the repository
+## Use the AI flow assistant
 
-```bash
-git clone https://github.com/ciaren-labs/Ciaren.git
-cd Ciaren
-```
+The assistant uses your own API key from a supported provider: OpenAI,
+Anthropic, DeepSeek, OpenCode Console, Google Gemini, or AWS Bedrock. You can
+build flows manually without a key.
 
-### 2. Start the backend
+- **PyPI.** `python -m pip install ciaren` includes the keychain support that lets
+  you save a key on the **Connections** page. The steps are in the
+  [AI quick start](/guide/flow-assistant-quick-start#open-an-editor-with-assistant).
+- **Docker.** `docker compose up --build` includes the assistant. A container has
+  no OS keychain, so supply the key through a server secret. See
+  [Deployment and credentials](/guide/flow-assistant-server#deployment-and-credentials).
+- **Keys.** Add one under **Connections → Assistant API keys**. Ciaren stores it in
+  the OS keychain, and the database keeps only its name, provider, and model.
 
-```bash
-cd backend
+## Configure
 
-# Create and activate a virtual environment
-python -m venv .venv
-source .venv/bin/activate    # macOS/Linux
-# .venv\Scripts\activate     # Windows (PowerShell)
-
-# Install Ciaren from the local checkout (exposes the `ciaren` command)
-pip install -e .
-
-# Run the API + background scheduler in one process
-ciaren serve
-```
-
-The backend runs on `http://localhost:8055`. The database schema is **created
-automatically** on first start — there is no migration step. Open the interactive
-API docs at `http://localhost:8055/docs`. The default startup also seeds the
-Demo project; use `ciaren serve --no-demo` if you want an empty workspace.
-
-:::tip Database connectors are optional
-The core install stays lightweight. To use external databases from SQL Input /
-SQL Output nodes, install the matching connector extra — e.g.
-`pip install "ciaren[mysql]"`, or grab the connector set with
-`pip install "ciaren[all]"`. From a source checkout, use the editable form:
-`pip install -e ".[mysql]"`. These connector extras are separate from the async
-driver used by `CIAREN_DATABASE_URL`; if you want Ciaren's own metadata
-database on MySQL, install `aiomysql` and use a `mysql+aiomysql://` URL. See
-[Connections](/guide/connections) for the connector list.
-:::
-
-:::tip ciaren serve vs. uvicorn
-`ciaren serve` is the recommended entry point — it boots the API and the
-background scheduler together. It accepts flags like `--port`, `--reload`,
-`--db-url`, `--engine`, and `--no-scheduler`. See the
-[CLI reference](/guide/cli) for all of them. (Under the hood it runs the same
-`app.main:app` ASGI app, so `uvicorn app.main:app --reload` still works if you
-prefer.)
-:::
-
-### 3. Start the frontend
-
-In a second terminal:
+Ciaren runs with no configuration. To change a setting, run `ciaren init` to write
+a commented starter `.env`, or set `CIAREN_*` environment variables. Keep `.env`
+out of version control. The repository's `.gitignore` already lists it.
 
 ```bash
-cd frontend
-
-npm install
-npm run dev
+ciaren init        # writes a commented .env in the current directory
+ciaren info        # prints the resolved settings (the database password is redacted)
+ciaren check       # validates the data directory, driver, database, and engines
 ```
 
-The editor runs on `http://localhost:5173` and proxies `/api` calls to the
-backend on port `8055`.
+- [Advanced Setup](/guide/advanced-setup): how settings are resolved
+- [Configuration Reference](/guide/configuration-reference): every variable
+- [Database and Data Directory](/guide/database-setup): PostgreSQL and MySQL
+- [Production Deployment](/guide/production-deployment): hosting for a team
 
-### 4. Open in your browser
-
-Visit `http://localhost:5173`. During development, this is the URL for the
-React editor. The backend URL (`http://localhost:8055`) serves the API and
-interactive API docs unless you build the frontend and let `ciaren serve` serve
-the compiled UI.
-
-![Projects page, with the Demo project ready to explore](/screenshots/projects.png)
-
-:::tip One-command app (no separate frontend server)
-Build the frontend once and `ciaren serve` will serve the web UI too, so the
-whole app lives at a single URL:
-
-```bash
-cd frontend && npm run build      # produces frontend/dist
-cd ../backend && ciaren serve  # banner: "Open the app: http://localhost:8055"
-```
-
-`ciaren serve` auto-detects `frontend/dist`; override its location with
-`CIAREN_FRONTEND_DIST`. Its startup banner always tells you the exact URL to open.
-:::
-
-:::tip Machine Learning is built in
-The ML nodes (Train / Predict / Evaluate …) are part of the base install — no
-extra needed. `ciaren init` enables the feature and provisions a local MLflow
-store by default (`CIAREN_ML_ENABLED=true` in `.env`).
-
-Only the XGBoost/LightGBM model types need an extra, since they pull in
-native-compiled gradient-boosting libraries:
-
-```bash
-pip install "ciaren[ml]"   # adds XGBoost + LightGBM model choices
-```
-
-If the **Machine Learning** palette section is missing entirely, check
-`ciaren check` (it reports `ml: ok`) and that the frontend you're viewing is up
-to date. See the [ML Quick Start](/guide/ml-quickstart).
-:::
-
-## Detailed Setup
-
-### Backend with `uv` (faster)
-
-[`uv`](https://docs.astral.sh/uv/) is a fast Python package manager:
-
-```bash
-cd backend
-uv sync                       # install dependencies
-uv run ciaren serve        # run the server
-```
-
-For development dependencies (tests, linting, type-checking):
-
-```bash
-uv sync --all-groups
-# or with pip:
-pip install -e .[dev]
-```
-
-### Frontend scripts
-
-```bash
-cd frontend
-
-npm run dev       # start the dev server (default port 5173)
-npm run build     # type-check and build for production
-npm run preview   # preview the production build
-npm run test      # run the Vitest unit tests
-```
-
-To run the dev server on a different port, set `VITE_PORT`; to point it at a
-backend on another host/port, set `VITE_API_TARGET`:
-
-```bash
-VITE_PORT=3000 VITE_API_TARGET=http://localhost:8001 npm run dev
-```
-
-## Configuration
-
-The backend reads environment variables (prefixed with `CIAREN_`) and an
-optional `.env` file. The fastest way to create one is:
-
-```bash
-cd backend
-ciaren init        # writes a commented starter .env
-```
-
-What `ciaren init` actually writes (abbreviated — see the
-[CLI reference](/guide/cli#environment-variables) for every variable and its
-default):
-
-```bash
-# Database — Ciaren is async, so the URL must use an async driver.
-# CIAREN_DATABASE_URL=sqlite+aiosqlite:///./ciaren.db
-# PostgreSQL: postgresql+asyncpg://user:password@localhost/ciaren
-# MySQL:      mysql+aiomysql://user:password@localhost/ciaren
-
-# Where uploads and run outputs are stored
-# CIAREN_DATA_DIR=.data
-
-# Dataframe engine for runs that don't request one: polars | pandas
-# CIAREN_DEFAULT_ENGINE=polars
-
-# How flow compute is offloaded off the event loop: thread | process
-# CIAREN_EXECUTION_MODE=thread
-
-# Log output format: auto | text | json
-# CIAREN_LOG_FORMAT=auto
-
-# Background scheduler:
-# CIAREN_SCHEDULER_ENABLED=true
-
-# --- Security ---
-# CIAREN_API_TOKEN=
-# CIAREN_WEBHOOK_SECRET=
-# CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS=false
-# CIAREN_STORAGE_ALLOWED_ROOTS=["/srv/ciaren/data"]
-# CIAREN_PYTHON_TRANSFORM_STRICT=false
-
-# --- Machine learning (built in) ---
-CIAREN_ML_ENABLED=true
-CIAREN_MLFLOW_TRACKING_URI=./mlruns
-```
-
-Run `ciaren info` to print the resolved configuration (the database password
-is redacted), and `ciaren check` to validate it (writable data dir, async
-driver, database reachable, engines available). For the full settings reference,
-alternate databases, execution tuning, and production deployment, see
-**[Advanced Setup](/guide/advanced-setup)** (and the [CLI reference](/guide/cli#environment-variables)).
-
-:::warning Async driver required
-The app runs on async SQLAlchemy. A plain `sqlite://`, `postgresql://`, or
-`mysql://` URL will fail — always use the async variant (`sqlite+aiosqlite://`,
-`postgresql+asyncpg://`, `mysql+aiomysql://`).
-:::
-
-:::warning Don't commit `.env`
-Keep secrets out of version control — `.env` is already in `.gitignore`.
-:::
-
-When no `.env` is present, the backend defaults to
-`sqlite+aiosqlite:///./ciaren.db`, so it runs with zero configuration.
-
-## Database Setup
-
-### SQLite (default)
-
-SQLite requires no setup — it uses a local file (`ciaren.db`), and the schema
-is created automatically the first time the backend starts. Tests run against
-in-memory SQLite regardless of `DATABASE_URL`.
-
-### PostgreSQL
-
-Install the async driver and point Ciaren at your database:
-
-```bash
-pip install asyncpg
-```
-
-```bash
-# in backend/.env
-CIAREN_DATABASE_URL=postgresql+asyncpg://ciaren:password@localhost/ciaren_dev
-```
-
-The backend creates its tables on startup, so there is no manual migration step.
-MySQL works the same way with `pip install aiomysql` and a
-`mysql+aiomysql://` URL.
-
-## Verify the Install
-
-### Backend health
+## Verify the install
 
 ```bash
 curl http://localhost:8055/health
 ```
 
-Expected response: `{"status":"ok"}`
-
-You can also run `ciaren check` for a fuller diagnostic.
-
-### Explore the API
-
-Open `http://localhost:8055/docs` for the interactive Swagger UI, where you can
-list datasets, create flows, run them, and export Python code.
+The response is `{"status":"ok"}`. `ciaren check` gives a fuller diagnosis. Open
+`http://localhost:8055/docs` for the interactive API docs.
 
 ## Troubleshooting
 
-### "Port 8055 already in use"
+| Symptom | Fix |
+| --- | --- |
+| Port 8055 is already in use | `ciaren serve --port 8001` |
+| Database connection failed | Use an async driver in `CIAREN_DATABASE_URL`, make sure the database is running, and install the driver. `ciaren check` reports all three |
+| `ModuleNotFoundError` | Reinstall in a clean virtual environment with `python -m pip install ciaren` |
+| CORS errors from another origin | Add the origin to `CIAREN_CORS_ORIGINS` (a JSON list) |
 
-```bash
-ciaren serve --port 8001
-```
+The [Troubleshooting guide](/guide/troubleshooting) has the full list. For help,
+open a [GitHub issue](https://github.com/ciaren-labs/Ciaren/issues) or ask in
+[Discussions](https://github.com/ciaren-labs/Ciaren/discussions).
 
-### "Port 5173 already in use"
+## Next step
 
-```bash
-VITE_PORT=3000 npm run dev
-```
-
-### "Database connection failed"
-
-1. `CIAREN_DATABASE_URL` must use an **async** driver
-   (`sqlite+aiosqlite://`, `postgresql+asyncpg://`, `mysql+aiomysql://`).
-2. The database server is running (for PostgreSQL / MySQL).
-3. The matching async driver package is installed (`asyncpg`, `aiomysql`).
-
-`ciaren check` reports all three at once.
-
-### Module not found errors
-
-Reinstall the backend from a clean virtual environment:
-
-```bash
-cd backend
-rm -rf .venv
-python -m venv .venv
-source .venv/bin/activate    # or .venv\Scripts\activate on Windows
-pip install -e .
-```
-
-For the frontend, remove `node_modules` and reinstall:
-
-```bash
-cd frontend
-rm -rf node_modules
-npm install
-```
-
-### CORS errors
-
-Add the calling origin to `CIAREN_CORS_ORIGINS` (a JSON list) in `backend/.env`:
-
-```bash
-CIAREN_CORS_ORIGINS=["http://localhost:5173"]
-```
-
-## Need Help?
-
-- **[Troubleshooting Guide](/guide/troubleshooting)**
-- **[GitHub Issues](https://github.com/ciaren-labs/Ciaren/issues)** — report bugs
-- **[GitHub Discussions](https://github.com/ciaren-labs/Ciaren/discussions)** — ask questions
-
-## Next Step
-
-Once Ciaren is running, continue to the **[Quick Start](/guide/quick-start)**
-to build, run, and export your first flow.
+Once Ciaren runs, build your first flow by hand with the
+**[manual quick start](/guide/quick-start)**, or have the assistant draft one from
+a prompt with the **[AI quick start](/guide/flow-assistant-quick-start)**.

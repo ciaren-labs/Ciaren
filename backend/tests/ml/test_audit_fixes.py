@@ -43,7 +43,7 @@ def test_preview_mode_skips_training_in_full_flow(ml_env, tmp_path):
     classification_df().to_csv(csv, index=False)
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "tr",
                 "type": "mlTrainClassifier",
@@ -59,13 +59,38 @@ def test_preview_mode_skips_training_in_full_flow(ml_env, tmp_path):
     assert "tr" in frames
 
 
+@pytest.mark.parametrize(
+    ("kind", "config", "expected"),
+    [
+        ("featureImportance", {}, ["feature_name", "importance"]),
+        ("mlEvaluate", {"task_type": "classification", "target_column": "target"}, ["metric", "value"]),
+        ("mlPredict", {}, [*classification_df().columns, "prediction"]),
+        (
+            "mlPredict",
+            {"output_column": "label", "output_proba_columns": ["p0", "p1"]},
+            [*classification_df().columns, "label", "p0", "p1"],
+        ),
+    ],
+)
+def test_preview_output_has_the_runtime_columns(kind, config, expected):
+    # Downstream settings are chosen from the preview columns, so a preview that passed its
+    # input through would let a chart name columns the real run never produces.
+    from app.engine.registry import get_transformation
+
+    engine = get_engine("pandas")
+    frame = engine.from_pandas(classification_df())
+    with preview_mode():
+        out, _ = get_transformation(kind).execute_with_metadata(engine, {"in": frame, "model": frame}, config)
+    assert list(engine.to_pandas(out["out"]).columns) == expected
+
+
 # -- train-only flow validates ----------------------------------------------
 
 
 def test_train_only_flow_is_valid():
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "trainTestSplit", "data": {"config": {"seed": 1}}},
             {
                 "id": "tr",
@@ -84,7 +109,7 @@ def test_train_only_flow_is_valid():
 def test_flow_without_output_or_mltrain_still_rejected():
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "drop"}],
@@ -100,7 +125,7 @@ def test_train_only_flow_runs_and_logs(ml_env, tmp_path):
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "tr",
                 "type": "mlTrainClassifier",
@@ -137,14 +162,14 @@ def test_feature_importance_graph_wiring_validates():
     # mlTrain (single model output) -> featureImportance "model" handle -> output.
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "tr",
                 "type": "mlTrainRegressor",
                 "data": {"config": {"model_type": "ridge", "target_column": "y", "seed": 1}},
             },
             {"id": "fi", "type": "featureImportance", "data": {"config": {}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "tr"},

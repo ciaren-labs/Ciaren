@@ -11,7 +11,7 @@ expression, a `timezone`, an optional `engine`, and reliability settings
 (`max_retries`, `retry_delay_seconds`, `catch_up`, `run_timeout_seconds`). See
 [Scheduling](/guide/scheduling) for the behavior.
 
-A schedule for a parameterized flow may also carry a `parameters` object —
+A schedule for a parameterized flow may also carry a `parameters` object:
 [flow-parameter](/guide/parameters) overrides applied to every run it fires.
 Blank/omitted values fall back to each parameter's declared default.
 
@@ -26,10 +26,10 @@ Blank/omitted values fall back to each parameter's declared default.
 | `POST` | `/api/schedules/{schedule_id}/run-now` | Trigger a one-off run immediately |
 | `GET` | `/api/schedules/{schedule_id}/runs` | List runs created by this schedule |
 
-A manual `run-now` stays out of the retry/auto-disable machinery — it's a plain
+A manual `run-now` stays out of the retry/auto-disable machinery; it's a plain
 one-off execution.
 
-Schedule reads include a `recent_runs` array — the last five runs the schedule
+Schedule reads include a `recent_runs` array: the last five runs the schedule
 fired, newest first, each with `id`, `status`, and `created_at`. The UI uses it
 for the run-history icons on the Schedules page; for the full history use
 `GET /api/schedules/{schedule_id}/runs`.

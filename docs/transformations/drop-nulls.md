@@ -4,7 +4,7 @@ search: drop nulls missing na dropna how any all subset
 description: Drop rows with missing values in Ciaren. Choose columns and any/all rules, and compare generated pandas and Polars exports.
 ---
 
-# Drop nulls — `dropNulls`
+# Drop nulls: `dropNulls`
 
 Remove rows with missing values.
 
@@ -16,7 +16,7 @@ Remove rows with missing values.
 ## What it does
 
 Drops rows where the target column(s) are null. With `subset: ["amount"]` only
-rows missing an `amount` are removed — rows with other nulls (like `region`) survive.
+rows missing an `amount` are removed; rows with other nulls (like `region`) survive.
 
 <DataTransform
   transform="Drop nulls (subset=amount)"
@@ -59,8 +59,9 @@ df_2 = df_1.drop_nulls(subset='amount')
 
 ## Tips & common mistakes
 
-- **`how: all` needs a `subset`** to be meaningful row-wise — pair it with the
-  columns that define an "empty" row.
+- **`how: all` drops only rows where every checked column is null.** Without a
+  `subset` it checks every column; pair it with a `subset` to define which
+  columns make a row "empty".
 - To *keep* rows and fill the gaps instead, use [Fill nulls](./fill-nulls.md).
 
 ## See also

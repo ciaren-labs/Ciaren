@@ -1,5 +1,5 @@
 ---
-title: Scale Features with Standard, Min-Max or Robust Scaling
+title: "Scale Features: Standard, Min-Max or Robust"
 description:
   Scale selected numeric features in Ciaren with standard, min-max or robust
   scaling. Learn fitting limits and run pandas or Polars exports.
@@ -7,7 +7,7 @@ search:
   scale features standard scaler minmax normalize z score robust median IQR
 ---
 
-# Scale Features — `scaleFeatures`
+# Scale Features: `scaleFeatures`
 
 Put selected numeric columns on a comparable scale for exploration.
 
@@ -75,15 +75,14 @@ df_customers.to_csv('scale-features.csv', index=False)
 
 ```python
 import polars as pl
-import pandas as pd
 from sklearn.preprocessing import MinMaxScaler
 
 df_customers = pl.read_csv('customers.csv')
-_eager_1 = df_customers.to_pandas()
-_eager_2 = _eager_1.copy()
-_eager_2[['monthly_charges']] = MinMaxScaler().fit_transform(_eager_2[['monthly_charges']])
-df_1 = pl.from_pandas(_eager_2)
-df_1.write_csv('scale-features.csv')
+df_customers_pd = df_customers.to_pandas()
+df_customers_pd = df_customers_pd.copy()
+df_customers_pd[['monthly_charges']] = MinMaxScaler().fit_transform(df_customers_pd[['monthly_charges']])
+df_customers = pl.from_pandas(df_customers_pd)
+df_customers.write_csv('scale-features.csv')
 ```
 
 ## Tips & common mistakes

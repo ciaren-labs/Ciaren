@@ -12,15 +12,15 @@ layout: doc
 Chart nodes turn a step of your pipeline into a **chart that is saved with every
 run**. They appear under **Charts** in the palette. Each one is a
 **pass-through**: the dataframe flows out unchanged, so you can drop a chart
-anywhere in the middle of a pipeline — or end a flow with one (a flow that ends
+anywhere in the middle of a pipeline, or end a flow with one (a flow that ends
 in a chart node is complete without a file output).
 
 When the flow runs, the node aggregates the **full data** (not a preview
 sample) into a compact chart artifact and stores it on the run. Opening the run
-later renders the stored chart instantly — nothing is recomputed — and every
+later renders the stored chart instantly (nothing is recomputed), and every
 chart can be **exported as a PNG** from the run page.
 
-![Run detail — a Bar Chart node selected, showing the stored chart computed over the full run data with an Export PNG button](/screenshots/run-chart-detail.png)
+![Run detail: a Bar Chart node selected, showing the stored chart computed over the full run data with an Export PNG button](/screenshots/run-chart-detail.png)
 
 ::: tip Charts vs. the Data Preview
 The editor's [Data Preview panel](../guide/visualizations.md) also draws charts,
@@ -34,9 +34,9 @@ the result.
 
 | Node | `type` | What it shows |
 | --- | --- | --- |
-| **Bar Chart** | `chartBar` | A value aggregated per category — optionally stacked by a second column, vertical or horizontal |
+| **Bar Chart** | `chartBar` | A value aggregated per category, optionally stacked by a second column, vertical or horizontal |
 | **Line Chart** | `chartLine` | One or more measures over an ordered axis (dates or numbers) |
-| **Area Chart** | `chartArea` | The line chart with a filled area — volumes over time |
+| **Area Chart** | `chartArea` | The line chart with a filled area, for volumes over time |
 | **Scatter Plot** | `chartScatter` | The relationship between two numeric columns |
 | **Pie Chart** | `chartPie` | Each category's share of a total (donut, top slices + Other) |
 | **Histogram** | `chartHistogram` | The distribution of a numeric column in equal-width bins |
@@ -50,51 +50,51 @@ the result.
 2. Wire any dataframe output into it. The column pickers fill in from the
    incoming schema.
 3. Configure the chart, then **Run** the flow.
-4. Open the run and **select the chart node** — the chart renders in the
+4. Open the run and **select the chart node**; the chart renders in the
    inspector with an **Export PNG** button.
 
-![Flow editor — a Bar Chart node connected after Sort Rows, with the Charts palette category open and the chart configuration in the sidebar](/screenshots/editor-chart-node.png)
+![Flow editor: a Bar Chart node connected after Sort Rows, with the Charts palette category open and the chart configuration in the sidebar](/screenshots/editor-chart-node.png)
 
-On the finished run, the chart is one click away — hover for exact values,
+On the finished run, the chart is one click away: hover for exact values,
 export when it looks right:
 
 ![Selecting the Bar Chart node on a finished run reveals the stored chart with hover tooltips and the Export PNG button](/screenshots/run-chart.gif)
 
 ## Configuration
 
-Every chart node accepts an optional **Chart title** — it heads the chart on
+Every chart node accepts an optional **Chart title**. It heads the chart on
 the run page and becomes the exported image's heading. Left empty, the node's
 label is used.
 
-### Bar Chart — `chartBar`
+### Bar Chart: `chartBar`
 
 | Config key | Type | Required | Description |
 | --- | --- | --- | --- |
 | `title` | string | No | Chart heading (defaults to the node label) |
-| `x` | string | Yes | Category column — one bar per distinct value |
+| `x` | string | Yes | Category column, one bar per distinct value |
 | `aggregate` | `sum` \| `mean` \| `count` \| `min` \| `max` \| `median` | No | How rows in a category combine (default `sum`) |
 | `y` | string | With any aggregate except `count` | Numeric value column |
 | `group_by` | string | No | Second category: splits each bar into stacked segments (up to 8 series) |
 | `orientation` | `vertical` \| `horizontal` | No | Horizontal fits long category names (default `vertical`) |
 | `limit` | integer 1–50 | No | Top categories shown, by value (default 25) |
 
-### Line / Area Chart — `chartLine` / `chartArea`
+### Line / Area Chart: `chartLine` / `chartArea`
 
 | Config key | Type | Required | Description |
 | --- | --- | --- | --- |
 | `title` | string | No | Chart heading |
-| `x` | string | Yes | Order column — dates and numbers sort chronologically/numerically |
+| `x` | string | Yes | Order column; dates and numbers sort chronologically/numerically |
 | `y_columns` | list of strings | Yes | Up to 8 measures, one line/area each |
 | `aggregate` | aggregate | No | Rows sharing an x value combine with this (default `mean`; use `sum` for e.g. revenue per day) |
 
-### Scatter Plot — `chartScatter`
+### Scatter Plot: `chartScatter`
 
 | Config key | Type | Required | Description |
 | --- | --- | --- | --- |
 | `title` | string | No | Chart heading |
 | `x`, `y` | string | Yes | Two *different* numeric columns |
 
-### Pie Chart — `chartPie`
+### Pie Chart: `chartPie`
 
 | Config key | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -104,7 +104,7 @@ label is used.
 | `value` | string | With any aggregate except `count` | Numeric value column |
 | `limit` | integer 2–12 | No | Slices shown before folding into *Other* (default 6) |
 
-### Histogram — `chartHistogram`
+### Histogram: `chartHistogram`
 
 | Config key | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ label is used.
 | `column` | string | Yes | Numeric column whose distribution is shown |
 | `bins` | integer 1–100 | No | Equal-width buckets (default 20) |
 
-### Box Plot — `chartBoxPlot`
+### Box Plot: `chartBoxPlot`
 
 | Config key | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -123,7 +123,7 @@ label is used.
 Whiskers span the most extreme values inside the 1.5 × IQR Tukey fences;
 outliers beyond them are **counted in the tooltip**, not drawn.
 
-### Correlation Heatmap — `chartHeatmap`
+### Correlation Heatmap: `chartHeatmap`
 
 | Config key | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -147,7 +147,7 @@ stored artifact stays compact and readable:
 - Scatter: up to **2 000** points, evenly sampled.
 - Box plot: the **12** largest groups. Heatmap: up to **12** columns.
 
-The chart always says what was capped — *"Showing top 25 of 118 categories"* —
+The chart always says what was capped (*"Showing top 25 of 118 categories"*),
 and `rows_seen` records how many rows went in.
 
 ## Behavior
@@ -161,7 +161,7 @@ and `rows_seen` records how many rows went in.
   data of *that* run.
 - **Engine-agnostic.** Works identically on the pandas and polars engines.
 - **Previews skip it.** While editing, the node passes data through without
-  computing the chart — use the [Data Preview panel](../guide/visualizations.md)
+  computing the chart; use the [Data Preview panel](../guide/visualizations.md)
   to explore interactively.
 
 ## Generated Python code
@@ -189,22 +189,22 @@ df_2 = df_1
 ## Tips & common mistakes
 
 - **Aggregate before charting only if you need to.** A Bar Chart already
-  groups and aggregates internally — `sum(amount) by region` needs no upstream
+  groups and aggregates internally: `sum(amount) by region` needs no upstream
   [Group by + aggregate](./group-by-aggregate.md).
 - **Line charts combine duplicate x values.** Rows sharing an x value are
-  merged with the node's aggregate — pick `sum` for totals per day, `mean` for
+  merged with the node's aggregate; pick `sum` for totals per day, `mean` for
   averages.
 - **`count` needs no value column.** Pick the *Count rows* aggregate on a bar
   or pie chart to chart frequencies directly.
 - **Set a Chart title for shareable images.** The exported PNG uses it as the
   heading, with the chart's definition ("sum(amount) by region · 12 rows") as
   the subtitle.
-- Charts on a run page render from stored data — if you edit the flow's chart
+- Charts on a run page render from stored data. If you edit the flow's chart
   config afterwards, existing runs keep the chart they were run with.
 
 ## See also
 
-- [Visualizations in the editor](../guide/visualizations.md) — sample-based
+- [Visualizations in the editor](../guide/visualizations.md): sample-based
   preview charts while you build
-- [Projects & Runs](../guide/projects-and-runs.md) — where run charts live
+- [Projects & Runs](../guide/projects-and-runs.md): where run charts live
 - [Group by + aggregate](./group-by-aggregate.md) · [Extract date parts](./extract-date-parts.md)

@@ -123,13 +123,13 @@ async def test_failed_run_sends_run_failed_notification(client: AsyncClient, web
     # can't know the columns).
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": ds_id}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": ds_id}}},
             {
                 "id": "f",
                 "type": "filterRows",
                 "data": {"config": {"column": "missing_col", "operator": ">", "value": 1}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "f"},
@@ -162,8 +162,8 @@ async def test_successful_run_sends_nothing(client: AsyncClient, webhook_server)
     ds_id = r.json()["id"]
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": ds_id}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": ds_id}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "in", "target": "out"}],
     }

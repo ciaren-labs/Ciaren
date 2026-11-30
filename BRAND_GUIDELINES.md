@@ -88,7 +88,7 @@ Example:
 
 ## Security and Maturity Language
 
-Ciaren is alpha software and has not yet completed a formal independent
+Ciaren is pre-1.0 software and has not yet completed a formal independent
 third-party security audit. State that plainly when relevant, then point users to
 the controls they should use: local-first deployment, `CIAREN_API_TOKEN`,
 trusted network boundaries, representative testing, and their own review for
@@ -96,7 +96,7 @@ sensitive environments.
 
 Avoid alarmist language. Prefer:
 
-> Ciaren is alpha software. For sensitive or production workflows, review the
+> Ciaren is pre-1.0 software. For sensitive or production workflows, review the
 > security notes and validate the deployment against your own requirements.
 
 ## Questions

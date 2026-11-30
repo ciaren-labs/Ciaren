@@ -6,7 +6,7 @@ search: output csv tsv excel parquet json jsonl text write save result dataset f
 
 # File output
 
-Write the upstream frame to a file. This is usually the last node in a pipeline —
+Write the upstream frame to a file. This is usually the last node in a pipeline:
 the terminal step that produces a downloadable, versionable dataset.
 
 The single **File Output** node replaces the old per-format output nodes: pick the
@@ -32,17 +32,13 @@ format from a dropdown and give it a name.
 
 | Config key | Type | Required | Description |
 | --- | --- | --- | --- |
-| `format` | enum | Yes | `csv` · `tsv` · `excel` · `parquet` · `json` · `jsonl` · `text` |
-| `dataset_name` | string | Yes | Name for the produced dataset/file |
+| `format` | enum | No | `csv` (default) · `tsv` · `excel` · `parquet` · `json` · `jsonl` · `text` |
+| `dataset_name` | string | No | Name for the produced dataset; the editor starts blank |
 
-The result is written to the run's output location and registered as a dataset
-you can preview, download, or feed into another flow.
-
-::: tip Legacy outputs
-Flows built before the consolidation may still contain the old `csvOutput` /
-`excelOutput` / `parquetOutput` nodes. They keep working, but new flows use the
-unified **File Output** node (the old ones are hidden from the palette).
-:::
+The result is written to the run's output location. When `dataset_name` is set,
+it is also registered as a dataset you can preview, download, or feed into
+another flow; with a blank name the file is still written but no dataset is
+registered.
 
 ## Generated Python code
 
@@ -198,7 +194,7 @@ df_source.write_csv('result.txt', include_header=False, separator='\t')
 
 ## See also
 
-- [SQL output](./sql-output.md) — write to a database table instead of a file
-- [Storage output](./storage-output.md) — write to S3 / GCS / Azure Blob
+- [SQL output](./sql-output.md): write to a database table instead of a file
+- [Storage output](./storage-output.md): write to S3 / GCS / Azure Blob
 - [Projects & Runs](/guide/projects-and-runs)
 - Recipe: [Convert Excel to Parquet](/recipes/convert-excel-to-parquet)

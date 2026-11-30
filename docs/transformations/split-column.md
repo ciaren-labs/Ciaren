@@ -4,7 +4,7 @@ search: split column delimiter regex into capture groups expand
 description: Split a text column by a delimiter or regex capture groups in Ciaren. Configure output names, handle missing parts, and export pandas or Polars code.
 ---
 
-# Split column — `splitColumn`
+# Split column: `splitColumn`
 
 Split one text column into several columns, by a literal delimiter or by regex
 capture groups.

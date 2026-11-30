@@ -4,7 +4,7 @@ search: drop columns remove delete column field
 description: Remove unwanted columns from a Ciaren dataframe while preserving the remaining fields. Includes configuration and pandas and Polars exports.
 ---
 
-# Drop columns — `dropColumns`
+# Drop columns: `dropColumns`
 
 Remove one or more columns.
 

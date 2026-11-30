@@ -74,6 +74,24 @@ async def test_sql_input_to_output_run(client: AsyncClient, tmp_path) -> None:
     assert set(dest["city"]) == {"NYC"}
 
 
+async def test_named_sql_output_registers_its_parquet_copy(client: AsyncClient, tmp_path) -> None:
+    """A dataset_name on an SQL output registers the run's local copy, which is
+    Parquet; registering it as CSV failed and left only a warning on the run."""
+    db = str(tmp_path / "named.db")
+    _seed(db, rows=6)
+    conn = await _connection(client, db)
+    graph = _sql_graph(conn["id"])
+    graph["nodes"][2]["data"]["config"]["dataset_name"] = "nyc_rows"
+    flow = await _create_flow(client, graph)
+
+    run = (await client.post(f"/api/flows/{flow['id']}/runs", json={})).json()
+    assert run["status"] == "success", run.get("error_message")
+    assert all(entry.get("level") != "warning" for entry in run["logs_json"] or []), run["logs_json"]
+    dataset = next(d for d in (await client.get("/api/datasets")).json() if d["name"] == "nyc_rows")
+    assert (dataset["source_type"], dataset["dataset_kind"]) == ("parquet", "output")
+    assert {row["city"] for row in dataset["data_sample"]} == {"NYC"}
+
+
 async def test_sql_preview(client: AsyncClient, tmp_path) -> None:
     db = str(tmp_path / "p.db")
     _seed(db, rows=4)
@@ -89,7 +107,7 @@ async def test_sql_input_requires_connection(client: AsyncClient) -> None:
     graph = {
         "nodes": [
             {"id": "in1", "type": "sqlInput", "data": {"config": {"mode": "table", "table": "x"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }

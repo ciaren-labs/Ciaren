@@ -1,6 +1,6 @@
 # Support
 
-Ciaren is alpha software, currently maintained by a single developer (see
+Ciaren is currently maintained by a single developer (see
 [MAINTAINERS.md](MAINTAINERS.md)). Please use
 the right channel so questions, bugs, and security reports do not get mixed
 together.

@@ -189,7 +189,7 @@ describe("riskyParameterRefs", () => {
   });
 
   it("ignores references in ordinary (non-code) fields and unknown node types", () => {
-    expect(riskyParameterRefs("csvOutput", { dataset_name: "{{ out }}" }).size).toBe(0);
+    expect(riskyParameterRefs("fileOutput", { dataset_name: "{{ out }}" }).size).toBe(0);
     expect(riskyParameterRefs("filterRows", { value: "{{ threshold }}" }).size).toBe(0);
   });
 

@@ -19,7 +19,7 @@ def _doc(**overrides):
         "project": {"name": "My Flow"},
         "graph": {
             "nodes": [
-                {"id": "a", "type": "csvInput"},
+                {"id": "a", "type": "fileInput"},
                 {"id": "b", "type": "filterRows"},
             ],
             "edges": [{"id": "e1", "source": "a", "target": "b"}],
@@ -56,7 +56,7 @@ def test_missing_project_name_is_invalid():
 def test_graph_structure_detects_problems():
     graph = FlowGraph(
         nodes=[
-            {"id": "a", "type": "csvInput"},
+            {"id": "a", "type": "fileInput"},
             {"id": "a", "type": "filterRows"},  # duplicate id
             {"type": "noId"},  # missing id
             {"id": "c"},  # missing type
@@ -84,9 +84,9 @@ def test_validate_rejects_structurally_broken_graph():
 
 def test_missing_node_types():
     doc = validate(_doc())
-    available = {"csvInput"}
+    available = {"fileInput"}
     assert missing_node_types(doc, available) == ["filterRows"]
-    assert missing_node_types(doc, {"csvInput", "filterRows"}) == []
+    assert missing_node_types(doc, {"fileInput", "filterRows"}) == []
 
 
 def test_legacy_round_trip_preserves_graph_extras():
@@ -95,7 +95,7 @@ def test_legacy_round_trip_preserves_graph_extras():
         "name": "Pipeline",
         "description": "desc",
         "graph_json": {
-            "nodes": [{"id": "a", "type": "csvInput"}],
+            "nodes": [{"id": "a", "type": "fileInput"}],
             "edges": [],
             "engine": "polars",
             "parameters": [{"name": "cutoff", "type": "number", "default": 5}],
