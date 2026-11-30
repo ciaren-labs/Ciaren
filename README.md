@@ -36,7 +36,7 @@
   <a href="https://github.com/ciaren-labs/Ciaren"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ciaren-labs/Ciaren?style=social"></a>
 </p>
 
-![One request for a whole flow: the assistant proposes a join, filters, an aggregate, a sort, a chart and a CSV output in the chat. Apply creates the flow on the canvas.](brand-assets/assistant-build.gif)
+![A Ciaren user asks to join orders and customers, filter and aggregate revenue, and produce a chart and CSV. They review the proposed workflow, apply it to the canvas, and run it to see the revenue chart.](brand-assets/assistant-build.gif)
 
 One request asks for the whole flow: join orders and customers, keep completed 2025 orders, sum revenue by region and month, chart it and write a CSV. The assistant proposes every step in the chat, and nothing changes until you apply. The recording uses synthetic CSVs. [Watch it and the Diagnose recording on ciaren.com](https://ciaren.com/), or [try the shipping cost example](examples/shipping-regression/README.md).
 
