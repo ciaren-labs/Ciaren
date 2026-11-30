@@ -37,9 +37,9 @@ async def _create_flow(client: AsyncClient, graph: dict) -> dict:
 def _full_graph(dataset_id: str) -> dict:
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {"path": "clean.csv"}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {"path": "clean.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "drop"},
@@ -152,7 +152,7 @@ async def test_export_free_intermediates_adds_del(client: AsyncClient) -> None:
     graph = _full_graph(ds["id"])
     # Fan the input out to a second sink so an intermediate actually outlives its
     # producer — on a purely linear chain variable reuse leaves nothing to free.
-    graph["nodes"].append({"id": "out2", "type": "csvOutput", "data": {"config": {"path": "raw.csv"}}})
+    graph["nodes"].append({"id": "out2", "type": "fileOutput", "data": {"config": {"path": "raw.csv"}}})
     graph["edges"].append({"id": "e3", "source": "in1", "target": "out2"})
     flow = await _create_flow(client, graph)
     r = await client.post(f"/api/flows/{flow['id']}/export/python?free_intermediates=true")
@@ -313,7 +313,7 @@ async def test_export_python_incomplete_graph_is_400(client: AsyncClient) -> Non
     # No output node -> invalid for export.
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
         ],
         "edges": [],
     }

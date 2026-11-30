@@ -146,7 +146,7 @@ configuration, not shared contribution requirements.
   before changing it. The separate `ciaren-labs/website` imports those docs: do not
   hand-edit generated `content/docs/` or frozen release snapshots. Update affected
   examples, navigation and screenshots with user-facing behavior changes.
-- Use plain, specific copy with honest alpha framing. Do not claim unshipped
+- Use plain, specific copy with honest framing. Do not claim unshipped
   features, audits, certifications or guarantees. GitHub stars are optional,
   never a condition for support or access.
 - Local commits are the default. Stage explicit paths only, inspect

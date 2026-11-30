@@ -28,9 +28,6 @@ function rejects(type: string, config: unknown, pathContains?: string) {
 // loudly if a new node type is added without a test.
 const COVERED = new Set<string>([
   "fileInput",
-  "csvInput",
-  "excelInput",
-  "parquetInput",
   "dropNulls",
   "fillNulls",
   "dropColumns",
@@ -68,16 +65,11 @@ const COVERED = new Set<string>([
   "dateDifference",
   "assertValuesInSet",
   "pythonTransform",
-  "jsonInput",
-  "textInput",
   "sqlInput",
   "sqlOutput",
   "storageInput",
   "storageOutput",
   "fileOutput",
-  "csvOutput",
-  "excelOutput",
-  "parquetOutput",
   "trainTestSplit",
   "scaleFeatures",
   "encodeCategories",
@@ -118,7 +110,7 @@ describe("nodeConfigSchemas coverage guard", () => {
 });
 
 // Input nodes -----------------------------------------------------------
-describe("input schemas (csv/excel/parquet/json/text)", () => {
+describe("fileInput schema", () => {
   describe("fileInput", () => {
     it("accepts a chosen dataset and format", () => {
       accepts("fileInput", { dataset_id: "ds-1", format: "parquet" });
@@ -128,26 +120,22 @@ describe("input schemas (csv/excel/parquet/json/text)", () => {
     });
   });
 
-  for (const type of ["csvInput", "excelInput", "parquetInput", "jsonInput", "textInput"]) {
-    describe(type, () => {
-      it("accepts a chosen dataset", () => {
-        accepts(type, { dataset_id: "ds-1" });
-      });
-      it("accepts a pinned version", () => {
-        accepts(type, { dataset_id: "ds-1", dataset_version: 3 });
-      });
-      it("accepts a null version (latest)", () => {
-        accepts(type, { dataset_id: "ds-1", dataset_version: null });
-      });
-      it("rejects a missing dataset id", () => {
-        rejects(type, { dataset_id: "" }, "dataset_id");
-      });
-      it("rejects a non-positive / non-integer version", () => {
-        rejects(type, { dataset_id: "ds-1", dataset_version: 0 }, "dataset_version");
-        rejects(type, { dataset_id: "ds-1", dataset_version: 1.5 }, "dataset_version");
-      });
+  describe("fileInput dataset binding", () => {
+    const type = "fileInput";
+    it("accepts a pinned version", () => {
+      accepts(type, { format: "csv", dataset_id: "ds-1", dataset_version: 3 });
     });
-  }
+    it("accepts a null version (latest)", () => {
+      accepts(type, { format: "csv", dataset_id: "ds-1", dataset_version: null });
+    });
+    it("rejects a missing dataset id", () => {
+      rejects(type, { format: "csv", dataset_id: "" }, "dataset_id");
+    });
+    it("rejects a non-positive / non-integer version", () => {
+      rejects(type, { format: "csv", dataset_id: "ds-1", dataset_version: 0 }, "dataset_version");
+      rejects(type, { format: "csv", dataset_id: "ds-1", dataset_version: 1.5 }, "dataset_version");
+    });
+  });
 });
 
 // Cleaning nodes --------------------------------------------------------
@@ -476,6 +464,10 @@ describe("binColumn", () => {
 describe("extractDateParts", () => {
   it("accepts a column + parts", () =>
     accepts("extractDateParts", { column: "d", parts: ["year", "month"] }));
+  it.each(["quarter", "week", "day_of_year", "minute"])(
+    "accepts the %s date part",
+    (part) => accepts("extractDateParts", { column: "d", parts: [part] }),
+  );
   it("rejects an empty parts list", () =>
     rejects("extractDateParts", { column: "d", parts: [] }, "parts"));
   it("rejects a bad part", () =>
@@ -578,6 +570,14 @@ describe("windowFunction", () => {
 describe("conditionalColumn", () => {
   const schema = nodeConfigSchemas.conditionalColumn;
 
+  it("preserves boolean results and defaults for an equality flag", () => {
+    const config = {
+      new_column: "ready", default: false,
+      rules: [{ column: "status", operator: "==", value: "active", result: true }],
+    };
+    expect(schema.parse(config)).toEqual(config);
+  });
+
   it("accepts a numeric rule value (e.g. line_total >= 5000)", () => {
     const result = schema.safeParse({
       new_column: "revenue_tier",
@@ -665,15 +665,12 @@ describe("sqlOutput", () => {
     rejects("sqlOutput", { connection_id: "c1", table: "out", if_exists: "merge" }, "if_exists"));
 });
 
-describe("file output schemas (csv/excel/parquet)", () => {
-  for (const type of ["csvOutput", "excelOutput", "parquetOutput"]) {
-    describe(type, () => {
-      it("accepts a dataset name", () => accepts(type, { dataset_name: "cleaned" }));
-      it("rejects an empty dataset name", () =>
-        rejects(type, { dataset_name: "" }, "dataset_name"));
-      it("rejects a missing dataset name", () => rejects(type, {}, "dataset_name"));
-    });
-  }
+describe("fileOutput schema", () => {
+  it("accepts a format and dataset name", () =>
+    accepts("fileOutput", { format: "csv", dataset_name: "cleaned" }));
+  it("rejects an empty dataset name", () =>
+    rejects("fileOutput", { format: "csv", dataset_name: "" }, "dataset_name"));
+  it("rejects a missing dataset name", () => rejects("fileOutput", { format: "csv" }, "dataset_name"));
 });
 
 // Storage I/O (added alongside the storage connectors) -------------------

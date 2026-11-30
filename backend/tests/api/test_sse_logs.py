@@ -27,8 +27,8 @@ async def _create_and_run_flow(client: AsyncClient) -> dict:
     ds = await _upload(client)
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }
@@ -131,9 +131,9 @@ async def test_stream_logs_failed_run(client: AsyncClient) -> None:
     ds = await _upload(client)
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
             {"id": "drop", "type": "dropColumns", "data": {"config": {"columns": ["ghost"]}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "drop"},

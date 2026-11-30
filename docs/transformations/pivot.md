@@ -2,12 +2,10 @@
 title: Pivot Data from Long to Wide
 search:
   pivot wide long reshape pivot_table index columns values aggfunc crosstab
-description:
-  Pivot Ciaren data from long to wide with shared aggregation rules for repeated
-  keys. Understand output ordering and compare pandas and eager Polars exports.
+description: "Pivot data from long to wide in Ciaren with aggregation for repeated keys. Understand output column order and compare pandas and eager Polars exports."
 ---
 
-# Pivot — `pivot`
+# Pivot: `pivot`
 
 Reshape long → wide.
 
@@ -47,13 +45,15 @@ columns, filling each cell by aggregating the `values` column for that row key.
 | `index`    | string \| string[] | Yes      | Row key(s)                                                                                                                                                               |
 | `columns`  | string             | Yes      | Column whose values become new columns                                                                                                                                   |
 | `values`   | string             | Yes      | Column to aggregate into the cells                                                                                                                                       |
-| `aggfunc`  | string             | No       | Aggregation (default `sum`): one of `sum`, `mean`, `min`, `max`, `median`, `first`, `last`, `count` — restricted to functions both the pandas and polars exports support |
+| `aggfunc`  | string             | No       | Aggregation (default `sum`): one of `sum`, `mean`, `min`, `max`, `median`, `first`, `last`, `count`, restricted to functions both the pandas and polars exports support |
 
 ## Generated Python code
 
 These exports pivot `month` values into columns, grouping by `region` and
 summing `amount` for repeated keys. pandas sorts keys and output columns; Polars
-keeps first-appearance order. The Polars pivot requires an eager DataFrame.
+keeps first-appearance order. Polars aggregates each key pair before it
+pivots, so on both engines a cell with no rows is null rather than a 0 sum or
+count. The Polars pivot requires an eager DataFrame.
 
 ### pandas
 
@@ -64,7 +64,7 @@ df_2 = df_1.pivot_table(index='region', columns='month', values='amount', aggfun
 ### Polars
 
 ```python
-df_2 = df_1.pivot(on='month', index='region', values='amount', aggregate_function='sum')
+df_2 = df_1.group_by(['region', 'month'], maintain_order=True).agg(pl.col('amount').sum()).pivot(on='month', index='region', values='amount')
 ```
 
 ## Tips & common mistakes

@@ -32,8 +32,8 @@ def _graph(input_id: str = "in1") -> dict:
     return {
         "nodes": [
             # dataset resolution is patched out, so the dataset_id is arbitrary
-            {"id": input_id, "type": "csvInput", "data": {"config": {"dataset_id": "ds-x"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": input_id, "type": "fileInput", "data": {"config": {"dataset_id": "ds-x"}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": input_id, "target": "out1"}],
     }

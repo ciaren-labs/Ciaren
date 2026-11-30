@@ -4,7 +4,6 @@ import { ChevronDown, ChevronLeft, ChevronRight, GripVertical, History, Lock, Se
 import { transformationsApi } from "@/features/transformations/api";
 import {
   getCategoryLabel,
-  HIDDEN_PALETTE_TYPES,
   isPluginNodeDef,
   paletteCategories,
   type NodeTypeDef,
@@ -34,9 +33,10 @@ interface NodePaletteProps {
 }
 
 export function NodePalette({ onAdd: onAddProp, unlocked }: NodePaletteProps) {
-  // Accordion: all sections collapsed by default per design. Categories are
-  // strings (not just the built-in union) so plugin-contributed categories work.
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  // Accordion: Inputs starts open, since every flow begins with one; the other
+  // sections start collapsed. Categories are strings (not just the built-in
+  // union) so plugin-contributed categories work.
+  const [open, setOpen] = useState<Set<string>>(() => new Set(["input"]));
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(() => {
     return readLocalStorage("ciaren_palette_collapsed") === "true";
@@ -99,16 +99,14 @@ export function NodePalette({ onAdd: onAddProp, unlocked }: NodePaletteProps) {
   });
   const visibleTypes = useMemo(() => {
     const available = new Set(availableTypes ?? []);
-    return catalog.filter(
-      (n) => (!n.requiresMl || available.has(n.type)) && !HIDDEN_PALETTE_TYPES.has(n.type),
-    );
+    return catalog.filter((n) => !n.requiresMl || available.has(n.type));
   }, [catalog, availableTypes]);
 
   // Built-in categories first, then any plugin-contributed categories present.
   const categories = useMemo(() => paletteCategories(visibleTypes), [visibleTypes]);
 
-  // Recent types resolved against the visible catalog, so uninstalled plugin nodes,
-  // unavailable ML nodes and palette-hidden legacy types never show.
+  // Recent types resolved against the visible catalog, so uninstalled plugin nodes
+  // and unavailable ML nodes never show.
   const recentTypes = useRecentNodeTypes();
   const recentDefs = useMemo(() => {
     const byType = new Map(visibleTypes.map((n) => [n.type, n]));
@@ -341,6 +339,7 @@ function PaletteAccordion({
             <button
               type="button"
               onClick={() => toggle(category)}
+              aria-expanded={isOpen}
               className={cn(
                 "flex items-center gap-2 rounded-md px-1.5 py-2 text-left transition-colors hover:bg-muted",
                 locked && "opacity-60",

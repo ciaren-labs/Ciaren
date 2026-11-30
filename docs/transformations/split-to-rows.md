@@ -6,9 +6,9 @@ description:
   fields. Preserve empty and null values; compare pandas and Polars exports.
 ---
 
-# Split to rows — `explodeRows`
+# Split to rows: `explodeRows`
 
-Expand a column into multiple rows — one per value. The other columns are
+Expand a column into multiple rows, one per value. The other columns are
 repeated on each new row.
 
 ## Use cases
@@ -39,7 +39,7 @@ null.
 ### pandas
 
 ```python
-df_2 = df_1.assign(tags=lambda _d: _d['tags'].astype('string').str.split(';')).explode('tags').reset_index(drop=True)
+df_2 = df_1.assign(tags=lambda _d: _d['tags'].astype('string').str.split(';', regex=False)).explode('tags').reset_index(drop=True)
 ```
 
 ### Polars
@@ -52,7 +52,7 @@ df_2 = df_1.with_columns(pl.col('tags').cast(pl.Utf8).str.split(';')).explode('t
 
 - A cell with **no delimiter present** yields a single row (count unchanged for
   it).
-- A **trailing delimiter** (`"a;"`) produces an empty-string row — clean up with
+- A **trailing delimiter** (`"a;"`) produces an empty-string row; clean up with
   [Filter by expression](./filter-expression.md) if needed.
 
 ## See also

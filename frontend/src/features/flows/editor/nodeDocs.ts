@@ -9,21 +9,6 @@ export interface NodeDoc {
   tips?: string[];
 }
 
-const INPUT_DOC = (kind: string): NodeDoc => ({
-  summary: `Loads rows from an uploaded ${kind} dataset to start the pipeline.`,
-  fields: [{ name: "Dataset", desc: `Pick one of your uploaded ${kind} datasets. Only ${kind} datasets are listed.` }],
-  tips: [
-    "Upload files on the Datasets page first.",
-    "An input node has no inputs — it's where a flow begins.",
-  ],
-});
-
-const OUTPUT_DOC = (kind: string): NodeDoc => ({
-  summary: `Writes the incoming table to a ${kind} file when the flow runs.`,
-  fields: [{ name: "Output path", desc: "Optional. Leave empty to auto-generate a path under the run's output folder." }],
-  tips: ["A flow needs at least one output node before it can run or export."],
-});
-
 export const NODE_DOCS: Record<string, NodeDoc> = {
   fileInput: {
     summary: "Loads rows from an uploaded dataset to start the pipeline. Pick the file type in the node instead of choosing a separate input node per format.",
@@ -37,11 +22,6 @@ export const NODE_DOCS: Record<string, NodeDoc> = {
       "Changing the file type clears the selected dataset to prevent format mismatches.",
     ],
   },
-  csvInput: INPUT_DOC("CSV"),
-  excelInput: INPUT_DOC("Excel"),
-  parquetInput: INPUT_DOC("Parquet"),
-  jsonInput: INPUT_DOC("JSON"),
-  textInput: INPUT_DOC("Text"),
 
   dropNulls: {
     summary: "Removes rows that contain missing (null) values.",
@@ -488,9 +468,6 @@ export const NODE_DOCS: Record<string, NodeDoc> = {
       { name: "Dataset name", desc: "Names the saved output dataset; re-running adds a new version." },
     ],
   },
-  csvOutput: OUTPUT_DOC("CSV"),
-  excelOutput: OUTPUT_DOC("Excel"),
-  parquetOutput: OUTPUT_DOC("Parquet"),
 
   // ----- Machine learning -----
   trainTestSplit: {

@@ -22,8 +22,8 @@ from app.services.execution_service import ExecutionService
 _GRAPH = {
     "nodes": [
         # dataset resolution is patched out, so the dataset_id is arbitrary
-        {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds-x"}}},
-        {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+        {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds-x"}}},
+        {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
     ],
     "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
 }

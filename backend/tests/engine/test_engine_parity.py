@@ -62,7 +62,7 @@ def test_parity_cleaning_pipeline(tmp_path, messy_csv) -> None:
     """dropNulls -> rename -> filter -> calculatedColumn -> sort."""
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
             {
                 "id": "ren",
@@ -84,7 +84,7 @@ def test_parity_cleaning_pipeline(tmp_path, messy_csv) -> None:
                 "type": "sortRows",
                 "data": {"config": {"columns": ["total"], "ascending": [True]}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "drop"},
@@ -101,14 +101,14 @@ def test_parity_cleaning_pipeline(tmp_path, messy_csv) -> None:
 def test_parity_groupby_aggregate(tmp_path, messy_csv) -> None:
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
             {
                 "id": "grp",
                 "type": "groupByAggregate",
                 "data": {"config": {"group_by": ["dept"], "aggregations": {"bonus": "sum"}}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "drop"},
@@ -126,10 +126,10 @@ def test_parity_join(tmp_path) -> None:
     pd.DataFrame({"id": [1, 2, 4], "y": ["p", "q", "r"]}).to_csv(right, index=False)
     graph = {
         "nodes": [
-            {"id": "l", "type": "csvInput", "data": {"config": {"dataset_id": "L"}}},
-            {"id": "r", "type": "csvInput", "data": {"config": {"dataset_id": "R"}}},
+            {"id": "l", "type": "fileInput", "data": {"config": {"dataset_id": "L"}}},
+            {"id": "r", "type": "fileInput", "data": {"config": {"dataset_id": "R"}}},
             {"id": "j", "type": "join", "data": {"config": {"on": "id", "how": "inner"}}},
-            {"id": "o", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "o", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "l", "target": "j", "targetHandle": "left"},
@@ -148,13 +148,13 @@ def test_parity_excel_roundtrip(tmp_path) -> None:
 
     graph = {
         "nodes": [
-            {"id": "in", "type": "excelInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds1", "format": "excel"}}},
             {
                 "id": "calc",
                 "type": "calculatedColumn",
                 "data": {"config": {"column_name": "density", "expression": "pop * 1000 / area"}},
             },
-            {"id": "out", "type": "excelOutput", "data": {"config": {}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"format": "excel"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "calc"},

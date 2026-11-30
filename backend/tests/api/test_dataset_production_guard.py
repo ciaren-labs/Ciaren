@@ -24,7 +24,7 @@ async def _upload(client: AsyncClient) -> dict:
 async def _train_run(client: AsyncClient, dataset_id: str) -> str:
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {
                 "id": "tr",
                 "type": "mlTrainClassifier",

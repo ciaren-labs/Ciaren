@@ -129,7 +129,7 @@ async def test_preview_empty_flow_is_400_not_500(client: AsyncClient) -> None:
 async def test_preview_dangling_edge_is_400_not_500(client: AsyncClient) -> None:
     ds = await _upload(client)
     graph = {
-        "nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}}],
+        "nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}}],
         "edges": [{"id": "e1", "source": "in1", "target": "ghost"}],
     }
     flow = await _create_flow(client, graph_json=graph)
@@ -141,7 +141,7 @@ async def test_preview_unconfigured_input_node_gives_clear_400(client: AsyncClie
     """An input node without a dataset (e.g. a freshly imported flow) must fail
     with a clear message, not a bare KeyError('dataset_id')."""
     graph = {
-        "nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}],
+        "nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}],
         "edges": [],
     }
     flow = await _create_flow(client, graph_json=graph)
@@ -177,8 +177,8 @@ async def test_started_after_filter_uses_started_at(client: AsyncClient) -> None
     ds = await _upload(client)
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }

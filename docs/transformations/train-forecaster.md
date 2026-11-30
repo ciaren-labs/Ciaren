@@ -1,13 +1,16 @@
 ---
 title: "Train Forecaster: Current Availability"
-description: "Check Ciaren Train Forecaster availability and reserved configuration. Learn why the built-in forecasting catalog is empty and how to inspect installed models."
+description: "Check Train Forecaster availability in Ciaren: why the built-in forecasting catalog is empty, its reserved settings and how to inspect installed models."
+search: train forecaster forecasting time series model availability
 ---
 
-# Train Forecaster — `mlTrainForecaster`
+# Train Forecaster: `mlTrainForecaster`
 
 Check the node's availability before planning a forecasting flow.
 
 ## What it does
+
+The [flow assistant](/guide/flow-assistant) never adds this node.
 
 Train Forecaster is a scaffold for the `timeseries` task. The built-in catalog
 currently has no forecasting estimator, so an ordinary installation has no

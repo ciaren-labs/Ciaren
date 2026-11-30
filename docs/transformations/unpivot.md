@@ -6,7 +6,7 @@ description:
   columns. Configure output names and compare pandas and Polars exports.
 ---
 
-# Unpivot — `unpivot`
+# Unpivot: `unpivot`
 
 Reshape wide → long (pandas `melt`).
 
@@ -17,8 +17,8 @@ Reshape wide → long (pandas `melt`).
 
 ## What it does
 
-Unpivot is the inverse of Pivot: it collapses multiple columns into two columns
-— one naming the original column (`var_name`) and one holding the value
+Unpivot is the inverse of Pivot: it collapses multiple columns into two columns:
+one naming the original column (`var_name`) and one holding the value
 (`value_name`).
 
 <DataTransform

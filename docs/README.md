@@ -1,6 +1,6 @@
 # Ciaren Documentation
 
-User-facing documentation for Ciaren — built with VitePress and imported into
+User-facing documentation for Ciaren, built with VitePress and imported into
 [ciaren.com/docs/latest](https://ciaren.com/docs/latest) by the website repository.
 See [Publishing](PUBLISHING.md) for the shared content and navigation contract.
 
@@ -38,6 +38,9 @@ npm run lint
 │   ├── installation.md                # engines, advanced setup, etc.)
 │   ├── quick-start.md
 │   ├── interface.md
+│   ├── flow-assistant.md
+│   ├── flow-assistant-quick-start.md
+│   ├── external-agent.md
 │   ├── projects-and-runs.md
 │   ├── connections.md
 │   ├── parameters.md
@@ -54,8 +57,9 @@ npm run lint
 │   ├── comparison.md
 │   ├── roadmap.md
 │   ├── cli.md
+│   ├── changelog.md
 │   └── troubleshooting.md
-├── transformations/                   # Flat — one file per node, no subfolders
+├── transformations/                   # Flat: one file per node, no subfolders
 │   ├── overview.md
 │   ├── filter-rows.md
 │   ├── join.md
@@ -76,6 +80,8 @@ npm run lint
 │   ├── remove-duplicate-rows.md
 │   ├── clean-messy-text.md
 │   ├── split-a-column.md
+│   ├── one-row-per-tag.md
+│   ├── filter-paid-orders.md
 │   └── coalesce-fallback-values.md
 ├── api/
 │   ├── rest-api.md
@@ -86,6 +92,7 @@ npm run lint
 │   ├── projects.md
 │   ├── runs.md
 │   ├── schedules.md
+│   ├── settings.md
 │   └── transformations.md
 ├── plugins/
 │   ├── overview.md
@@ -108,6 +115,7 @@ npm run lint
 │   ├── privacy.md
 │   └── terms.md
 ├── faq.md
+├── public/                            # screenshots, samples, illustrations
 └── .vitepress/
     ├── config.ts              # VitePress configuration
     └── theme/
@@ -117,7 +125,7 @@ npm run lint
 ```
 
 Static assets (images, sample files, favicon) live in `public/` at the docs
-root, not under `.vitepress/` — see [Assets](#assets) below.
+root, not under `.vitepress/`; see [Assets](#assets) below.
 
 ## Writing Documentation
 
@@ -157,6 +165,15 @@ Important warning
 df = df.drop(columns=['col1'])
 \`\`\`
 ```
+
+## The editor's Guides index
+
+The editor's **Assistant → Guides** tab searches passages taken from selected pages
+of this tree. When you change one of those pages, or add a page that should be
+searchable, follow the Guides index steps in
+[Publishing](PUBLISHING.md).
+The page list lives in `backend/tools/build_assistant_index.py`, and the generated
+`backend/app/services/assistant_passages.json` is committed separately.
 
 ## Adding Content
 
@@ -226,15 +243,15 @@ description: What this example shows
 This repo does not deploy the docs site. `docs-deploy.yml` only lints and
 validates `docs/**` as a PR/push gate:
 
-1. **Tooling & lint** — `npm run test:tooling` and `npm run lint` (markdownlint).
-2. **Build & test** — `npm run build`, then the build output is validated and
+1. **Tooling & lint**: `npm run test:tooling` and `npm run lint` (markdownlint).
+2. **Build & test**: `npm run build`, then the build output is validated and
    checked for broken internal links (`npm run test:links`).
 
 `ciaren.com/docs` is published elsewhere, pulled from `docs/` here manually
 after cutting a release. There is no GitHub Pages
 deploy and no automatic sync in either direction. **What publishes there, which
 custom components are supported, and what fails the sync is documented in
-[PUBLISHING.md](PUBLISHING.md)** — read it before using custom diagram
+[PUBLISHING.md](PUBLISHING.md)**. Read it before using custom diagram
 components or editing the home page.
 
 Run the same checks locally before pushing:
@@ -294,4 +311,4 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for complete contribution standards.
 
 ---
 
-**Last Updated:** 2026-10-12
+**Last Updated:** 2026-11-27

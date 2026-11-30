@@ -7,7 +7,7 @@ search:
   encode categories onehot one hot ordinal categorical dummy columns drop first
 ---
 
-# Encode Categories — `encodeCategories`
+# Encode Categories: `encodeCategories`
 
 Turn the values of selected categorical fields into flags or codes.
 
@@ -79,10 +79,10 @@ import polars as pl
 import pandas as pd
 
 df_customers = pl.read_csv('customers.csv')
-_eager_1 = df_customers.to_pandas()
-_eager_2 = pd.get_dummies(_eager_1, columns=['support_calls'], drop_first=False)
-df_1 = pl.from_pandas(_eager_2)
-df_1.write_csv('encode-categories.csv')
+df_customers_pd = df_customers.to_pandas()
+df_customers_pd = pd.get_dummies(df_customers_pd, columns=['support_calls'], drop_first=False)
+df_customers = pl.from_pandas(df_customers_pd)
+df_customers.write_csv('encode-categories.csv')
 ```
 
 ## Tips & common mistakes

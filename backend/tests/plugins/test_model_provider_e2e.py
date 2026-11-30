@@ -329,10 +329,10 @@ def stub_plugin_loaded(tmp_path, monkeypatch, ml_env):
 def _train_predict_graph():
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "train", "type": NODE_ID, "data": {"config": {"target_column": "target"}}},
             {"id": "pred", "type": "mlPredict", "data": {"config": {"output_column": "prediction"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "train"},
@@ -365,9 +365,9 @@ def test_graph_validation_enforces_plugin_model_wire(stub_plugin_loaded):
     # A plugin model output cannot feed a data input.
     bad = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "train", "type": NODE_ID, "data": {"config": {"target_column": "target"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "train"},
@@ -381,7 +381,7 @@ def test_graph_validation_enforces_plugin_model_wire(stub_plugin_loaded):
 def test_plugin_train_node_is_a_valid_flow_terminal(stub_plugin_loaded):
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "train", "type": NODE_ID, "data": {"config": {"target_column": "target"}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "train"}],

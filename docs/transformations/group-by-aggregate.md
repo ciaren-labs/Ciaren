@@ -4,7 +4,7 @@ search: group by aggregate sum mean count min max median nunique std var first l
 description: Group Ciaren rows by keys and compute sums, counts or other aggregates. Understand output fields and order with pandas and Polars exports.
 ---
 
-# Group by + aggregate — `groupByAggregate`
+# Group by + aggregate: `groupByAggregate`
 
 Group rows and compute aggregates.
 
@@ -44,16 +44,17 @@ All non-grouped, non-aggregated columns are dropped from the result.
 | `aggregations` | object | Yes | `{ "col": "func" }` |
 
 **Aggregation functions:** `sum`, `mean`, `count`, `min`, `max`, `median`,
-`nunique`, `std`, `first`, `last`.
+`nunique`, `std`, `var`, `prod`, `first`, `last`. Other names are rejected so a
+flow behaves the same on the pandas and Polars engines.
 
 ## Generated Python code
 
-These exports group by `region` and sum only `amount`; the illustration above also counts `order_id`. pandas sorts the group keys, while the Polars export preserves their first appearance.
+These exports group by `region` and sum only `amount`; the illustration above also counts `order_id`. pandas sorts the group keys, while the Polars export preserves their first appearance. Rows with a missing key form their own group on both engines, so their values still count.
 
 ### pandas
 
 ```python
-df_2 = df_1.groupby('region').agg({'amount': 'sum'}).reset_index()
+df_2 = df_1.groupby('region', dropna=False).agg({'amount': 'sum'}).reset_index()
 ```
 
 ### Polars
@@ -65,7 +66,7 @@ df_2 = df_1.group_by('region', maintain_order=True).agg(pl.col('amount').sum())
 ## Tips & common mistakes
 
 - **The result has one row per group**; non-grouped, non-aggregated columns are
-  dropped — list everything you need under `aggregations`.
+  dropped, so list everything you need under `aggregations`.
 - `count` counts non-null values in the column; `nunique` counts distinct values.
 - To reshape grouped results into a matrix, use [Pivot](./pivot.md).
 

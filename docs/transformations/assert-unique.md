@@ -4,7 +4,7 @@ description: Check unique keys in Ciaren, count every duplicate row, and choose 
 search: assert unique data quality duplicate rows primary key contract check
 ---
 
-# Assert unique — `assertUnique`
+# Assert unique: `assertUnique`
 
 Verify that a set of columns contains no duplicate rows.
 

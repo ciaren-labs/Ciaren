@@ -20,7 +20,7 @@ def _input_graph(node_type: str, config: dict | None = None) -> dict:
     return {
         "nodes": [
             {"id": "in", "type": node_type, "data": {"config": {"dataset_id": "unresolved", **(config or {})}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "in", "target": "out"}],
     }
@@ -29,10 +29,10 @@ def _input_graph(node_type: str, config: dict | None = None) -> dict:
 @pytest.mark.parametrize(
     "node_type,config,expected",
     [
-        ("csvInput", None, "input.csv"),
-        ("excelInput", None, "input.xlsx"),
-        ("parquetInput", None, "input.parquet"),
-        ("jsonInput", None, "input.json"),
+        ("fileInput", None, "input.csv"),
+        ("fileInput", {"format": "excel"}, "input.xlsx"),
+        ("fileInput", {"format": "parquet"}, "input.parquet"),
+        ("fileInput", {"format": "json"}, "input.json"),
         ("fileInput", {"format": "tsv"}, "input.tsv"),
         ("fileInput", {"format": "jsonl"}, "input.jsonl"),
         ("fileInput", {"format": "text"}, "input.txt"),
@@ -53,9 +53,9 @@ def test_polars_pandas_bridge_comment_on_filter_expression() -> None:
     """A 'polars' script that secretly needs pandas at runtime must say so."""
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
             {"id": "f", "type": "filterExpression", "data": {"config": {"expression": "a > 1"}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "f"},

@@ -15,7 +15,7 @@ def _graph(parameters, config):
     return {
         "parameters": parameters,
         "nodes": [
-            {"id": "n1", "type": "csvInput", "data": {"config": {"dataset_id": "ds"}}},
+            {"id": "n1", "type": "fileInput", "data": {"config": {"dataset_id": "ds"}}},
             {"id": "n2", "type": "limitRows", "data": {"config": config}},
         ],
         "edges": [{"id": "e", "source": "n1", "target": "n2"}],

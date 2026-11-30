@@ -1,8 +1,8 @@
 ---
 layout: home
-title: Ciaren — Visual ETL That Exports Clean pandas and Polars Code
+title: "Ciaren: AI-native visual ETL with pandas and Polars export"
 titleTemplate: false
-description: Ciaren is an open-source visual ETL and ML workflow builder. Build data pipelines on a canvas, run them locally, and export clean pandas or Polars code.
+description: Describe a data or ML pipeline in plain language, review the flow Ciaren proposes, edit it on the canvas, run locally and export pandas or Polars code.
 search: ciaren data engineering machine learning etl plugin platform visual polars pandas duckdb mlflow python code export local-first open source workflow builder
 head:
   - - script
@@ -12,7 +12,7 @@ head:
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Ciaren",
-        "description": "Open-source visual ETL and ML workflow builder that exports clean pandas and Polars Python code.",
+        "description": "Open-source visual ETL and ML workflow builder with an AI flow assistant that exports clean pandas and Polars Python code.",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Windows, macOS, Linux",
         "url": "https://ciaren.com",
@@ -30,58 +30,45 @@ head:
 
 hero:
   name: <span class="ciaren-c">C</span>iaren
-  text: Export the pandas/polars code you'd write by hand. No lock-in.
-  tagline: Ciaren is an open-source visual workflow builder for data engineering and lightweight ML. It is for analysts, Python engineers, and ML practitioners who work with small and medium datasets on their own machine. Build a pipeline on a canvas, preview each step on real data, run it locally, and keep readable pandas or polars code.
-  image:
-    src: /logo.svg
-    alt: Ciaren logo
+  text: Describe the pipeline. Review it. Keep the pandas or Polars code.
+  tagline: Ciaren is an open-source, local-first visual ETL and ML workflow builder. Bring your own provider API key and the AI flow assistant drafts complete flows from plain language, from cleaning and joins to charts and model training. You approve every proposal and can edit every node by hand. Building manually needs no API key.
   actions:
     - theme: brand
+      text: AI quick start
+      link: /guide/flow-assistant-quick-start
+    - theme: alt
       text: Install Ciaren
       link: /guide/installation
     - theme: alt
-      text: Quick Start (5 min)
+      text: Manual quick start
       link: /guide/quick-start
-    - theme: alt
-      text: See Examples
-      link: /examples/sales-analysis
 
 features:
-  - icon: 🧩
-    title: Plugin-first by design
+  - title: Prompt-to-flow assistant
+    details: Describe the result you want. The assistant proposes inputs, cleaning, joins, reshaping, charts and ML training, cross-validation and evaluation. Nothing is saved until you approve it.
+
+  - title: Plugin-first by design
     details: Nodes, connectors, storage, engines, exporters, validators, and AI capabilities are extension points, not afterthoughts.
 
-  - icon: 🐍
-    title: Clean Python export
+  - title: Clean Python export
     details: Every flow can become standalone pandas, polars, or lazy polars code that you can review, version, and run outside Ciaren.
 
-  - icon: 🔒
-    title: Local-first execution
+  - title: Local-first execution
     details: Run on your machine or self-hosted infrastructure. Use SQLite by default, keep data under your control, and avoid SaaS lock-in.
 
-  - icon: ⚙️
-    title: Built for data engineering and ML
+  - title: Built for data engineering and ML
     details: Ingest, clean, validate, engineer features, train, evaluate, predict, export, schedule, and automate from one workflow model.
 
-  - icon: 👀
-    title: Live preview at each node
+  - title: Live preview at each node
     details: Inspect row samples, schema changes, and node results before committing to a full run.
 
-  - icon: 🛡️
-    title: Trustable extensions
+  - title: Trustable extensions
     details: Package plugins as portable .ciarenplugin files, sign them, audit permissions, and install only what you trust.
 ---
 
-:::warning Alpha software
-Ciaren is in early development. APIs, the data model, generated code, and plugin
-contracts may change between releases. It is already useful for learning,
-experimentation, prototypes, and controlled internal workflows, but you should
-test carefully before using it for critical production jobs.
-:::
-
 <div class="ciaren-proof-grid">
   <div class="ciaren-proof-card">
-    <strong>80 nodes</strong>
+    <strong>72 nodes</strong>
     <span>files, SQL, storage, cleaning, reshape, quality checks, charts, ML, and outputs</span>
   </div>
   <div class="ciaren-proof-card">
@@ -98,24 +85,124 @@ test carefully before using it for critical production jobs.
   </div>
 </div>
 
-## From Two Sources to a Model — on One Canvas
+## Choose Your Path
+
+<div class="ciaren-path-grid">
+  <a class="ciaren-path-card" href="/guide/flow-assistant-quick-start">
+    <span>For a fast first draft</span>
+    <strong>Describe a flow and review the proposal</strong>
+    <p>Add a provider API key, ask for a pipeline in plain language, inspect the nodes it proposes, then apply, edit and run them.</p>
+  </a>
+  <a class="ciaren-path-card" href="/guide/quick-start">
+    <span>For first-time users</span>
+    <strong>Build and run a real flow by hand in five minutes</strong>
+    <p>Use the demo project or upload a small CSV, add cleaning and aggregation nodes, preview the result, run it, and export Python.</p>
+  </a>
+  <a class="ciaren-path-card" href="/guide/engines">
+    <span>For Python engineers</span>
+    <strong>Keep the generated code readable</strong>
+    <p>Export pandas, polars, or lazy polars code that looks like code a person would write, with no hidden runtime dependency.</p>
+  </a>
+</div>
+
+## From a Prompt to a Running Pipeline
+
+<div style="margin: 1.5rem 0 2rem; border-radius: 14px; overflow: hidden; border: 1px solid var(--vp-c-divider);">
+  <video controls muted loop playsinline preload="none" aria-label="Recording of the Ciaren flow assistant: one request becomes a proposed flow in the chat, Apply creates it on the canvas, and the run draws a chart" poster="/screenshots/flow-assistant-build-poster.jpg" style="display:block; width:100%; height:auto;">
+    <source src="/screenshots/flow-assistant-build.mp4" type="video/mp4" />
+  </video>
+</div>
+
+Write one request for the whole flow. A prompt that works well names three
+things:
+
+- **The inputs**: the datasets, and the key that joins them.
+- **The steps, in order**: filters, calculated columns, groupings, sorting, or
+  the model to train and the column it predicts.
+- **The result**: a chart, a file to write, or the metric to check.
+
+The request in the recording:
+
+```text
+Join orders and customers on customer_id. Keep completed orders from 2025.
+Sum revenue by region and order_month, sorted by revenue, highest first.
+Add a bar chart of revenue by region and write the result to a CSV.
+```
+
+Then:
+
+1. **Describe.** In a flow, open **Assistant → Build** and write the result you
+   want, for example "join orders with customers, compute revenue per country and
+   chart it" or "train a random forest with 5-fold cross validation and show
+   feature importance".
+2. **Review.** The assistant checks its draft against the installed node catalog
+   and your column types, then shows the nodes, every changed setting and the
+   connections.
+3. **Apply and save.** Nothing changes until you approve. **Activity** can preview
+   and reverse a saved assistant change.
+4. **Edit.** The proposal is ordinary nodes on the canvas. Change anything by
+   hand, whenever you want.
+5. **Run and export.** **Run** executes locally. The assistant never runs a flow.
+   Export standalone pandas, Polars or lazy Polars Python.
+
+What to expect from it:
+
+- **It can propose** file inputs and outputs, cleaning, joins, reshaping,
+  data-quality checks, charts, and machine learning: split, preprocessing,
+  classifiers and regressors, training, predict, evaluate, cross-validate and
+  feature importance.
+- **It does not write** Python Transform nodes, SQL or cloud-storage connectors,
+  or plugin nodes. Add those by hand.
+- **It uses your key.** OpenAI, Anthropic, DeepSeek, OpenCode Console, Google
+  Gemini or AWS Bedrock keys, saved under **Connections → Assistant API keys**.
+- **Your rows stay local.** Dataset rows are never sent to the provider.
+
+[Set up the assistant →](/guide/flow-assistant-quick-start) ·
+[20 tested prompts →](/guide/flow-assistant-examples) ·
+[What it can build, and what leaves your machine →](/guide/flow-assistant)
+
+## Or Build It by Hand
 
 Join a CSV file and a SQL table, clean each side, train a classifier, preview the
-result on real data, and export it as clean Polars — without leaving the editor.
+result on real data, and export it as clean Polars, without leaving the editor.
 
 <div style="margin: 1.5rem 0 2.5rem; border-radius: 14px; overflow: hidden; box-shadow: 0 16px 48px -16px rgba(109,40,217,0.4); border: 1px solid var(--vp-c-divider);">
   <video autoplay loop muted playsinline aria-label="Demo of the Ciaren editor: a CSV file and a SQL table are joined, cleaned, and used to train a Random Forest classifier, previewed on real data, exported to Polars code, and run end to end" poster="/screenshots/hero-ml-pipeline-poster.jpg" style="display:block; width:100%; height:auto;">
     <source src="/hero-ml-pipeline.mp4" type="video/mp4" />
-    <img src="/screenshots/hero-ml-pipeline.gif" alt="Ciaren editor: a File Input (CSV) and a SQL Input joined, cleaned, and fed through Scale Features, Train/Test Split, a Random Forest classifier and Predict — previewed on real data, exported to clean Polars code, run end to end, and inspected through a Bar Chart node rendering the predicted-status distribution" style="width:100%" />
+    <img src="/screenshots/hero-ml-pipeline.gif" alt="Ciaren editor: a File Input (CSV) and a SQL Input joined, cleaned, and fed through Scale Features, Train/Test Split, a Random Forest classifier and Predict, previewed on real data, exported to clean Polars code, run end to end, and inspected through a Bar Chart node rendering the predicted-status distribution" style="width:100%" />
   </video>
 </div>
 
-## See the Whole System
+## Install and Open the Demo
 
-Ciaren is not only a drag-and-drop editor. It is a local workflow platform with a
-transparent execution model: every canvas node maps to an understandable
-dataframe operation, every run leaves inspectable results, and every flow can be
-exported to ordinary Python.
+The wheel bundles the web UI, so one command starts the API, scheduler and
+visual editor at one URL.
+
+```bash
+python -m pip install ciaren
+ciaren serve
+```
+
+Open `http://localhost:8055`, then open **Projects → Demo**. You can inspect,
+preview, run, and export working flows before uploading your own data. To
+build flows from a prompt, follow the
+[AI quick start](/guide/flow-assistant-quick-start).
+
+Prefer an isolated container instead?
+
+```bash
+git clone https://github.com/ciaren-labs/Ciaren.git
+cd Ciaren
+docker compose up --build
+```
+
+The [Installation guide](/guide/installation) covers PyPI, Docker and source
+installs, optional ML extras, database drivers, and development setup.
+
+## What You Can Build
+
+Every canvas node maps to an understandable dataframe operation, every run
+leaves inspectable results, and every flow can be exported to ordinary Python.
 
 <FlowPipeline
   :nodes='[
@@ -128,64 +215,18 @@ exported to ordinary Python.
   ]'
 />
 
+- **Input and output:** CSV, TSV, Excel, Parquet, JSON/JSONL, text, SQL databases, S3, GCS, and Azure Blob
+- **Cleaning:** drop/fill nulls, remove duplicates, rename/select/drop columns, cast types
+- **Transformation:** filters, joins, group by, aggregate, calculated columns, maps, pivots, windows
+- **Data quality:** assert not-null, unique, value ranges, row count, expressions, allowed values
+- **Charts:** bar, line, area, scatter, pie, histogram, box plot and correlation heatmap
+- **Machine learning:** split, train, cross-validate, predict, evaluate, feature engineering, importance
+- **Operations:** run history, scheduling, REST API, CLI, webhook trigger, Python SDK
+
+[Browse all transformations →](/transformations/overview) ·
+[Machine learning quick start →](/guide/ml-quickstart)
+
 ![Ciaren editor with a canvas of connected nodes and a live data preview table](/screenshots/editor-data-preview.png)
-
-## Why People Try It
-
-<div class="ciaren-path-grid">
-  <a class="ciaren-path-card" href="/guide/quick-start">
-    <span>For first-time users</span>
-    <strong>Build and run a real flow in five minutes</strong>
-    <p>Use the demo project or upload a small CSV, add cleaning and aggregation nodes, preview the result, run it, and export Python.</p>
-  </a>
-  <a class="ciaren-path-card" href="/guide/engines">
-    <span>For Python engineers</span>
-    <strong>Keep the generated code readable</strong>
-    <p>Export pandas, polars, or lazy polars code that looks like code a person would write, with no hidden runtime dependency.</p>
-  </a>
-  <a class="ciaren-path-card" href="/plugins/overview">
-    <span>For contributors and builders</span>
-    <strong>Extend the platform instead of forking it</strong>
-    <p>Add custom nodes, connectors, and ML model types through the plugin architecture.</p>
-  </a>
-</div>
-
-## Install and Open the Demo
-
-For the PyPI package, the fastest way to evaluate Ciaren is a normal
-Python install. The wheel bundles the web UI, so `ciaren serve` can start the
-API, scheduler, and visual editor at one URL.
-
-```bash
-python -m pip install ciaren
-ciaren serve
-```
-
-Open `http://localhost:8055`, then open **Projects → Demo**. You can inspect,
-preview, run, and export working flows before uploading your own data.
-
-Prefer an isolated container instead?
-
-```bash
-git clone https://github.com/ciaren-labs/Ciaren.git
-cd Ciaren
-docker compose up --build
-```
-
-Use the [Installation guide](/guide/installation) for PyPI alpha installs,
-Docker, source installs, optional ML extras, database drivers, and development
-setup.
-
-## What Makes It Different
-
-| Decision | What it means in practice |
-| --- | --- |
-| **Local-first** | Your data does not need to leave your machine. SQLite works out of the box, and external services are opt-in. |
-| **Python-native** | Visual work stays portable because flows export to readable dataframe code. |
-| **Plugin-first** | Niche connectors, internal APIs, custom model providers, and specialized nodes can live outside core. |
-| **Multi-engine** | polars is the default engine, pandas is available per run, and the engine contract is designed to grow. |
-| **Data quality included** | Assertions for not-null, uniqueness, value ranges, expressions, row counts, and allowed values are first-class nodes. |
-| **Automation-ready** | Use the CLI, REST API, webhook trigger, scheduler, and Python SDK for controlled local or self-hosted workflows. |
 
 ## Export to Portable Python
 
@@ -210,54 +251,37 @@ For larger files, export the lazy polars variant (`scan_*` → `collect()`) to u
 pushdown and query optimization where the engine supports it.
 [Learn about engines →](/guide/engines)
 
-## From Cleaning to Machine Learning
+## What Makes It Different
 
-Cleaning, validation, feature engineering, training, prediction, and evaluation
-are all workflow nodes. You can move from raw data to a tracked model without
-switching tools, and still export or inspect the underlying Python.
-
-![Ciaren editor showing cleaning nodes feeding Train/Test Split, Train Regressor, Predict, and Evaluate nodes](/screenshots/editor-clean-and-ml.png)
-
-## The Built-In Toolbox
-
-- **Input and output:** CSV, TSV, Excel, Parquet, JSON/JSONL, text, SQL databases, S3, GCS, and Azure Blob
-- **Cleaning:** drop/fill nulls, remove duplicates, rename/select/drop columns, cast types
-- **Transformation:** filters, joins, group by, aggregate, calculated columns, maps, pivots, windows
-- **Data quality:** assert not-null, unique, value ranges, row count, expressions, allowed values
-- **Machine learning:** split, train, cross-validate, predict, evaluate, feature engineering, importance
-- **Operations:** run history, scheduling, REST API, CLI, webhook trigger, Python SDK
-
-[Browse all transformations →](/transformations/overview)
+| Decision | What it means in practice |
+| --- | --- |
+| **Local-first** | Your data does not need to leave your machine. SQLite works out of the box, and external services are opt-in. |
+| **Python-native** | Visual work stays portable because flows export to readable dataframe code. |
+| **Plugin-first** | Niche connectors, internal APIs, custom model providers, and specialized nodes can live outside core. |
+| **Multi-engine** | polars is the default engine, pandas is available per run, and the engine contract is designed to grow. |
+| **Data quality included** | Assertions for not-null, uniqueness, value ranges, expressions, row counts, and allowed values are first-class nodes. |
+| **Automation-ready** | Use the CLI, REST API, webhook trigger, scheduler, and Python SDK for controlled local or self-hosted workflows. |
 
 ## Built for Extension
 
-Ciaren's plugin API defines provider contracts for capabilities that should not
-be hard-coded into core:
+Nodes, connectors and storage, model providers, execution engines and exporters
+are plugin contracts, not hard-coded features. When you need a niche
+integration, build a plugin that can be packaged, signed, shared, and versioned
+independently of the core.
 
-| Extend | Examples |
-| --- | --- |
-| **Nodes** | Custom transforms, validators, AI-assisted steps, domain-specific operations |
-| **Connectors and storage** | Internal APIs, SaaS tools, warehouses, object stores, document databases |
-| **Model providers** | Local models, scikit-learn estimators, organization-specific training logic |
-| **Execution engines** | Alternative dataframe engines and future runtime targets |
-| **Exporters** | New code targets, deployment bundles, validation reports |
-
-The open core stays focused on the shared platform. When you need a niche
-integration, the preferred path is a plugin that can be packaged, signed, shared,
-and versioned independently.
-
-[Explore the plugin platform →](/plugins/overview)
+[Explore the plugin platform →](/plugins/overview) ·
+[Build your first plugin →](/plugins/first-plugin)
 
 ## Pick Your Next Step
 
 <div class="ciaren-next-grid">
+  <a href="/guide/flow-assistant-quick-start">Build a flow with the AI assistant</a>
   <a href="/guide/getting-started">Understand the project</a>
   <a href="/guide/installation">Install Ciaren</a>
-  <a href="/guide/quick-start">Build your first flow</a>
+  <a href="/guide/quick-start">Build your first flow by hand</a>
   <a href="/guide/demo-project">Explore the demo project</a>
   <a href="/examples/sales-analysis">Read an end-to-end example</a>
-  <a href="/plugins/first-plugin">Build your first plugin</a>
-  <a href="https://github.com/ciaren-labs/Ciaren">Star on GitHub</a>
+  <a href="/recipes/overview">Browse task recipes</a>
   <a href="https://github.com/ciaren-labs/Ciaren/blob/main/CONTRIBUTING.md">Contribute</a>
 </div>
 

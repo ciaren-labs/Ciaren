@@ -130,7 +130,17 @@ export const outlierMethods = ["iqr", "zscore", "percentile"] as const;
 export const outlierActions = ["drop", "clip"] as const;
 export const binMethods = ["equalwidth", "quantile"] as const;
 export const splitModes = ["delimiter", "regex"] as const;
-export const dateParts = ["year", "month", "day", "weekday", "hour"] as const;
+export const dateParts = [
+  "year",
+  "month",
+  "day",
+  "weekday",
+  "hour",
+  "quarter",
+  "week",
+  "day_of_year",
+  "minute",
+] as const;
 
 export const windowFunctions = [
   "row_number",
@@ -276,11 +286,6 @@ const mlForecasterSchema = z.object({
 
 export const nodeConfigSchemas: Record<string, z.ZodTypeAny> = {
   fileInput: fileInputConfig,
-  csvInput: inputConfig,
-  excelInput: inputConfig,
-  parquetInput: inputConfig,
-  jsonInput: inputConfig,
-  textInput: inputConfig,
 
   dropNulls: z.object({
     subset: stringArray.optional(),
@@ -572,7 +577,7 @@ export const nodeConfigSchemas: Record<string, z.ZodTypeAny> = {
     }),
   conditionalColumn: z.object({
     new_column: z.string().min(1, "New column name is required"),
-    default: z.string().optional(),
+    default: z.union([z.string(), z.boolean()]).optional(),
     rules: z
       .array(
         z
@@ -584,7 +589,7 @@ export const nodeConfigSchemas: Record<string, z.ZodTypeAny> = {
             column: z.string().optional(),
             operator: z.enum(conditionOperators).optional(),
             value: z.union([z.string(), z.number()]).optional(),
-            result: z.string().optional(),
+            result: z.union([z.string(), z.boolean()]).optional(),
           })
           .superRefine((rule, ctx) => {
             const hasConditions =
@@ -651,9 +656,6 @@ export const nodeConfigSchemas: Record<string, z.ZodTypeAny> = {
     format: z.enum(["csv", "tsv", "excel", "parquet", "json", "jsonl", "text"]),
     dataset_name: z.string().min(1, "Dataset name is required"),
   }),
-  csvOutput: z.object({ dataset_name: z.string().min(1, "Dataset name is required") }),
-  excelOutput: z.object({ dataset_name: z.string().min(1, "Dataset name is required") }),
-  parquetOutput: z.object({ dataset_name: z.string().min(1, "Dataset name is required") }),
 
   // ----- Machine learning -----
   trainTestSplit: z.object({

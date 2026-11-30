@@ -4,7 +4,7 @@ search: rename columns mapping old new header
 description: Rename Ciaren dataframe columns with an old-to-new mapping while keeping values intact. Includes pandas and Polars exports.
 ---
 
-# Rename columns — `renameColumns`
+# Rename columns: `renameColumns`
 
 Rename columns via an old → new mapping.
 
@@ -55,7 +55,7 @@ df_2 = df_1.rename({'amt': 'amount'})
 ## Tips & common mistakes
 
 - Only listed columns change; everything else passes through untouched.
-- Renaming to a name that already exists will collide — rename or drop the
+- Renaming to a name that already exists will collide; rename or drop the
   conflicting column first.
 
 ## See also

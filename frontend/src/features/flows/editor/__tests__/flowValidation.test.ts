@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { clearRuntimeNodeDefs, setRuntimeNodeDefs } from "../nodeCatalog";
 import { validateFlow } from "../flowValidation";
 import type { GraphEdgeLike, GraphNodeLike } from "../flowGraph";
 import type { Dataset } from "@/features/datasets/types";
@@ -41,6 +44,31 @@ function codes(issues: { code: string }[]): string[] {
 }
 
 describe("validateFlow", () => {
+  it("enables Run and Export for the fulfillment audit after both inputs are rebound", () => {
+    // The example validator is runtime-discovered; the API parity test loads the real plugin.
+    setRuntimeNodeDefs([{
+      type: "validator.checkColumn", label: "Check Column", category: "quality",
+      description: "Flag invalid column values.",
+      provider: "community.validator", defaultConfig: {}, inputHandles: ["in"], hasOutput: true,
+    }]);
+    try {
+      const fixture = resolve(import.meta.dirname, "../../../../../../examples/orders-audit/orders-audit.flow.json");
+      const { graph_json: { nodes, edges } } = JSON.parse(readFileSync(fixture, "utf8")) as {
+        graph_json: { nodes: GraphNodeLike[]; edges: GraphEdgeLike[] };
+      };
+      expect(validateFlow(nodes, edges, []).canRun).toBe(false);
+      const bound = nodes.map((n) => n.type === "fileInput"
+        ? { ...n, data: { ...n.data, config: { ...n.data.config, dataset_id: n.id } } }
+        : n);
+      const result = validateFlow(bound, edges, [dataset("orders"), dataset("catalog")]);
+      expect(result.errors).toEqual([]);
+      expect(result.canRun).toBe(true);
+      expect(result.canExport).toBe(true);
+    } finally {
+      clearRuntimeNodeDefs();
+    }
+  });
+
   it("flags an empty flow and blocks running", () => {
     const v = validateFlow([], [], []);
     expect(codes(v.errors)).toContain("EMPTY");
@@ -50,8 +78,8 @@ describe("validateFlow", () => {
 
   it("accepts a valid csv input -> output pipeline", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const v = validateFlow(nodes, [edge("in", "out")], [csvDs]);
     expect(v.errors).toEqual([]);
@@ -62,8 +90,8 @@ describe("validateFlow", () => {
 
   it("rejects an Excel input node pointed at a Parquet dataset", () => {
     const nodes = [
-      node("in", "excelInput", { dataset_id: "pq1" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("in", "fileInput", { dataset_id: "pq1", format: "excel" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const v = validateFlow(nodes, [edge("in", "out")], [parquetDs]);
     expect(codes(v.errors)).toContain("DATASET_TYPE_MISMATCH");
@@ -75,7 +103,7 @@ describe("validateFlow", () => {
     const jsonlDs = dataset("jsonl1", "jsonl");
     const nodes = [
       node("in", "fileInput", { dataset_id: "json1", format: "jsonl" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
 
     const mismatch = validateFlow(nodes, [edge("in", "out")], [jsonDs, jsonlDs]);
@@ -92,8 +120,8 @@ describe("validateFlow", () => {
   it("errors when an input pins a version beyond the latest", () => {
     const ds = dataset("csv1", "csv", 2); // latest = v2
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1", dataset_version: 5 }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1", dataset_version: 5 }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const v = validateFlow(nodes, [edge("in", "out")], [ds]);
     expect(codes(v.errors)).toContain("VERSION_MISSING");
@@ -103,8 +131,8 @@ describe("validateFlow", () => {
   it("warns (but allows running) when an input pins an outdated version", () => {
     const ds = dataset("csv1", "csv", 3); // latest = v3
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1", dataset_version: 1 }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1", dataset_version: 1 }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const v = validateFlow(nodes, [edge("in", "out")], [ds]);
     expect(v.warnings.map((w) => w.code)).toContain("VERSION_OUTDATED");
@@ -114,8 +142,8 @@ describe("validateFlow", () => {
   it("accepts an input pinned to the latest version", () => {
     const ds = dataset("csv1", "csv", 2);
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1", dataset_version: 2 }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1", dataset_version: 2 }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const v = validateFlow(nodes, [edge("in", "out")], [ds]);
     expect(v.errors).toEqual([]);
@@ -124,8 +152,8 @@ describe("validateFlow", () => {
 
   it("flags a missing dataset reference", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "gone" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "gone" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const v = validateFlow(nodes, [edge("in", "out")], [csvDs]);
     expect(codes(v.errors)).toContain("DATASET_MISSING");
@@ -133,7 +161,7 @@ describe("validateFlow", () => {
 
   it("requires an output node to run but still allows preview", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("drop", "dropColumns", { columns: ["a"] }),
     ];
     const v = validateFlow(nodes, [edge("in", "drop")], [csvDs]);
@@ -144,9 +172,9 @@ describe("validateFlow", () => {
 
   it("flags an unconnected single input", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("drop", "dropColumns", { columns: ["a"] }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     // drop has no incoming edge.
     const v = validateFlow(nodes, [edge("drop", "out")], [csvDs]);
@@ -155,9 +183,9 @@ describe("validateFlow", () => {
 
   it("requires both sides of a join", () => {
     const nodes = [
-      node("l", "csvInput", { dataset_id: "csv1" }),
+      node("l", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("j", "join", { on: "a", how: "inner" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const v = validateFlow(nodes, [edge("l", "j", "left"), edge("j", "out")], [csvDs]);
     const inputMissing = v.errors.filter((e) => e.code === "INPUT_MISSING");
@@ -168,7 +196,7 @@ describe("validateFlow", () => {
     const nodes = [
       node("a", "dropColumns", { columns: ["a"] }),
       node("b", "dropColumns", { columns: ["a"] }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const edges = [edge("a", "b"), edge("b", "a"), edge("b", "out")];
     const v = validateFlow(nodes, edges, [csvDs]);
@@ -177,9 +205,9 @@ describe("validateFlow", () => {
 
   it("flags mlPredict with no model wire and no model URI", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("p", "mlPredict", { output_column: "prediction" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const v = validateFlow(nodes, [edge("in", "p"), edge("p", "out")], [csvDs]);
     expect(codes(v.errors)).toContain("MODEL_MISSING");
@@ -188,9 +216,9 @@ describe("validateFlow", () => {
 
   it("accepts mlPredict when a model URI is provided", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("p", "mlPredict", { output_column: "prediction", model_uri: "models:/churn@production" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const v = validateFlow(nodes, [edge("in", "p"), edge("p", "out")], [csvDs]);
     expect(codes(v.errors)).not.toContain("MODEL_MISSING");
@@ -198,10 +226,10 @@ describe("validateFlow", () => {
 
   it("accepts mlPredict when a model is wired to the model input", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("t", "mlTrainClassifier", { model_type: "logistic_regression", target_column: "a", feature_columns: ["a"] }),
       node("p", "mlPredict", { output_column: "prediction" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const edges = [
       edge("in", "t"),
@@ -215,7 +243,7 @@ describe("validateFlow", () => {
 
   it("rejects Train -> Cross-Validate to avoid duplicate full-data training", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("t", "mlTrainClassifier", { model_type: "logistic_regression", target_column: "a" }),
       node("cv", "mlCrossValidate", { cv_strategy: "kfold", n_splits: 3, seed: 1 }),
     ];
@@ -226,7 +254,7 @@ describe("validateFlow", () => {
 
   it("accepts Model Definition -> Cross-Validate", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("m", "mlClassifierModel", { model_type: "logistic_regression", target_column: "a", seed: 1 }),
       node("cv", "mlCrossValidate", { cv_strategy: "kfold", n_splits: 3, seed: 1 }),
     ];
@@ -239,14 +267,14 @@ describe("validateFlow", () => {
   // graphs that arrive with edges already in place (imported / hand-edited).
   it("flags a model output wired into a data input", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("t", "mlTrainClassifier", {
         model_type: "logistic_regression",
         target_column: "a",
         feature_columns: ["a"],
       }),
       node("clean", "dropNulls", { subset: [], how: "any" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const edges: GraphEdgeLike[] = [
       edge("in", "t"),
@@ -262,9 +290,9 @@ describe("validateFlow", () => {
 
   it("flags a dataframe wired into a model input", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("p", "mlPredict", { output_column: "prediction", model_uri: "models:/m@prod" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const edges: GraphEdgeLike[] = [
       edge("in", "p"),
@@ -277,14 +305,14 @@ describe("validateFlow", () => {
 
   it("accepts a proper model wire without a mismatch error", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("t", "mlTrainClassifier", {
         model_type: "logistic_regression",
         target_column: "a",
         feature_columns: ["a"],
       }),
       node("p", "mlPredict", { output_column: "prediction" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const edges: GraphEdgeLike[] = [
       edge("in", "t"),
@@ -298,10 +326,10 @@ describe("validateFlow", () => {
 
   it("flags two edges into a single-input handle (imported graphs)", () => {
     const nodes = [
-      node("in1", "csvInput", { dataset_id: "csv1" }),
-      node("in2", "csvInput", { dataset_id: "csv1" }),
+      node("in1", "fileInput", { format: "csv", dataset_id: "csv1" }),
+      node("in2", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("clean", "dropNulls", { subset: [], how: "any" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const edges: GraphEdgeLike[] = [
       // One edge with a null handle, one explicit — both resolve to "in".
@@ -316,10 +344,10 @@ describe("validateFlow", () => {
 
   it("allows many edges into a multi-input node without conflict", () => {
     const nodes = [
-      node("in1", "csvInput", { dataset_id: "csv1" }),
-      node("in2", "csvInput", { dataset_id: "csv1" }),
+      node("in1", "fileInput", { format: "csv", dataset_id: "csv1" }),
+      node("in2", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("stack", "concatRows", {}),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const edges = [edge("in1", "stack"), edge("in2", "stack"), edge("stack", "out")];
     const v = validateFlow(nodes, edges, [csvDs]);
@@ -328,9 +356,9 @@ describe("validateFlow", () => {
 
   it("flags an ambiguous edge leaving a multi-output node", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
       node("split", "trainTestSplit", { test_size: 0.2, stratify_column: null, seed: 42 }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const edges: GraphEdgeLike[] = [
       edge("in", "split"),
@@ -350,8 +378,8 @@ describe("validateFlow", () => {
 
   it("flags an edge leaving an undeclared output handle", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "csv1" }),
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "csv1" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const edges: GraphEdgeLike[] = [
       { source: "in", target: "out", sourceHandle: "bogus", targetHandle: null },
@@ -362,15 +390,15 @@ describe("validateFlow", () => {
 
   it("flags invalid node config", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "" }), // empty -> zod error
-      node("out", "csvOutput", { dataset_name: "output" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "" }), // empty -> zod error
+      node("out", "fileOutput", { format: "csv", dataset_name: "output" }),
     ];
     const v = validateFlow(nodes, [edge("in", "out")], [csvDs]);
     expect(codes(v.errors)).toContain("CONFIG_INVALID");
   });
 
   it("groups errors by node id", () => {
-    const nodes = [node("in", "csvInput", { dataset_id: "" })];
+    const nodes = [node("in", "fileInput", { format: "csv", dataset_id: "" })];
     const v = validateFlow(nodes, [], [csvDs]);
     expect(v.errorsByNode.get("in")?.length).toBeGreaterThan(0);
   });

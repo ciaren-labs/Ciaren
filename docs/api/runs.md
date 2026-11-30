@@ -20,12 +20,14 @@ returned on the run (and re-used by **Retry**). Unknown names, missing required
 values, or type mismatches return `400`. It may also include `input_dataset_id`
 (attribute the run to a specific dataset, overriding the graph's own input
 node) and `timeout_seconds` (override the server's default run timeout; `0`
-means no limit).
+means no limit). `expected_revision` (the flow's `updated_at`) makes the run
+fail with `409` when the saved flow has changed since you read it; omit it to
+run the latest saved version.
 
 ```bash
 curl -X POST http://localhost:8055/api/flows/{flow_id}/runs \
   -H "Content-Type: application/json" \
-  -d '{ "engine": "polars", "parameters": { "input_path": "data/2026-06.csv", "keep": 100 } }'
+  -d '{ "engine": "polars", "parameters": { "run_date": "2026-07", "keep": 100 } }'
 ```
 
 | Method | Path | Description |
@@ -38,7 +40,7 @@ curl -X POST http://localhost:8055/api/flows/{flow_id}/runs \
 | `GET` | `/api/runs/{run_id}/output` | Stream a specific output node's result file (`?node_id=`) |
 | `GET` | `/api/runs/{run_id}/logs/stream` | Stream run log entries as [server-sent events](#log-streaming-sse) |
 
-Runs created by a schedule carry a `trigger` and `schedule_id` — filter with
+Runs created by a schedule carry a `trigger` and `schedule_id`; filter with
 `GET /api/runs?schedule_id=` or `GET /api/schedules/{id}/runs`.
 
 Runs started via the [webhook endpoint](/guide/webhook) carry `"trigger": "webhook"`.
@@ -52,7 +54,7 @@ accepts `sort_by` (`created_at`, `started_at`, `status`), `sort_order` (`asc` or
 
 Ciaren runs as a single process, so a run still in `running` when the server
 restarts (a crash, a deploy, `Ctrl-C` mid-run) was interrupted and can never
-finish. On startup — **regardless of whether the scheduler is enabled** — every
+finish. On startup, **regardless of whether the scheduler is enabled**, every
 such run is reconciled to `failed` with the error message
 `Run interrupted by a server restart.`, so run history stays honest and the run
 drops out of "active" listings. Re-run it with **Retry** once the server is back.
@@ -75,7 +77,7 @@ event and closes with an `event: done` frame:
 
 data: {"level":"info","message":"Flow executed in 420 ms, wrote 1 output(s)","duration_ms":420}
 
-data: {"level":"info","message":"Resolved dataset versions","versions":{...}}
+data: {"level":"info","message":"Resolved dataset versions","versions":[{"dataset_id":"ds-1","version_number":2,"dataset_name":"sales.csv"}]}
 
 event: done
 data: {"status":"success","run_id":"run-abc123"}
