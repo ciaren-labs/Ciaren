@@ -16,10 +16,9 @@ The core platform works end to end:
 
 - **Visual builder** with 66 transformation nodes (including 8 chart nodes)
   plus file, SQL, and cloud-storage I/O
-- **AI flow assistant** (from release 0.4.0): with your
-  own provider API key it proposes complete flows from plain language and
-  diagnoses failed runs, and you review every proposal before it is saved. See
-  the [assistant guide](/guide/flow-assistant)
+- **AI flow assistant**: with your own provider API key, it proposes complete
+  flows from plain language and diagnoses failed runs. You review each
+  proposal before saving it. See the [assistant guide](/guide/flow-assistant)
 - **Multi-engine execution**: polars (default) and pandas, selectable per run
 - **Python code export**: readable pandas, polars, or lazy-polars scripts
 - **Data quality** contract nodes (assert not-null/unique/range/expression/row-count)

@@ -49,8 +49,7 @@ save**; the assistant never runs a flow. It uses your own API key (OpenAI,
 Anthropic, DeepSeek, OpenCode Console, Google Gemini, or AWS Bedrock) and does not
 send dataset rows to the provider. It does not write Python Transform nodes, connectors or plugin nodes.
 Because the result is a normal flow, you can edit it by hand and export it as
-Python. See the [assistant guide](/guide/flow-assistant). It ships from
-release 0.4.0.
+Python. See the [assistant guide](/guide/flow-assistant).
 
 ## Ciaren vs KNIME Analytics Platform
 

@@ -16,7 +16,7 @@ Yes. Describe the result you want, and the assistant proposes real nodes, settin
 
 ## Open an editor with Assistant
 
-The assistant ships from release 0.4.0. In an activated Python 3.12+ virtual environment, install Ciaren:
+In an activated Python 3.12+ virtual environment, install Ciaren:
 
 ```sh
 python -m pip install ciaren

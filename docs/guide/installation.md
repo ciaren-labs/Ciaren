@@ -108,9 +108,9 @@ To contribute, debug, or run the backend and frontend in development mode, follo
 
 ## Use the AI flow assistant
 
-The assistant needs release 0.4.0 or later and a provider API key (OpenAI,
-Anthropic, DeepSeek, OpenCode Console, Google Gemini, or AWS Bedrock). Building
-by hand needs neither.
+The assistant uses your own API key from a supported provider: OpenAI,
+Anthropic, DeepSeek, OpenCode Console, Google Gemini, or AWS Bedrock. You can
+build flows manually without a key.
 
 - **PyPI.** `python -m pip install ciaren` includes the keychain support that lets
   you save a key on the **Connections** page. The steps are in the
