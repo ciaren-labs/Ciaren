@@ -24,9 +24,9 @@ def _graph(dataset_id: str) -> dict[str, Any]:
             {"name": "out", "type": "string", "default": "result.csv"},
         ],
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {"id": "lim", "type": "limitRows", "data": {"config": {"n": "{{ keep }}"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {"path": "{{ out }}"}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {"path": "{{ out }}"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "lim"},
@@ -70,10 +70,10 @@ async def test_numeric_node_parameter_renders_as_variable_not_fallback(client: A
             {"name": "ndp", "type": "integer", "default": 1},
         ],
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
             {"id": "lim", "type": "limitRows", "data": {"config": {"n": "{{ keep }}"}}},
             {"id": "rnd", "type": "roundNumbers", "data": {"config": {"columns": ["v"], "decimals": "{{ ndp }}"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "lim"},
@@ -96,7 +96,7 @@ async def test_numeric_node_parameter_renders_as_variable_not_fallback(client: A
 async def test_keyword_parameter_name_rejected_at_save(client: AsyncClient) -> None:
     graph = {
         "parameters": [{"name": "class", "type": "integer", "default": 1}],
-        "nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}],
+        "nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}],
         "edges": [],
     }
     r = await client.post("/api/flows", json={"name": "kw", "graph_json": graph})
@@ -107,7 +107,7 @@ async def test_malformed_parameters_rejected_at_save(client: AsyncClient) -> Non
     # Duplicate parameter name.
     graph = {
         "parameters": [{"name": "x", "default": 1}, {"name": "x", "default": 2}],
-        "nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}],
+        "nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}],
         "edges": [],
     }
     r = await client.post("/api/flows", json={"name": "bad", "graph_json": graph})
@@ -117,7 +117,7 @@ async def test_malformed_parameters_rejected_at_save(client: AsyncClient) -> Non
 async def test_bad_default_type_rejected_at_save(client: AsyncClient) -> None:
     graph = {
         "parameters": [{"name": "n", "type": "integer", "default": "not-a-number"}],
-        "nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}],
+        "nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}],
         "edges": [],
     }
     r = await client.post("/api/flows", json={"name": "bad", "graph_json": graph})

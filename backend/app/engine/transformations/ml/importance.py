@@ -19,6 +19,7 @@ from app.engine.transformations.ml.base import MetadataMLTransformation
 
 class FeatureImportanceTransformation(MetadataMLTransformation):
     type = "featureImportance"
+    export_var_stem = "feature_importance"
     # The single input is a trained model, so it arrives on a dedicated "model"
     # handle (type-checked like mlPredict's) — not a data "in" handle.
     input_handles = ("model",)
@@ -35,7 +36,11 @@ class FeatureImportanceTransformation(MetadataMLTransformation):
 
         # During preview we don't load the model; pass the reference frame through.
         if in_preview():
-            return {"out": inputs["model"]}, None
+            # Nothing is fitted: an empty frame with the real output columns.
+            import pandas as pd
+
+            empty = pd.DataFrame({"feature_name": pd.Series(dtype=object), "importance": pd.Series(dtype=float)})
+            return {"out": engine.from_pandas(empty)}, None
 
         from app.ml.loader import load_model
 

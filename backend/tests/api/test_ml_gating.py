@@ -102,7 +102,7 @@ async def test_running_an_ml_flow_is_blocked_when_disabled(client: AsyncClient) 
     ds = (await client.post("/api/datasets/upload", files={"file": ("d.csv", buf.getvalue(), "text/csv")})).json()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
             {
                 "id": "tr",
                 "type": "mlTrainClassifier",

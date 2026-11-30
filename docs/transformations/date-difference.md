@@ -6,7 +6,7 @@ description:
   seconds or weeks. Handle negative and null durations; compare both exports.
 ---
 
-# Date difference — `dateDifference`
+# Date difference: `dateDifference`
 
 Compute the difference between two date columns (end − start) as a number, in a
 chosen unit.
@@ -14,7 +14,8 @@ chosen unit.
 ## Use cases
 
 - Days between `order_date` and `ship_date`.
-- Customer age in years from `birth_date` to today (with a constant column).
+- Customer tenure in days from `signup_date` to a reference date column
+  (units are seconds, minutes, hours, days or weeks, not years).
 - Hours elapsed between two timestamps.
 
 ## What it does

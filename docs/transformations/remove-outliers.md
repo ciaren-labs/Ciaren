@@ -4,7 +4,7 @@ search: remove outliers iqr zscore percentile drop clip threshold factor
 description: Remove or clip Ciaren numeric outliers with IQR, z-score or percentile bounds. Configure the method and compare pandas and Polars exports.
 ---
 
-# Remove outliers — `removeOutliers`
+# Remove outliers: `removeOutliers`
 
 Drop or clip outliers in numeric columns.
 
@@ -69,7 +69,7 @@ df_2 = df_1.filter(pl.col('amount').is_between(_lo, _hi) | pl.col('amount').is_n
 
 ## Tips & common mistakes
 
-- **`drop` removes rows; `clip` keeps them** and pulls outliers to the bound —
+- **`drop` removes rows; `clip` keeps them** and pulls outliers to the bound;
   choose based on whether row counts must stay stable.
 - **Match the parameter to the method.** Setting `threshold` while using `iqr`
   has no effect.

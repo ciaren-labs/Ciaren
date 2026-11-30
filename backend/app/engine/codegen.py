@@ -9,8 +9,9 @@ mapping lives next to its ``execute`` and ``to_polars_code``.
 
 Input frames are named after their dataset file or SQL table
 (``df_sales = pd.read_csv('sales.csv')`` — see
-:func:`app.engine.codegen_common.frame_var_name`); everything else falls back
-to the numbered ``df_N`` sequence.
+:func:`app.engine.codegen_common.frame_var_name`); transformation outputs are
+named by :class:`app.engine.codegen_common.OutputNames` (``df_train`` /
+``df_test``, ``model``, ``df_predictions``), else the numbered ``df_N`` sequence.
 
 Multi-output nodes (e.g. ``trainTestSplit``, ``mlTrain``) get one variable per
 declared handle; downstream edges pick the right one via ``sourceHandle``. Nodes
@@ -37,9 +38,11 @@ from typing import Any
 
 from app.engine.codegen_common import (
     DelScheduler,
+    OutputNames,
     assert_params_do_not_shadow_imports,
     collect_input_vars,
     edge_source_var,
+    file_output_path,
     frame_var_name,
     fuse_method_chains,
     incoming_by_target,
@@ -54,9 +57,8 @@ from app.engine.codegen_common import (
     strip_self_assign,
 )
 from app.engine.graph import topological_sort, validate_graph
-from app.engine.ingest import config_parse_options
+from app.engine.ingest import PANDAS_EXCEL_KEEP_TEXT, PANDAS_EXCEL_READ_KWARGS, config_parse_options
 from app.engine.node_kinds import (
-    FILE_INPUT_TYPE,
     FILE_OUTPUT_TYPE,
     SQL_INPUT_TYPE,
     SQL_OUTPUT_TYPE,
@@ -70,13 +72,6 @@ from app.engine.node_kinds import OUTPUT_TYPES as _OUTPUT_TYPES
 from app.engine.registry import get_transformation
 from app.engine.sql_codegen import graph_has_sql, sql_secret_imports
 
-_READ_FUNCS = {
-    "fileInput": "pd.read_csv",
-    "csvInput": "pd.read_csv",
-    "excelInput": "pd.read_excel",
-    "parquetInput": "pd.read_parquet",
-    "jsonInput": "pd.read_json",
-}
 _READ_FUNCS_BY_FORMAT = {
     "csv": "pd.read_csv",
     "tsv": "pd.read_csv",
@@ -84,13 +79,6 @@ _READ_FUNCS_BY_FORMAT = {
     "parquet": "pd.read_parquet",
     "json": "pd.read_json",
     "jsonl": "pd.read_json",
-}
-# Legacy single-format outputs. (method, kwargs, default filename) — the
-# default must match the node's format, not blanket "output.csv".
-_WRITE_FUNCS = {
-    "csvOutput": ("to_csv", "index=False", "output.csv"),
-    "excelOutput": ("to_excel", "index=False", "output.xlsx"),
-    "parquetOutput": ("to_parquet", "index=False", "output.parquet"),
 }
 # fileOutput writes by its configured format. (method, kwargs, extension)
 _FILE_OUTPUT_WRITE = {
@@ -155,6 +143,7 @@ class CodeGenerator:
         engine_vars: dict[str, str] = {}  # connection_id -> engine var
         extra_imports: list[str] = []
         seen_imports = set(base_header)
+        helpers: dict[str, None] = {}  # distinct helper definitions, first-use order
         # Names already claimed: flow parameters must not be clobbered by a
         # semantic input variable (a parameter named df_sales is legal).
         taken_names = parameter_names(parameter_lines)
@@ -168,6 +157,8 @@ class CodeGenerator:
             """A semantic name for an input frame (sales.csv -> df_sales) when
             the hint yields one, else the next numbered df_N."""
             return frame_var_name(name_hint, taken_names) or next_var()
+
+        names = OutputNames(taken_names, next_var)
 
         def add_imports(imports: list[str]) -> None:
             for imp in imports:
@@ -225,11 +216,7 @@ class CodeGenerator:
                     # "input.csv" stem says nothing about the data.
                     name_hint = dataset_paths.get(config.get("dataset_id", ""))
                     path = name_hint or placeholder_input_path(source_type)
-                    func = (
-                        _READ_FUNCS_BY_FORMAT.get(source_type)
-                        if node_type == FILE_INPUT_TYPE
-                        else _READ_FUNCS.get(node_type)
-                    )
+                    func = _READ_FUNCS_BY_FORMAT.get(source_type)
                     dialect = (dataset_parse_options or {}).get(config.get("dataset_id", ""))
                 var = input_var(name_hint)
                 node_outputs[node_id] = {"out": var}
@@ -241,8 +228,13 @@ class CodeGenerator:
                         kwargs = ", sep='\\t'"
                     elif source_type == "jsonl":
                         kwargs = ", lines=True"
+                    elif source_type == "excel":
+                        kwargs = f", {PANDAS_EXCEL_READ_KWARGS}"
                     kwargs += pandas_dialect_kwargs(source_type, dialect)
                     body.append(f"{var} = {func}({path!r}{kwargs})")
+                    if source_type == "excel":
+                        body.append("# Columns with any text cell stay text (zip codes, IDs keep leading zeros).")
+                        body.append(f"{var} = {var}.apply({PANDAS_EXCEL_KEEP_TEXT})")
                 elif source_type == "text":
                     body.append(f"with open({path!r}, encoding='utf-8') as _f:")
                     body.append(f'    {var} = pd.DataFrame({{"text": _f.read().splitlines()}})')
@@ -252,13 +244,7 @@ class CodeGenerator:
             elif node_type == FILE_OUTPUT_TYPE:
                 src_var = edge_source_var(node_outputs, incoming[node_id][0])
                 method, extra, suffix = _FILE_OUTPUT_WRITE[output_source_type(node_type, config)]
-                out_path = config.get("path") or f"{config.get('dataset_name') or 'output'}{suffix}"
-                body.append(f"{src_var}.{method}({out_path!r}, {extra})")
-
-            elif node_type in _WRITE_FUNCS:
-                src_var = edge_source_var(node_outputs, incoming[node_id][0])
-                method, extra, default_path = _WRITE_FUNCS[node_type]
-                out_path = config.get("path") or default_path
+                out_path = file_output_path(config, suffix)
                 body.append(f"{src_var}.{method}({out_path!r}, {extra})")
 
             elif node_type in _OUTPUT_TYPES:
@@ -270,17 +256,24 @@ class CodeGenerator:
                 transformation = get_transformation(node_type)
                 input_vars = collect_input_vars(incoming[node_id], node_outputs)
                 handles = output_handles(node_type)
-                reuse = reusable_output_var(idx, incoming[node_id], node_outputs, len(handles), last_use)
+                reuse = names.reusable(
+                    node_type,
+                    transformation.export_var_stem,
+                    reusable_output_var(idx, incoming[node_id], node_outputs, len(handles), last_use),
+                )
                 if reuse is not None:
                     output_vars = {handles[0]: reuse}
                     # The variable now holds this node's output — cancel the del
                     # its previous owner scheduled for this position.
                     dels.cancel(idx, reuse)
                 else:
-                    output_vars = {h: next_var() for h in handles}
+                    output_vars = names.for_node(node_type, handles, transformation.export_var_stem)
                 node_outputs[node_id] = output_vars
-                add_imports(transformation.imports(config))
-                body.append(strip_self_assign(transformation.to_python_code(input_vars, output_vars, config)))
+                input_vars = names.code_inputs(node_type, input_vars)
+                add_imports(transformation.imports_for_inputs(config, input_vars))
+                helpers.update(dict.fromkeys(transformation.helpers(config)))
+                code = transformation.to_python_code(input_vars, names.code_outputs(output_vars), config)
+                body.append(strip_self_assign(code))
 
             dels.schedule(node_id, node_outputs.get(node_id, {}))
             body.extend(dels.flush(idx))
@@ -288,5 +281,6 @@ class CodeGenerator:
         header = base_header + ordered_imports(extra_imports)
         assert_params_do_not_shadow_imports(header, parameter_lines or [])
         prelude = [*parameter_lines, ""] if parameter_lines else []
+        helper_lines = [line for helper in helpers for line in (helper, "")]
         script_body = insert_paragraph_breaks(fuse_method_chains(body))
-        return "\n".join([*header, "", *prelude, *script_body]) + "\n"
+        return "\n".join([*header, "", *prelude, *helper_lines, *script_body]) + "\n"

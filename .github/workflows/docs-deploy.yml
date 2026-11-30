@@ -51,6 +51,10 @@ jobs:
         working-directory: docs
         run: npm run lint
 
+      - name: Check for em dashes
+        working-directory: docs
+        run: npm run test:dashes
+
   test:
     name: Test Documentation Build
     runs-on: ubuntu-latest

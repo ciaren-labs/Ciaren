@@ -7,7 +7,7 @@ search: input csv excel parquet json text read dataset version source
 # File input
 
 Load data from a dataset you've uploaded into the flow. This is usually the first
-node in a pipeline — the entry point for a file-based ETL flow.
+node in a pipeline: the entry point for a file-based ETL flow.
 
 <FlowPipeline
   :nodes='[
@@ -18,7 +18,7 @@ node in a pipeline — the entry point for a file-based ETL flow.
   ]'
 />
 
-Ciaren now uses one uploaded-file input node with a format selector:
+File Input is a single node with a format selector:
 
 | Node type | Format setting | Reads |
 | --- | --- | --- |
@@ -27,9 +27,6 @@ Ciaren now uses one uploaded-file input node with a format selector:
 | `fileInput` | `parquet` | Columnar binary format |
 | `fileInput` | `json` / `jsonl` | JSON array/records or JSON Lines |
 | `fileInput` | `text` | Plain text, one row per line → single `text` column |
-
-Legacy `csvInput`, `excelInput`, `parquetInput`, `jsonInput`, and `textInput`
-nodes still run in existing flows, but new flows should use **File Input**.
 
 ## Use cases
 
@@ -43,7 +40,7 @@ nodes still run in existing flows, but new flows should use **File Input**.
 | --- | --- | --- | --- |
 | `dataset_id` | string | Yes | The dataset to read |
 | `dataset_version` | int | No | Pin a specific version (defaults to latest) |
-| `format` | string | Yes | How to read the file: `csv`, `tsv`, `excel`, `parquet`, `json`, `jsonl`, or `text` |
+| `format` | string | No | How to read the file: `csv` (default), `tsv`, `excel`, `parquet`, `json`, `jsonl`, or `text` |
 
 The config form only offers datasets compatible with the selected format. Changing
 the file type clears the selected dataset so you cannot accidentally run a CSV
@@ -108,7 +105,9 @@ df_sales.to_parquet('readback.parquet', index=False)
 ```python
 import pandas as pd
 
-df_report = pd.read_excel('report.xlsx')
+df_report = pd.read_excel('report.xlsx', dtype=object, keep_default_na=False, na_values=[''])
+# Columns with any text cell stay text (zip codes, IDs keep leading zeros).
+df_report = df_report.apply(lambda col: col.where(col.isna(), col.astype(str)) if col.apply(isinstance, args=(str,)).any() else col.infer_objects())
 df_report.to_parquet('readback.parquet', index=False)
 ```
 
@@ -220,7 +219,7 @@ df_log.write_parquet('readback.parquet')
 - **Pin a version for repeatable runs.** Leaving `dataset_version` empty always
   reads the latest upload; pinning makes a flow deterministic. See
   [Dataset versioning](/guide/projects-and-runs#dataset-versioning).
-- **No datasets listed?** Upload one first on the Datasets page — the form warns
+- **No datasets listed?** Upload one first on the Datasets page; the form warns
   when no compatible dataset exists for the node's format.
 - **JSON shape matters.** `pd.read_json` expects a JSON array (`[{...}, {...}]`)
   or a records-oriented object. Nested structures may require a downstream
@@ -230,8 +229,8 @@ df_log.write_parquet('readback.parquet')
 
 ## See also
 
-- [SQL input](./sql-input.md) — read live from a database instead of a file
-- [Database Connections](/guide/connections) — read files from S3, GCS, Azure Blob, or a local folder via a storage connection
-- [Projects & Runs](/guide/projects-and-runs) — datasets, versions, and runs
+- [SQL input](./sql-input.md): read live from a database instead of a file
+- [Database Connections](/guide/connections): read files from S3, GCS, Azure Blob, or a local folder via a storage connection
+- [Projects & Runs](/guide/projects-and-runs): datasets, versions, and runs
 - [Datasets API](/api/datasets)
 - Recipe: [Convert Excel to Parquet](/recipes/convert-excel-to-parquet)

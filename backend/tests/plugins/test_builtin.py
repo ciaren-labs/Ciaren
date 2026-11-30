@@ -34,23 +34,23 @@ def test_node_implementations_match_engine_registry():
     for node_type in list_transformation_types():
         assert reg.node_implementation(node_type) is get_transformation(node_type)
     # I/O nodes have no transformation implementation.
-    assert reg.node_implementation("csvInput") is None
-    assert reg.node_implementation("csvOutput") is None
+    assert reg.node_implementation("fileInput") is None
+    assert reg.node_implementation("fileOutput") is None
 
 
 def test_input_node_handles():
     reg = build_registry()
-    spec = reg.node_spec("csvInput")
+    spec = reg.node_spec("fileInput")
     assert spec is not None
     assert spec.inputs == ()
     assert [p.id for p in spec.outputs] == ["out"]
     assert spec.category == "input"
-    assert spec.default_config == {"dataset_id": "", "dataset_version": None}
+    assert spec.default_config == {"dataset_id": "", "dataset_version": None, "format": "csv"}
 
 
 def test_output_node_handles():
     reg = build_registry()
-    spec = reg.node_spec("csvOutput")
+    spec = reg.node_spec("fileOutput")
     assert spec is not None
     assert [p.id for p in spec.inputs] == ["in"]
     assert spec.outputs == ()

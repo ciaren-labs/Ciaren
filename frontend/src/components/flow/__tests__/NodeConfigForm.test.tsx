@@ -96,20 +96,6 @@ describe("NodeConfigForm", () => {
     });
   });
 
-  it("only offers datasets matching the input node's source type", () => {
-    const csv = dataset("sales", "csv");
-    const excel = dataset("report", "excel");
-    renderForm({
-      type: "excelInput",
-      config: { dataset_id: "" },
-      datasets: [csv, excel],
-    });
-
-    const options = screen.getAllByRole("option").map((o) => o.textContent);
-    expect(options).toContain("report.excel");
-    expect(options).not.toContain("sales.csv");
-  });
-
   it("filters File Input datasets by selected file type and clears stale dataset on type change", () => {
     const onChange = vi.fn();
     renderForm({
@@ -196,8 +182,8 @@ describe("NodeConfigForm", () => {
 
   it("warns when no compatible dataset exists for an input node", () => {
     renderForm({
-      type: "parquetInput",
-      config: { dataset_id: "" },
+      type: "fileInput",
+      config: { dataset_id: "", format: "parquet" },
       datasets: [dataset("sales", "csv")],
     });
     expect(screen.getByText(/No PARQUET datasets uploaded yet/i)).toBeInTheDocument();
@@ -684,7 +670,7 @@ describe("NodeConfigForm", () => {
   });
 
   it("renders a dataset-name field for file output nodes", () => {
-    renderForm({ type: "csvOutput", config: { dataset_name: "out" }, columns: ["a"] });
+    renderForm({ type: "fileOutput", config: { dataset_name: "out" }, columns: ["a"] });
     expect(screen.getByText("Dataset name")).toBeInTheDocument();
   });
 });

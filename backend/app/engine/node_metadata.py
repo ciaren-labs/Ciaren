@@ -68,41 +68,6 @@ BUILTIN_NODE_META: tuple[NodeMeta, ...] = (
         {"dataset_id": "", "dataset_version": None, "format": "csv"},
     ),
     NodeMeta(
-        "csvInput",
-        "CSV Input",
-        "input",
-        "Load rows from an uploaded CSV dataset.",
-        {"dataset_id": "", "dataset_version": None},
-    ),
-    NodeMeta(
-        "excelInput",
-        "Excel Input",
-        "input",
-        "Load rows from an uploaded Excel dataset.",
-        {"dataset_id": "", "dataset_version": None},
-    ),
-    NodeMeta(
-        "parquetInput",
-        "Parquet Input",
-        "input",
-        "Load rows from an uploaded Parquet dataset.",
-        {"dataset_id": "", "dataset_version": None},
-    ),
-    NodeMeta(
-        "jsonInput",
-        "JSON Input",
-        "input",
-        "Load records from an uploaded JSON dataset.",
-        {"dataset_id": "", "dataset_version": None},
-    ),
-    NodeMeta(
-        "textInput",
-        "Text Input",
-        "input",
-        "Load lines from an uploaded text file (one row per line).",
-        {"dataset_id": "", "dataset_version": None},
-    ),
-    NodeMeta(
         "sqlInput",
         "SQL Input",
         "input",
@@ -633,11 +598,6 @@ BUILTIN_NODE_META: tuple[NodeMeta, ...] = (
         "Write the result to a file — pick the format (CSV, Excel, Parquet, JSON, text) and a name.",
         {"format": "csv", "dataset_name": ""},
     ),
-    # Legacy single-format outputs — superseded by File Output, kept so existing
-    # flows keep running. Hidden from the palette in the editor.
-    NodeMeta("csvOutput", "CSV Output", "output", "Write the result to a CSV file.", {"path": ""}),
-    NodeMeta("excelOutput", "Excel Output", "output", "Write the result to an Excel file.", {"path": ""}),
-    NodeMeta("parquetOutput", "Parquet Output", "output", "Write the result to a Parquet file.", {"path": ""}),
     NodeMeta(
         "sqlOutput",
         "SQL Output",

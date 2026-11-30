@@ -10,18 +10,8 @@ place to register.
 from dataclasses import dataclass
 from typing import Any
 
-# Input node type -> source_type understood by ``EngineBackend.read``.
-INPUT_SOURCE_TYPES: dict[str, str] = {
-    "csvInput": "csv",
-    "excelInput": "excel",
-    "parquetInput": "parquet",
-    "jsonInput": "json",
-    "textInput": "text",
-}
-
-# Unified uploaded-file input node. Its read format is selected in node config,
-# mirroring ``fileOutput`` on the write side. Legacy single-format input nodes
-# remain registered so existing flows keep running, but the palette can hide them.
+# Uploaded-file input node. Its read format is selected in node config,
+# mirroring ``fileOutput`` on the write side.
 FILE_INPUT_TYPE = "fileInput"
 FILE_INPUT_FORMATS: tuple[str, ...] = ("csv", "tsv", "excel", "parquet", "json", "jsonl", "text")
 DEFAULT_FILE_INPUT_FORMAT = "csv"
@@ -30,12 +20,8 @@ DEFAULT_FILE_INPUT_FORMAT = "csv"
 # ``sqlOutput`` and ``storageOutput`` are materialized to parquet by the executor;
 # the execution service then pushes the parquet to the target via a connector.
 # ``fileOutput`` is the unified local-file output: its format is chosen per-node in
-# config (see ``output_source_type``). The legacy csv/excel/parquet output types
-# remain registered (existing flows keep running) but are hidden from the palette.
+# config (see ``output_source_type``).
 OUTPUT_SOURCE_TYPES: dict[str, str] = {
-    "csvOutput": "csv",
-    "excelOutput": "excel",
-    "parquetOutput": "parquet",
     "sqlOutput": "parquet",
     "storageOutput": "parquet",
 }
@@ -62,7 +48,7 @@ OUTPUT_SUFFIX: dict[str, str] = {
 def output_source_type(node_type: str, config: dict[str, Any] | None = None) -> str:
     """The engine ``source_type`` an output node writes.
 
-    Fixed by type for the legacy/SQL/storage outputs; taken from ``config['format']``
+    Fixed by type for the SQL/storage outputs; taken from ``config['format']``
     for the unified ``fileOutput`` node (defaulting to CSV)."""
     if node_type == FILE_OUTPUT_TYPE:
         fmt = (config or {}).get("format") or DEFAULT_FILE_OUTPUT_FORMAT
@@ -73,13 +59,13 @@ def output_source_type(node_type: str, config: dict[str, Any] | None = None) -> 
 
 
 def input_source_type(node_type: str, config: dict[str, Any] | None = None) -> str:
-    """The engine ``source_type`` an uploaded-file input node reads."""
-    if node_type == FILE_INPUT_TYPE:
-        fmt = (config or {}).get("format") or DEFAULT_FILE_INPUT_FORMAT
-        if fmt not in FILE_INPUT_FORMATS:
-            raise ValueError(f"fileInput: unknown format {fmt!r}. Allowed: {', '.join(FILE_INPUT_FORMATS)}.")
-        return fmt
-    return INPUT_SOURCE_TYPES[node_type]
+    """The engine ``source_type`` the uploaded-file input node reads, from ``config['format']``."""
+    if node_type != FILE_INPUT_TYPE:
+        raise ValueError(f"{node_type!r} is not an uploaded-file input node.")
+    fmt = (config or {}).get("format") or DEFAULT_FILE_INPUT_FORMAT
+    if fmt not in FILE_INPUT_FORMATS:
+        raise ValueError(f"fileInput: unknown format {fmt!r}. Allowed: {', '.join(FILE_INPUT_FORMATS)}.")
+    return fmt
 
 
 # Database-backed I/O nodes (resolved via app/connectors/sql, not the file engine).
@@ -95,7 +81,7 @@ STORAGE_OUTPUT_TYPE = "storageOutput"
 PRE_MATERIALIZED_INPUT_TYPES: frozenset[str] = frozenset({SQL_INPUT_TYPE, STORAGE_INPUT_TYPE})
 
 #: Membership sets — use these for ``in`` checks.
-INPUT_TYPES: frozenset[str] = frozenset(INPUT_SOURCE_TYPES) | {FILE_INPUT_TYPE} | PRE_MATERIALIZED_INPUT_TYPES
+INPUT_TYPES: frozenset[str] = frozenset({FILE_INPUT_TYPE}) | PRE_MATERIALIZED_INPUT_TYPES
 OUTPUT_TYPES: frozenset[str] = frozenset(OUTPUT_SOURCE_TYPES) | {FILE_OUTPUT_TYPE}
 
 # The task-scoped train nodes. Each fits a model and emits a single "model" wire.
@@ -115,7 +101,7 @@ MODEL_DEFINITION_NODE_TYPES: tuple[str, ...] = (
 
 # Nodes that are a valid terminal *result* of a flow even without a file-output
 # node: a train node persists a model to MLflow, so a "train only" graph
-# (csvInput -> ... -> mlTrainClassifier) is complete. Graph validation accepts
+# (fileInput -> ... -> mlTrainClassifier) is complete. Graph validation accepts
 # these in lieu of an OUTPUT_TYPES node.
 ML_OUTPUT_NODES: frozenset[str] = frozenset(TRAIN_NODE_TYPES)
 

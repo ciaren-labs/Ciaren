@@ -4,7 +4,7 @@ search: combine concatenate columns join merge text separator full name
 description: Join Ciaren columns into text with an ordered separator, keeping or dropping source fields. Compare generated pandas and Polars exports.
 ---
 
-# Combine columns — `combineColumns`
+# Combine columns: `combineColumns`
 
 Join several columns into one text column, separated by a separator. The inverse
 of [Split column](./split-column.md).
@@ -48,7 +48,7 @@ df_2 = df_1.with_columns(pl.concat_str([pl.col('first').cast(pl.Utf8).fill_null(
 
 ## Tips & common mistakes
 
-- **Order matters** — columns are joined in the order you pick them.
+- **Order matters**: columns are joined in the order you pick them.
 - Turn off **keep original** to drop the source columns once combined.
 
 ## See also

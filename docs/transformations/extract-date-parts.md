@@ -1,10 +1,10 @@
 ---
 title: Extract Date Parts with pandas and Polars
 search: extract date parts year quarter month week day day_of_year weekday hour minute datetime components
-description: Extract calendar and time-part columns from a date or datetime column in Ciaren. Compare runnable pandas and Polars exports, ISO weeks, null dates and weekday numbering.
+description: "Extract year, quarter, month, ISO week, weekday and time parts from a date or datetime column in Ciaren, with null handling and pandas and Polars exports."
 ---
 
-# Extract date parts — `extractDateParts`
+# Extract date parts: `extractDateParts`
 
 Add columns for parts of a date/datetime column.
 
@@ -112,7 +112,7 @@ df_source.write_parquet('result.parquet')
 ## Tips & common mistakes
 
 - **`weekday` is Monday=0 … Sunday=6** (consistent across pandas and polars
-  exports — verified by the parity tests).
+  exports, verified by the parity tests).
 - **`week` uses ISO-8601 week numbering** in both pandas and Polars. Weeks
   start on Monday, and week 1 is the first week with a Thursday in the calendar
   year, so dates near New Year can belong to the previous or next ISO week-year.

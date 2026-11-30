@@ -1,6 +1,6 @@
 {
   "name": "ciaren-docs",
-  "version": "0.3.1",
+  "version": "0.5.0",
   "description": "User-facing documentation for Ciaren data and ML workflow builder",
   "type": "module",
   "private": true,
@@ -11,10 +11,11 @@
     "prebuild": "npm run sync-changelog",
     "build": "vitepress build .",
     "preview": "vitepress preview .",
-    "test": "npm run test:tooling && npm run lint && npm run build && npm run test:build && npm run test:links",
+    "test": "npm run test:tooling && npm run lint && npm run build && npm run test:build && npm run test:links && npm run test:dashes",
     "test:tooling": "node --test ./scripts/test-tooling.js",
     "test:build": "node ./scripts/test-build.js",
     "test:links": "node ./scripts/check-links.js",
+    "test:dashes": "node ./scripts/check-em-dashes.js",
     "search:build": "node ./scripts/build-search.js",
     "lint": "markdownlint \"**/*.md\" --ignore node_modules --ignore .vitepress --ignore agent-runs",
     "format": "prettier --write \"**/*.md\" --prose-wrap always"

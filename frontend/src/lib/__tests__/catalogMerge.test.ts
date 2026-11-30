@@ -48,13 +48,13 @@ describe("nodeSpecToDef", () => {
   });
 
   it("maps an input node (no inputs)", () => {
-    const def = nodeSpecToDef(spec({ id: "csvInput", category: "input", inputs: [] }));
+    const def = nodeSpecToDef(spec({ id: "fileInput", category: "input", inputs: [] }));
     expect(def.inputHandles).toEqual([]);
     expect(def.hasOutput).toBe(true);
   });
 
   it("maps an output node (no outputs)", () => {
-    const def = nodeSpecToDef(spec({ id: "csvOutput", category: "output", outputs: [] }));
+    const def = nodeSpecToDef(spec({ id: "fileOutput", category: "output", outputs: [] }));
     expect(def.hasOutput).toBe(false);
     expect(def.outputHandles).toBeUndefined();
   });
@@ -139,13 +139,13 @@ describe("isPluginNodeDef", () => {
 
 describe("mergeNodeCatalog", () => {
   const staticDefs: NodeTypeDef[] = [
-    { type: "csvInput", label: "CSV", category: "input", defaultConfig: {}, inputHandles: [], hasOutput: true, description: "static" },
+    { type: "fileInput", label: "CSV", category: "input", defaultConfig: {}, inputHandles: [], hasOutput: true, description: "static" },
     { type: "filterRows", label: "Filter", category: "clean", defaultConfig: {}, inputHandles: ["in"], hasOutput: true, description: "static" },
   ];
 
   it("keeps static nodes and preserves order", () => {
     const merged = mergeNodeCatalog(staticDefs, []);
-    expect(merged.map((d) => d.type)).toEqual(["csvInput", "filterRows"]);
+    expect(merged.map((d) => d.type)).toEqual(["fileInput", "filterRows"]);
   });
 
   it("backend version overrides static for the same type", () => {
@@ -154,12 +154,12 @@ describe("mergeNodeCatalog", () => {
     expect(filter.label).toBe("Filter (backend)");
     expect(filter.description).toBe("be");
     // Order unchanged.
-    expect(merged.map((d) => d.type)).toEqual(["csvInput", "filterRows"]);
+    expect(merged.map((d) => d.type)).toEqual(["fileInput", "filterRows"]);
   });
 
   it("appends plugin-only nodes after the static ones", () => {
     const merged = mergeNodeCatalog(staticDefs, [spec({ id: "hello.greeting", label: "Greeting", provider: "community.hello" })]);
-    expect(merged.map((d) => d.type)).toEqual(["csvInput", "filterRows", "hello.greeting"]);
+    expect(merged.map((d) => d.type)).toEqual(["fileInput", "filterRows", "hello.greeting"]);
     expect(merged[merged.length - 1]?.provider).toBe("community.hello");
   });
 });

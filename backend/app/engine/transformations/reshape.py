@@ -69,7 +69,7 @@ class GroupByAggregateTransformation(BaseTransformation):
     def to_python_code(self, input_vars: dict[str, str], output_vars: dict[str, str], config: dict[str, Any]) -> str:
         src, dst = input_vars["in"], output_vars["out"]
         by = one_or_list(config["group_by"])
-        return f"{dst} = {src}.groupby({by!r}).agg({config['aggregations']!r}).reset_index()"
+        return f"{dst} = {src}.groupby({by!r}, dropna=False).agg({config['aggregations']!r}).reset_index()"
 
     def to_polars_code(self, input_vars: dict[str, str], output_vars: dict[str, str], config: dict[str, Any]) -> str:
         src, dst = input_vars["in"], output_vars["out"]
@@ -357,13 +357,17 @@ class PivotTransformation(BaseTransformation):
         src, dst = input_vars["in"], output_vars["out"]
         index = config["index"]
         index = one_or_list(index) if isinstance(index, list) else index
+        keys = [*(index if isinstance(index, list) else [index]), config["columns"]]
+        # aggfunc is emitted as a method name, not a quoted string, so it must
+        # come from the allowlist even when export runs on an unvalidated config.
+        self.validate_config(config)
         aggfunc = config.get("aggfunc", "sum")
-        # count must count non-null (matching pandas pivot_table aggfunc='count'),
-        # not polars' deprecated 'count' (== 'len', row count).
-        agg = "pl.first().count()" if aggfunc == "count" else f"{aggfunc!r}"
+        # Aggregate before pivoting, like PolarsEngine.pivot: a cell with no rows
+        # stays null instead of becoming a 0 sum or count.
         return (
-            f"{dst} = {src}.pivot(on={config['columns']!r}, index={index!r}, "
-            f"values={config['values']!r}, aggregate_function={agg})"
+            f"{dst} = {src}.group_by({keys!r}, maintain_order=True)"
+            f".agg(pl.col({config['values']!r}).{aggfunc}())"
+            f".pivot(on={config['columns']!r}, index={index!r}, values={config['values']!r})"
         )
 
 
@@ -390,7 +394,7 @@ class ExplodeRowsTransformation(BaseTransformation):
         col = config["column"]
         delimiter = config.get("delimiter") or None
         if delimiter:
-            split = f"lambda _d: _d[{col!r}].astype('string').str.split({delimiter!r})"
+            split = f"lambda _d: _d[{col!r}].astype('string').str.split({delimiter!r}, regex=False)"
             return f"{dst} = {src}.assign({pd_assign_args({col: split})}).explode({col!r}).reset_index(drop=True)"
         return f"{dst} = {src}.explode({col!r}).reset_index(drop=True)"
 

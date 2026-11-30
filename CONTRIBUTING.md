@@ -2,7 +2,7 @@
 
 Thank you for your interest in Ciaren! We're excited to have you help build a local-first visual builder for data and ML workflows that exports clean Python.
 
-This document explains how to contribute — whether you're fixing bugs, adding features, improving docs, or helping with design.
+This document explains how to contribute, whether you're fixing bugs, adding features, improving docs, or helping with design.
 
 ---
 
@@ -24,20 +24,20 @@ plugin authors.
 
 ### Code Contributions
 
-- **New transformation nodes** — filters, aggregations, joins, reshaping operations
-- **Bug fixes** — we track these in [Issues](https://github.com/ciaren-labs/Ciaren/issues)
-- **Performance improvements** — especially in the execution engine and preview system
-- **Frontend improvements** — better UX, accessibility, responsive design
-- **Backend improvements** — better error handling, validation, API design
-- **Plugin SDK improvements** — extension points, docs, tests, and examples that
+- **New transformation nodes**: filters, aggregations, joins, reshaping operations
+- **Bug fixes**: we track these in [Issues](https://github.com/ciaren-labs/Ciaren/issues)
+- **Performance improvements**: especially in the execution engine and preview system
+- **Frontend improvements**: better UX, accessibility, responsive design
+- **Backend improvements**: better error handling, validation, API design
+- **Plugin SDK improvements**: extension points, docs, tests, and examples that
   make community plugins easier to build
 
 ### Non-Code Contributions
 
-- **Documentation** — tutorials, examples, troubleshooting guides
-- **Testing** — try Ciaren with real datasets, report edge cases
-- **Design feedback** — UI/UX improvements, workflow suggestions
-- **Community** — answer questions in discussions, mentor new contributors
+- **Documentation**: tutorials, examples, troubleshooting guides
+- **Testing**: try Ciaren with real datasets, report edge cases
+- **Design feedback**: UI/UX improvements, workflow suggestions
+- **Community**: answer questions in discussions, mentor new contributors
 
 ---
 
@@ -64,15 +64,15 @@ release/x.y     ← cut from a released tag to backport fixes once main has
 **The flow for most contributions:**
 
 1. Branch off `main`
-2. Open a PR targeting `main` — CI selects checks by changed paths and event.
+2. Open a PR targeting `main`. CI selects checks by changed paths and event.
    Backend, frontend, Docker and connector jobs have separate triggers; see
    `.github/workflows/` for the current matrices.
 3. Once it's green and reviewed, it merges straight into `main`. `main` is
-   tagged directly for releases — there's no separate integration branch to
+   tagged directly for releases; there's no separate integration branch to
    promote through first.
 
 There is no `development` branch and no bugfix-only staging period before a
-merge lands on `main` — CI on `main` is the gate. `release/x.y` branches only
+merge lands on `main`: CI on `main` is the gate. `release/x.y` branches only
 get created later, and only if an older shipped version needs a patch after
 `main` has already moved forward (the same pattern Airflow's `vX-Y-stable` and
 MLflow's `branch-2.x` follow). You won't normally create one yourself.
@@ -181,12 +181,12 @@ Authoritative places to check:
 
 ### Backend (Python)
 
-- **Type hints required** — use them everywhere (`def transform(data: pd.DataFrame) -> pd.DataFrame`)
-- **Lint and format with Ruff** — use the configuration in `backend/pyproject.toml`
-- **Tests for new code** — especially transformations and services
-- **Pydantic schemas for API inputs/outputs** — no raw dicts
-- **Keep route handlers thin** — put logic in services
-- **No pandas directly in routes** — encapsulate in `app/engine`
+- **Type hints required**: use them everywhere (`def transform(data: pd.DataFrame) -> pd.DataFrame`)
+- **Lint and format with Ruff**: use the configuration in `backend/pyproject.toml`
+- **Tests for new code**: especially transformations and services
+- **Pydantic schemas for API inputs/outputs**: no raw dicts
+- **Keep route handlers thin**: put logic in services
+- **No pandas directly in routes**: encapsulate in `app/engine`
 
 #### Example
 
@@ -203,13 +203,13 @@ def rename_columns(df: pd.DataFrame, config: RenameColumnsConfig) -> pd.DataFram
 
 ### Frontend (TypeScript/React)
 
-- **TypeScript always** — no `any` without a comment explaining why
-- **Feature-based folder structure** — components grouped by feature, not type
-- **Use TanStack Query for server state** — centralized cache management
-- **Use Zustand for UI state only** — lightweight, local UI state
-- **shadcn/ui for components** — consistent design system
-- **Zod for form validation** — same validation as backend when possible
-- **No inline styles** — use Tailwind CSS classes
+- **TypeScript always**: no `any` without a comment explaining why
+- **Feature-based folder structure**: components grouped by feature, not type
+- **Use TanStack Query for server state**: centralized cache management
+- **Use Zustand for UI state only**: lightweight, local UI state
+- **shadcn/ui for components**: consistent design system
+- **Zod for form validation**: same validation as backend when possible
+- **No inline styles**: use Tailwind CSS classes
 
 ### Documentation
 
@@ -374,12 +374,12 @@ console errors; report what you checked.
 
 ### Before You Start
 
-1. **Check existing issues/PRs** — search [open issues](https://github.com/ciaren-labs/Ciaren/issues) to avoid duplicate work
-2. **Open an issue first for big features** — [start a discussion](https://github.com/ciaren-labs/Ciaren/discussions) before coding
-3. **Use plugins for niche integrations** — if your idea is a new connector or
+1. **Check existing issues/PRs**: search [open issues](https://github.com/ciaren-labs/Ciaren/issues) to avoid duplicate work
+2. **Open an issue first for big features**: [start a discussion](https://github.com/ciaren-labs/Ciaren/discussions) before coding
+3. **Use plugins for niche integrations**: if your idea is a new connector or
    product-specific integration, start with the Plugin SDK docs and open a
    discussion if the SDK blocks you
-4. **Keep PRs focused** — one feature or fix per PR, not multiple unrelated changes
+4. **Keep PRs focused**: one feature or fix per PR, not multiple unrelated changes
 
 ### Commit Messages
 
@@ -396,12 +396,12 @@ feat: add pivot table transformation
 
 Format:
 
-- `feat:` — new feature
-- `fix:` — bug fix
-- `refactor:` — code restructuring (no behavior change)
-- `docs:` — documentation only
-- `test:` — tests only
-- `chore:` — dependencies, config, tooling
+- `feat:` new feature
+- `fix:` bug fix
+- `refactor:` code restructuring (no behavior change)
+- `docs:` documentation only
+- `test:` tests only
+- `chore:` dependencies, config, tooling
 
 ### Licensing of contributions
 
@@ -443,7 +443,7 @@ Add pivot table transformation to enable reshaping data by column values.
 
 ### Review Process
 
-- A maintainer will review as soon as possible — Ciaren currently has a single
+- A maintainer will review as soon as possible. Ciaren currently has a single
   maintainer, so please allow up to a week for a first review
 - Address feedback in new commits (don't force-push)
 - Re-request review when you've made changes
@@ -464,11 +464,11 @@ New to the project? Check out [issues labeled `good-first-issue`](https://github
 
 ## 🐛 Reporting Bugs
 
-1. **Check if it's already reported** — [search existing issues](https://github.com/ciaren-labs/Ciaren/issues)
-2. **Include reproduction steps** — exactly how to trigger the bug
-3. **Share your environment** — OS, Python version, browser, etc.
-4. **Attach sample data** — anonymized CSV/Excel if possible
-5. **Expected vs actual behavior** — what should happen vs what did
+1. **Check if it's already reported**: [search existing issues](https://github.com/ciaren-labs/Ciaren/issues)
+2. **Include reproduction steps**: exactly how to trigger the bug
+3. **Share your environment**: OS, Python version, browser, etc.
+4. **Attach sample data**: anonymized CSV/Excel if possible
+5. **Expected vs actual behavior**: what should happen vs what did
 
 **Example:**
 
@@ -501,10 +501,10 @@ Nulls remain unchanged.
 
 Documentation lives in:
 
-- **[backend/app/README.md](backend/app/README.md)** — backend architecture and layering rules
-- **[README.md](README.md)** — project overview and quick start
-- **[docs/](docs/)** — user guides, API reference, examples, and plugin docs
-- **Code comments** — explain the "why", not the "what"
+- **[backend/app/README.md](backend/app/README.md)**: backend architecture and layering rules
+- **[README.md](README.md)**: project overview and quick start
+- **[docs/](docs/)**: user guides, API reference, examples, and plugin docs
+- **Code comments**: explain the "why", not the "what"
 
 Help by:
 
@@ -524,17 +524,17 @@ For AI-assisted contributions, load [AGENTS.md](AGENTS.md) in your agent.
 The contributor remains responsible for understanding and verifying the result.
 When contributing:
 
-1. **Review all code carefully** — even AI-generated code needs human verification
-2. **Test edge cases** — AI tools can miss subtle bugs
-3. **Comment non-obvious logic** — especially if you had to fix AI-generated code
-4. **Don't blindly trust generated tests** — validate they actually test the behavior
+1. **Review all code carefully**: even AI-generated code needs human verification
+2. **Test edge cases**: AI tools can miss subtle bugs
+3. **Comment non-obvious logic**: especially if you had to fix AI-generated code
+4. **Don't blindly trust generated tests**: validate they actually test the behavior
 
 ### Security & Performance
 
-- **Security first** — validate all user inputs at system boundaries
-- **Test representative data shapes** — use synthetic fixtures covering realistic edge cases; never use private or production datasets without authorization
-- **Consider performance** — test with larger datasets before merging
-- **No secrets in code** — use environment variables for credentials
+- **Security first**: validate all user inputs at system boundaries
+- **Test representative data shapes**: use synthetic fixtures covering realistic edge cases; never use private or production datasets without authorization
+- **Consider performance**: test with larger datasets before merging
+- **No secrets in code**: use environment variables for credentials
 
 ---
 
@@ -544,17 +544,17 @@ When contributing:
 - PRs that add **long-tail connectors or product-specific integrations to core**
   without prior maintainer agreement. Build these as plugins instead, or propose
   an SDK improvement if the plugin path is blocked.
-- **Breaking changes** without discussion — file an issue first
-- **Unmaintained code** — if you add a feature, help maintain it
-- **Security vulnerabilities** — see [SECURITY.md](SECURITY.md) for responsible disclosure
+- **Breaking changes** without discussion: file an issue first
+- **Unmaintained code**: if you add a feature, help maintain it
+- **Security vulnerabilities**: see [SECURITY.md](SECURITY.md) for responsible disclosure
 
 ---
 
 ## 💬 Questions?
 
 - **Setup issues?** Open a discussion in [GitHub Discussions](https://github.com/ciaren-labs/Ciaren/discussions)
-- **Design questions?** [Open an issue](https://github.com/ciaren-labs/Ciaren/issues) or [discussion](https://github.com/ciaren-labs/Ciaren/discussions) — we love early feedback
-- **Stuck on a PR?** Ask in comments — we're here to help
+- **Design questions?** [Open an issue](https://github.com/ciaren-labs/Ciaren/issues) or [discussion](https://github.com/ciaren-labs/Ciaren/discussions). We love early feedback
+- **Stuck on a PR?** Ask in comments; we're here to help
 
 ---
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """mlEvaluate — compute evaluation metrics from a scored dataframe.
 
-Returns a long-format frame (one row per metric) so it feeds a csvOutput or shows
+Returns a long-format frame (one row per metric) so it feeds a fileOutput or shows
 in the node inspector, and surfaces the same scalars onto the NodeResult metadata
 for the run's ML view.
 """
@@ -28,6 +28,7 @@ _DEFAULT_METRICS = {
 
 class MLEvaluateTransformation(MetadataMLTransformation):
     type = "mlEvaluate"
+    export_var_stem = "metrics"
     input_handles = ("in",)
 
     def validate_config(self, config: dict[str, Any]) -> None:
@@ -48,9 +49,10 @@ class MLEvaluateTransformation(MetadataMLTransformation):
     ) -> tuple[dict[str, AnyFrame], NodeMetadata | None]:
         import pandas as pd
 
-        # During preview we skip metric computation; pass the input through.
+        # During preview we skip metric computation: an empty frame with the real columns.
         if in_preview():
-            return {"out": inputs["in"]}, None
+            empty = pd.DataFrame({"metric": pd.Series(dtype=object), "value": pd.Series(dtype=float)})
+            return {"out": engine.from_pandas(empty)}, None
 
         pdf = engine.to_pandas(inputs["in"])
         task = config["task_type"]

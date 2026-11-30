@@ -47,7 +47,7 @@ async def test_string_parameter_in_python_script_allows_statement_injection(clie
     graph = {
         "parameters": [{"name": "greeting", "type": "string", "default": "hi"}],
         "nodes": [
-            {"id": "in0", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in0", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
             {
                 "id": "in1",
                 "type": "pythonTransform",
@@ -77,7 +77,7 @@ async def test_string_parameter_in_filter_expression_allows_condition_injection(
     graph = {
         "parameters": [{"name": "threshold", "type": "string", "default": "1"}],
         "nodes": [
-            {"id": "in0", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in0", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
             {
                 "id": "in1",
                 "type": "filterExpression",

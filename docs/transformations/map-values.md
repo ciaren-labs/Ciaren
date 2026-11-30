@@ -4,7 +4,7 @@ search: map values lookup recode case when default mapping
 description: Recode Ciaren values with a lookup mapping and optional default. Keep the original field and compare generated pandas and Polars exports.
 ---
 
-# Map values — `mapValues`
+# Map values: `mapValues`
 
 Map column values to new values via a lookup (CASE-WHEN-style), with an optional
 default for unmapped values.
@@ -60,7 +60,7 @@ df_2 = df_1.with_columns(pl.col('grade').replace_strict({'A': 'Pass', 'B': 'Pass
 
 ## Tips & common mistakes
 
-- **Setting a `default` automatically enables it** — you only need `use_default: false`
+- **Setting a `default` automatically enables it**; you only need `use_default: false`
   explicitly if you want unmapped values to pass through unchanged *despite* having
   set a `default`.
 - Set `new_column` to keep the original column alongside the recoded one.

@@ -40,16 +40,16 @@ def _load_example_plugin(monkeypatch):
 
 
 def _graph():
-    """csvInput -> hello.greeting -> csvOutput."""
+    """fileInput -> hello.greeting -> fileOutput."""
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "greet",
                 "type": "hello.greeting",
                 "data": {"config": {"column": "msg", "name": "Ciaren"}},
             },
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "greet"},

@@ -740,59 +740,6 @@
   },
   {
     "capabilities": [],
-    "category": "input",
-    "config_schema": {},
-    "default_config": {
-      "dataset_id": "",
-      "dataset_version": null
-    },
-    "description": "Load rows from an uploaded CSV dataset.",
-    "id": "csvInput",
-    "inputs": [],
-    "is_flow_terminal": false,
-    "is_model_sink": false,
-    "label": "CSV Input",
-    "outputs": [
-      {
-        "id": "out",
-        "multi": false,
-        "required": true,
-        "type": "dataframe"
-      }
-    ],
-    "permissions": [],
-    "provider": "ciaren.core",
-    "requires_ml": false,
-    "version": "1.0.0"
-  },
-  {
-    "capabilities": [],
-    "category": "output",
-    "config_schema": {},
-    "default_config": {
-      "path": ""
-    },
-    "description": "Write the result to a CSV file.",
-    "id": "csvOutput",
-    "inputs": [
-      {
-        "id": "in",
-        "multi": false,
-        "required": true,
-        "type": "dataframe"
-      }
-    ],
-    "is_flow_terminal": false,
-    "is_model_sink": false,
-    "label": "CSV Output",
-    "outputs": [],
-    "permissions": [],
-    "provider": "ciaren.core",
-    "requires_ml": false,
-    "version": "1.0.0"
-  },
-  {
-    "capabilities": [],
     "category": "analytics",
     "config_schema": {},
     "default_config": {
@@ -889,59 +836,6 @@
         "type": "dataframe"
       }
     ],
-    "permissions": [],
-    "provider": "ciaren.core",
-    "requires_ml": false,
-    "version": "1.0.0"
-  },
-  {
-    "capabilities": [],
-    "category": "input",
-    "config_schema": {},
-    "default_config": {
-      "dataset_id": "",
-      "dataset_version": null
-    },
-    "description": "Load rows from an uploaded Excel dataset.",
-    "id": "excelInput",
-    "inputs": [],
-    "is_flow_terminal": false,
-    "is_model_sink": false,
-    "label": "Excel Input",
-    "outputs": [
-      {
-        "id": "out",
-        "multi": false,
-        "required": true,
-        "type": "dataframe"
-      }
-    ],
-    "permissions": [],
-    "provider": "ciaren.core",
-    "requires_ml": false,
-    "version": "1.0.0"
-  },
-  {
-    "capabilities": [],
-    "category": "output",
-    "config_schema": {},
-    "default_config": {
-      "path": ""
-    },
-    "description": "Write the result to an Excel file.",
-    "id": "excelOutput",
-    "inputs": [
-      {
-        "id": "in",
-        "multi": false,
-        "required": true,
-        "type": "dataframe"
-      }
-    ],
-    "is_flow_terminal": false,
-    "is_model_sink": false,
-    "label": "Excel Output",
-    "outputs": [],
     "permissions": [],
     "provider": "ciaren.core",
     "requires_ml": false,
@@ -1249,33 +1143,6 @@
   },
   {
     "capabilities": [],
-    "category": "input",
-    "config_schema": {},
-    "default_config": {
-      "dataset_id": "",
-      "dataset_version": null
-    },
-    "description": "Load records from an uploaded JSON dataset.",
-    "id": "jsonInput",
-    "inputs": [],
-    "is_flow_terminal": false,
-    "is_model_sink": false,
-    "label": "JSON Input",
-    "outputs": [
-      {
-        "id": "out",
-        "multi": false,
-        "required": true,
-        "type": "dataframe"
-      }
-    ],
-    "permissions": [],
-    "provider": "ciaren.core",
-    "requires_ml": false,
-    "version": "1.0.0"
-  },
-  {
-    "capabilities": [],
     "category": "clean",
     "config_schema": {},
     "default_config": {
@@ -1340,59 +1207,6 @@
         "type": "dataframe"
       }
     ],
-    "permissions": [],
-    "provider": "ciaren.core",
-    "requires_ml": false,
-    "version": "1.0.0"
-  },
-  {
-    "capabilities": [],
-    "category": "input",
-    "config_schema": {},
-    "default_config": {
-      "dataset_id": "",
-      "dataset_version": null
-    },
-    "description": "Load rows from an uploaded Parquet dataset.",
-    "id": "parquetInput",
-    "inputs": [],
-    "is_flow_terminal": false,
-    "is_model_sink": false,
-    "label": "Parquet Input",
-    "outputs": [
-      {
-        "id": "out",
-        "multi": false,
-        "required": true,
-        "type": "dataframe"
-      }
-    ],
-    "permissions": [],
-    "provider": "ciaren.core",
-    "requires_ml": false,
-    "version": "1.0.0"
-  },
-  {
-    "capabilities": [],
-    "category": "output",
-    "config_schema": {},
-    "default_config": {
-      "path": ""
-    },
-    "description": "Write the result to a Parquet file.",
-    "id": "parquetOutput",
-    "inputs": [
-      {
-        "id": "in",
-        "multi": false,
-        "required": true,
-        "type": "dataframe"
-      }
-    ],
-    "is_flow_terminal": false,
-    "is_model_sink": false,
-    "label": "Parquet Output",
-    "outputs": [],
     "permissions": [],
     "provider": "ciaren.core",
     "requires_ml": false,
@@ -2034,33 +1848,6 @@
     "is_flow_terminal": false,
     "is_model_sink": false,
     "label": "String Transform",
-    "outputs": [
-      {
-        "id": "out",
-        "multi": false,
-        "required": true,
-        "type": "dataframe"
-      }
-    ],
-    "permissions": [],
-    "provider": "ciaren.core",
-    "requires_ml": false,
-    "version": "1.0.0"
-  },
-  {
-    "capabilities": [],
-    "category": "input",
-    "config_schema": {},
-    "default_config": {
-      "dataset_id": "",
-      "dataset_version": null
-    },
-    "description": "Load lines from an uploaded text file (one row per line).",
-    "id": "textInput",
-    "inputs": [],
-    "is_flow_terminal": false,
-    "is_model_sink": false,
-    "label": "Text Input",
     "outputs": [
       {
         "id": "out",
