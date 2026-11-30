@@ -4,7 +4,7 @@ search: storage input s3 gcs azure blob local folder read file bucket object clo
 description: Read Ciaren storage files and understand portable local-file exports. Compare pandas and Polars CSV reads, explicit dialects and credential handling.
 ---
 
-# Storage input — `storageInput`
+# Storage input: `storageInput`
 
 Read a file from a cloud object store (AWS S3, Google Cloud Storage, Azure Blob
 Storage) or a local folder via a reusable
@@ -138,17 +138,17 @@ df_ventas.write_parquet('readback.parquet')
 ## Tips & common mistakes
 
 - **Create the connection first.** Go to **Connections → Add connection** and
-  pick the storage provider. Set the key's secret reference — a bare name or
+  pick the storage provider. Set the key's secret reference: a bare name or
   `env:NAME` for an environment variable, `keyring:NAME` for the OS keychain
   (recommended on desktop), or `file:/path` for a mounted secret file. Ciaren
   never stores the secret itself; see [Connections](/guide/connections).
 - **Path is relative to the bucket/container root.** Do not include the
-  `s3://bucket-name/` prefix — that comes from the connection.
+  `s3://bucket-name/` prefix; that comes from the connection.
 - **Preview uses a bounded sample.** Preview and profile read the first N rows
   to stay fast; the full run reads the whole file.
 
 ## See also
 
-- [Storage output](./storage-output.md) — write back to the same or a different bucket
-- [Database Connections](/guide/connections) — create and manage storage connections
-- [File input](./file-input.md) — read an uploaded dataset instead of a remote file
+- [Storage output](./storage-output.md): write back to the same or a different bucket
+- [Database Connections](/guide/connections): create and manage storage connections
+- [File input](./file-input.md): read an uploaded dataset instead of a remote file

@@ -4,7 +4,7 @@ search: filter rows where condition operator between in contains isnull keep
 description: Filter Ciaren dataframe rows with comparisons, text or null checks. Configure a condition and compare pandas and Polars exports.
 ---
 
-# Filter rows — `filterRows`
+# Filter rows: `filterRows`
 
 Keep rows matching a condition.
 

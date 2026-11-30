@@ -49,25 +49,11 @@ export interface NodeTypeDef {
   isFlowTerminal?: boolean;
   /** Only available when ML is enabled on the server (CIAREN_ML_ENABLED). */
   requiresMl?: boolean;
-  /** Registered for backward-compat but not shown in the palette (superseded). */
-  hidden?: boolean;
   /** Schema-driven config form fields (plugin nodes). When present, the sidebar
    *  renders these instead of a hand-written per-type form. */
   configSchema?: import("@/lib/types/shared").ConfigField[];
   description: string;
 }
-
-/** Node types kept resolvable for existing flows but hidden from the palette. */
-export const HIDDEN_PALETTE_TYPES = new Set([
-  "csvInput",
-  "excelInput",
-  "parquetInput",
-  "jsonInput",
-  "textInput",
-  "csvOutput",
-  "excelOutput",
-  "parquetOutput",
-]);
 
 export const NODE_TYPES: NodeTypeDef[] = [
   // ----- Inputs -----
@@ -79,56 +65,6 @@ export const NODE_TYPES: NodeTypeDef[] = [
     inputHandles: [],
     hasOutput: true,
     description: "Load rows from an uploaded dataset — choose the file type in the node.",
-  },
-  {
-    type: "csvInput",
-    label: "CSV Input",
-    category: "input",
-    defaultConfig: { dataset_id: "", dataset_version: null },
-    inputHandles: [],
-    hasOutput: true,
-    hidden: true,
-    description: "Load rows from an uploaded CSV dataset.",
-  },
-  {
-    type: "excelInput",
-    label: "Excel Input",
-    category: "input",
-    defaultConfig: { dataset_id: "", dataset_version: null },
-    inputHandles: [],
-    hasOutput: true,
-    hidden: true,
-    description: "Load rows from an uploaded Excel dataset.",
-  },
-  {
-    type: "parquetInput",
-    label: "Parquet Input",
-    category: "input",
-    defaultConfig: { dataset_id: "", dataset_version: null },
-    inputHandles: [],
-    hasOutput: true,
-    hidden: true,
-    description: "Load rows from an uploaded Parquet dataset.",
-  },
-  {
-    type: "jsonInput",
-    label: "JSON Input",
-    category: "input",
-    defaultConfig: { dataset_id: "", dataset_version: null },
-    inputHandles: [],
-    hasOutput: true,
-    hidden: true,
-    description: "Load records from an uploaded JSON dataset.",
-  },
-  {
-    type: "textInput",
-    label: "Text Input",
-    category: "input",
-    defaultConfig: { dataset_id: "", dataset_version: null },
-    inputHandles: [],
-    hasOutput: true,
-    hidden: true,
-    description: "Load lines from an uploaded text file (one row per line).",
   },
   {
     type: "sqlInput",
@@ -913,38 +849,6 @@ export const NODE_TYPES: NodeTypeDef[] = [
     inputHandles: ["in"],
     hasOutput: false,
     description: "Write the result to a file — choose the format (CSV, Excel, Parquet, JSON, text) and a name.",
-  },
-  // Legacy single-format outputs — superseded by File Output. Kept so existing
-  // flows still resolve, but hidden from the palette (see HIDDEN_PALETTE_TYPES).
-  {
-    type: "csvOutput",
-    label: "CSV Output",
-    category: "output",
-    defaultConfig: { path: "" },
-    inputHandles: ["in"],
-    hasOutput: false,
-    hidden: true,
-    description: "Write the result to a CSV file.",
-  },
-  {
-    type: "excelOutput",
-    label: "Excel Output",
-    category: "output",
-    defaultConfig: { path: "" },
-    inputHandles: ["in"],
-    hasOutput: false,
-    hidden: true,
-    description: "Write the result to an Excel file.",
-  },
-  {
-    type: "parquetOutput",
-    label: "Parquet Output",
-    category: "output",
-    defaultConfig: { path: "" },
-    inputHandles: ["in"],
-    hasOutput: false,
-    hidden: true,
-    description: "Write the result to a Parquet file.",
   },
   {
     type: "sqlOutput",

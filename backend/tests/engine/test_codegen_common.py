@@ -7,8 +7,12 @@ smaller shared helpers both drivers depend on (edge → variable resolution,
 input-var collection, import ordering, del scheduling).
 """
 
+import pytest
+
 from app.engine.codegen_common import (
+    MODEL_FEATURES_VAR,
     DelScheduler,
+    OutputNames,
     collect_input_vars,
     edge_source_var,
     last_consumer_index,
@@ -175,3 +179,17 @@ def test_strip_self_assign_keeps_real_assignments() -> None:
 
 def test_strip_self_assign_never_returns_empty() -> None:
     assert strip_self_assign("df_1 = df_1") == "df_1 = df_1"
+
+
+@pytest.mark.parametrize(
+    ("consumer", "gets_features"),
+    [("mlPredict", True), ("featureImportance", True), ("pluginScorer", False)],
+)
+def test_train_features_reach_only_builtin_model_consumers(consumer: str, gets_features: bool) -> None:
+    # The plugin API hands plugin nodes handle keys only; an extra key would
+    # break a plugin that iterates its input_vars.
+    names = OutputNames(set(), lambda: "df_1")
+    outs = names.for_node("mlTrainRegressor", ("model",), None)
+    assert outs == {"model": "model"}
+    inputs = names.code_inputs(consumer, {"in": "df_test", "model": "model"})
+    assert (inputs.get(MODEL_FEATURES_VAR) == "features") is gets_features

@@ -15,7 +15,7 @@ def _ml_graph(dataset_id: str, experiment: str | None = None) -> dict:
         cfg["mlflow_experiment"] = experiment
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {"id": "tr", "type": "mlTrainClassifier", "data": {"config": cfg}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "tr"}],
@@ -80,8 +80,8 @@ async def test_experiments_empty_for_non_ml_flow(client: AsyncClient, tmp_path, 
     try:
         graph = {
             "nodes": [
-                {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "x"}}},
-                {"id": "o", "type": "csvOutput", "data": {"config": {}}},
+                {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "x"}}},
+                {"id": "o", "type": "fileOutput", "data": {"config": {}}},
             ],
             "edges": [{"id": "e1", "source": "in1", "target": "o"}],
         }

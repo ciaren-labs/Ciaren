@@ -11,7 +11,7 @@ from app.db.models.dataset_version import DatasetVersion
 from app.plugin_api.specs import NodeSpec
 from app.plugins import get_registry
 from app.services.assistant_nodes import MODELS, column_fields
-from app.services.assistant_policy import LEGACY_INPUTS, TERMINAL, tier
+from app.services.assistant_policy import TERMINAL, tier
 from app.services.assistant_tools import sample
 from app.services.assistant_tools.context import ToolContext, ToolError
 
@@ -42,13 +42,9 @@ class ProfileColumns(Args):
 
 
 def allowed_specs() -> dict[str, NodeSpec]:
-    """Installed nodes the assistant may add: allowed by the policy, from their expected
-    provider, and not a legacy input type."""
-    return {
-        s.id: s
-        for s in get_registry().node_specs()
-        if tier(s.id, s.provider) and s.id in MODELS and s.id not in LEGACY_INPUTS
-    }
+    """Installed nodes the assistant may add: allowed by the policy and from their expected
+    provider."""
+    return {s.id: s for s in get_registry().node_specs() if tier(s.id, s.provider) and s.id in MODELS}
 
 
 def compact_catalog() -> list[list[Any]]:

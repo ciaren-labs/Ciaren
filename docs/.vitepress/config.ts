@@ -43,6 +43,7 @@ const guideSidebar = [
     items: [
       { text: 'Introduction', link: '/guide/getting-started' },
       { text: 'Installation', link: '/guide/installation' },
+      { text: 'Install from Source', link: '/guide/install-from-source' },
     ],
   },
   {
@@ -50,7 +51,15 @@ const guideSidebar = [
     items: [
       { text: 'AI Quick Start', link: '/guide/flow-assistant-quick-start' },
       { text: 'Prompt Examples', link: '/guide/flow-assistant-examples' },
-      { text: 'What It Can Build, Providers & Privacy', link: '/guide/flow-assistant' },
+      { text: 'Assistant Overview', link: '/guide/flow-assistant' },
+      { text: 'Build, Review & Apply', link: '/guide/flow-assistant-build' },
+      { text: 'What It Can Build', link: '/guide/flow-assistant-capabilities' },
+      { text: 'Walkthroughs', link: '/guide/flow-assistant-walkthroughs' },
+      { text: 'Guides, Diagnose & Canvas Tools', link: '/guide/flow-assistant-diagnose' },
+      { text: 'Activity & Reversal', link: '/guide/flow-assistant-activity' },
+      { text: 'What Is Sent to the Provider', link: '/guide/flow-assistant-privacy' },
+      { text: 'Providers, Models & API Keys', link: '/guide/flow-assistant-providers' },
+      { text: 'Run It on a Server', link: '/guide/flow-assistant-server' },
       { text: 'Connect Your Own Agent', link: '/guide/external-agent' },
     ],
   },
@@ -67,6 +76,8 @@ const guideSidebar = [
     items: [
       { text: 'Projects & Runs', link: '/guide/projects-and-runs' },
       { text: 'Database Connections', link: '/guide/connections' },
+      { text: 'Connection Secrets', link: '/guide/connection-secrets' },
+      { text: 'REST API Connections', link: '/guide/rest-api-connections' },
       { text: 'Engines (polars / pandas)', link: '/guide/engines' },
       { text: 'Flow Parameters', link: '/guide/parameters' },
       { text: 'Scheduling', link: '/guide/scheduling' },
@@ -79,6 +90,7 @@ const guideSidebar = [
     text: 'Machine Learning',
     items: [
       { text: 'ML Quick Start', link: '/guide/ml-quickstart' },
+      { text: 'MLflow & Models Page', link: '/guide/ml-mlflow' },
       { text: 'Visualizations', link: '/guide/visualizations' },
     ],
   },
@@ -88,6 +100,10 @@ const guideSidebar = [
     items: [
       { text: 'Docker', link: '/guide/docker' },
       { text: 'Advanced Setup', link: '/guide/advanced-setup' },
+      { text: 'Configuration Reference', link: '/guide/configuration-reference' },
+      { text: 'Database & Data Directory', link: '/guide/database-setup' },
+      { text: 'Execution Tuning', link: '/guide/execution-tuning' },
+      { text: 'Production Deployment', link: '/guide/production-deployment' },
     ],
   },
   {
@@ -95,6 +111,7 @@ const guideSidebar = [
     collapsed: true,
     items: [
       { text: 'Troubleshooting', link: '/guide/troubleshooting' },
+      { text: 'Troubleshoot the Assistant', link: '/guide/troubleshooting-assistant' },
       { text: 'FAQ', link: '/faq' },
     ],
   },
@@ -250,31 +267,23 @@ export default defineConfig({
     // VitePress renders siteTitle with v-html; .ciaren-c is styled in custom.css.
     siteTitle: '<span class="ciaren-c">C</span>iaren',
 
+    // Flat links only: the website keeps top-level links and drops dropdowns.
+    // Machine learning and the FAQ live in the Guide sidebar.
     nav: [
+      {
+        text: 'Guide',
+        link: '/guide/getting-started',
+        activeMatch: '/(guide/(?!flow-assistant|external-agent)|faq)',
+      },
       {
         text: 'AI Assistant',
         link: '/guide/flow-assistant-quick-start',
         activeMatch: '/guide/(flow-assistant|external-agent)',
       },
       {
-        text: 'Guide',
-        link: '/guide/getting-started',
-        activeMatch: '/guide/',
-      },
-      {
-        text: 'Transformations',
+        text: 'Nodes',
         link: '/transformations/overview',
         activeMatch: '/transformations/',
-      },
-      {
-        text: 'Machine Learning',
-        link: '/guide/ml-quickstart',
-        activeMatch: '/(guide/ml-quickstart|transformations/(machine-learning|train-test-split|scale-features|encode-categories|select-features|reduce-dimensions|classifier-model|regressor-model|cross-validate|predict|evaluate|feature-importance|train-classifier|train-regressor|train-clustering|train-forecaster|train-dim-reduction))',
-      },
-      {
-        text: 'Plugins',
-        link: '/plugins/overview',
-        activeMatch: '/(plugins|specs|security)/',
       },
       {
         text: 'Examples',
@@ -287,13 +296,14 @@ export default defineConfig({
         activeMatch: '/recipes/',
       },
       {
+        text: 'Plugins',
+        link: '/plugins/overview',
+        activeMatch: '/(plugins|specs|security)/',
+      },
+      {
         text: 'API',
         link: '/api/rest-api',
         activeMatch: '/api/',
-      },
-      {
-        text: 'FAQ',
-        link: '/faq',
       },
       // Root-relative nav links get prefixed with *this build's* `base`, so a
       // /v/0.1.0/ snapshot build would turn '/v/0.2.0/' into
@@ -310,10 +320,6 @@ export default defineConfig({
             },
           ]
         : []),
-      {
-        text: '⭐ Star on GitHub',
-        link: 'https://github.com/ciaren-labs/Ciaren',
-      },
     ],
 
     sidebar: {
@@ -551,7 +557,7 @@ export default defineConfig({
         `<a href="${docsOrigin}/legal/privacy">Privacy</a><br>` +
         'Released under the <a href="https://github.com/ciaren-labs/Ciaren/blob/main/LICENSE" target="_blank" rel="noreferrer">AGPL-3.0 license</a> ' +
         '(public Plugin API under <a href="https://github.com/ciaren-labs/Ciaren/blob/main/LICENSES/Apache-2.0.txt" target="_blank" rel="noreferrer">Apache-2.0</a>). ' +
-        'No warranty — provided “as is”. Created by ' +
+        'No warranty: provided “as is”. Created by ' +
         '<a href="https://www.rodrigo-arenas.com/" target="_blank" rel="noreferrer">Rodrigo Arenas</a> ' +
         '(<a href="https://github.com/rodrigo-arenas" target="_blank" rel="noreferrer">GitHub</a>).',
       copyright:

@@ -20,13 +20,13 @@ async def _upload(client: AsyncClient) -> dict:
 
 
 def _parametrized_graph(dataset_id: str) -> dict:
-    """csvInput -> limitRows(n={{ keep }}) -> csvOutput, with `keep` defaulting to 2."""
+    """fileInput -> limitRows(n={{ keep }}) -> fileOutput, with `keep` defaulting to 2."""
     return {
         "parameters": [{"name": "keep", "type": "integer", "default": 2}],
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {"id": "lim", "type": "limitRows", "data": {"config": {"n": "{{ keep }}"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "lim"},

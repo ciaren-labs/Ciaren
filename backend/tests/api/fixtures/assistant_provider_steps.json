@@ -23,7 +23,7 @@
           "status": "completed"
         }
       ],
-      "usage": {"input_tokens": 120, "output_tokens": 30, "total_tokens": 150}
+      "usage": {"input_tokens": 120, "input_tokens_details": {"cached_tokens": 40}, "output_tokens": 30, "output_tokens_details": {"reasoning_tokens": 10}, "total_tokens": 150}
     },
     "final": {
       "id": "resp_fixture_2",
@@ -88,7 +88,7 @@
           }
         }
       ],
-      "usage": {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150}
+      "usage": {"prompt_tokens": 120, "prompt_cache_hit_tokens": 64, "prompt_cache_miss_tokens": 56, "completion_tokens": 30, "completion_tokens_details": {"reasoning_tokens": 8}, "total_tokens": 150}
     },
     "final": {
       "id": "chatcmpl-fixture-2",

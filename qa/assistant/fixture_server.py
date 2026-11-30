@@ -128,6 +128,114 @@ class ProviderResponse:
         yield dumps(result).encode()
 
 
+DEEPSEEK = "https://api.deepseek.com/chat/completions"
+
+
+def _chat(message, finish):
+    return {
+        "choices": [{"message": {"role": "assistant", **message}, "finish_reason": finish}],
+        # Typical DeepSeek magnitudes, so the editor's usage lines wrap as they do in a real take.
+        "usage": {"prompt_tokens": 6544, "prompt_cache_hit_tokens": 4800, "completion_tokens": 225},
+    }
+
+
+def _showcase_ops(request):
+    """Edits for the showcase prompts. Column names are shared, so ops name columns directly."""
+    question, canvas = request["question"], request["canvas"]
+    nodes = {n["ref"]: n["type"] for n in canvas["nodes"]}
+    if "order_status" in question:
+        status = next(ref for ref, kind in nodes.items() if kind == "filterRows")
+        ops = [{"op": "update_config", "node": status, "set": {"column": "order_status"}}]
+        if not _repairs:
+            # The first repair also edits the chart, so the recording exercises the scope retry.
+            _repairs.append(True)
+            chart = next(ref for ref, kind in nodes.items() if kind == "chartBar")
+            ops.append({"op": "update_config", "node": chart, "set": {"title": "Revenue"}})
+        return ops
+    if "Sort" in question and canvas["nodes"]:
+        output = next(ref for ref, kind in nodes.items() if kind == "fileOutput")
+        source = next(e[0] for e in canvas["edges"] if e[2] == output)
+        return [
+            {"op": "disconnect", "from": source, "to": output},
+            {
+                "op": "add_node",
+                "as": "ranked",
+                "type": "sortRows",
+                "config": {"columns": ["revenue"], "ascending": False},
+            },
+            {"op": "connect", "from": source, "to": "ranked"},
+            {"op": "connect", "from": "ranked", "to": output},
+        ]
+    steps = [
+        ("completed", "filterRows", {"column": "status", "operator": "==", "value": "completed"}),
+        ("in2025", "filterRows", {"column": "order_year", "operator": "==", "value": 2025}),
+        (
+            "monthly",
+            "groupByAggregate",
+            {"group_by": ["region", "order_month"], "aggregations": {"revenue": "sum"}},
+        ),
+        *([("ranked", "sortRows", {"columns": ["revenue"], "ascending": False})] if "sort" in question.lower() else []),
+        ("chart", "chartBar", {"title": "Revenue by region", "x": "region", "y": "revenue", "aggregate": "sum"}),
+        ("output", "fileOutput", {"dataset_name": "revenue_by_region_month"}),
+    ]
+    ops = [
+        {"op": "add_node", "as": "orders", "type": "fileInput", "config": {"dataset_id": "d0"}},
+        {"op": "add_node", "as": "customers", "type": "fileInput", "config": {"dataset_id": "d1"}},
+        {"op": "add_node", "as": "joined", "type": "join", "config": {"on": "customer_id", "how": "inner"}},
+        {"op": "connect", "from": "orders", "to": "joined", "to_port": "left"},
+        {"op": "connect", "from": "customers", "to": "joined", "to_port": "right"},
+    ]
+    previous = "joined"
+    for ref, kind, config in steps:
+        ops += [
+            {"op": "add_node", "as": ref, "type": kind, "config": config},
+            {"op": "connect", "from": previous, "to": ref},
+        ]
+        previous = ref
+    return ops
+
+
+_repairs = []
+
+
+def showcase_reply(body):
+    """A scripted tool-calling turn: one edit, validate, finish. Any failed tool result abstains
+    with that result, so a broken script is visible in the editor instead of looping."""
+    messages = body["messages"]
+    request = loads(messages[1]["content"])
+    if "tools" not in body:
+        if "passages" in request:
+            answer = {"passage": next((i for i, p in enumerate(request["passages"]) if "Click **Export**" in p), None)}
+        else:
+            answer = {"check": "configuration"}
+        return _chat({"content": dumps(answer)}, "stop")
+    results = [loads(m["content"]) for m in messages if m["role"] == "tool"]
+    if results and not results[-1].get("ok", True):
+        name, args = "abstain", {"reason": "unsupported_request", "detail": dumps(results[-1])[:1000]}
+    elif not results:
+        name, args = "propose_edit", {"ops": _showcase_ops(request)}
+    elif len(results) == 1:
+        name, args = "validate", {}
+    else:
+        name, args = "finish", {"summary": "The proposal is ready for review.", "notes": []}
+    call = {"id": f"call_{len(results)}", "type": "function", "function": {"name": name, "arguments": dumps(args)}}
+    return _chat({"content": "", "tool_calls": [call]}, "tool_calls")
+
+
+class ShowcaseProviderResponse(ProviderResponse):
+    def __init__(self, url, *, json, headers, allow_redirects):
+        assert not allow_redirects and headers["Authorization"] == "Bearer synthetic-editor-key"
+        self.body = json
+        self.content = self
+
+    async def iter_chunked(self, size):
+        yield dumps(showcase_reply(self.body)).encode()
+
+
+def provider_post(url, **kwargs):
+    return (ShowcaseProviderResponse if url == DEEPSEEK else ProviderResponse)(url, **kwargs)
+
+
 # An E2E synchronisation point in the actual compute thread. Tests can edit the
 # canvas while the real executor is in flight, then release it to process the CSVs.
 execute = FlowExecutor.run_with_results
@@ -152,7 +260,7 @@ if __name__ == "__main__":
         patch.object(
             assistant_provider.aiohttp.ClientSession,
             "post",
-            side_effect=ProviderResponse,
+            side_effect=provider_post,
         ),
     ):
         uvicorn.run(app, host="127.0.0.1", port=int(sys.argv[1]), log_level="warning")

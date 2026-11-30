@@ -208,7 +208,7 @@ export function Activity({
   return (
     <div className="grid gap-4">
       <div>
-        <h3 className="text-lg font-semibold">Saved changes</h3>
+        <h3 className="text-base font-semibold">Saved changes</h3>
       </div>
       {dirty && (
         <p
@@ -237,7 +237,7 @@ export function Activity({
       {preview ? (
         <section
           aria-label="Reversal preview"
-          className="space-y-4 rounded-xl border border-primary/40 bg-gradient-to-b from-accent/60 to-card p-4 shadow-sm"
+          className="space-y-4 rounded-xl border border-primary/40 bg-accent/40 p-4 shadow-sm"
         >
           <h4 ref={reviewHeading} tabIndex={-1} className="font-semibold">
             <RotateCcw
@@ -271,9 +271,9 @@ export function Activity({
           {feed.isPending ? (
             <p role="status">Loading activity…</p>
           ) : feed.isError ? (
-            <div role="alert">
-              Activity could not be loaded.{" "}
-              <Button variant="outline" onClick={() => void feed.refetch()}>
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              Activity could not be loaded.
+              <Button variant="outline" size="sm" onClick={() => void feed.refetch()}>
                 Retry
               </Button>
             </div>

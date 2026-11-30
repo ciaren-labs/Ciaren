@@ -40,15 +40,15 @@ are intentionally available. They run with the privileges of the local process.
   `.flow` documents, or generated code. Exported scripts read it at run time. A
   reference cannot name Ciaren's own configuration variables, and `file:` paths
   must sit inside the allowed secret folders. See the
-  [connection security model](/guide/connections#security-model).
+  [connection security model](/guide/connection-secrets).
 - **Model URIs can't escape the artifact root.** A local `model_uri` must resolve
   inside the configured artifact directory (no `..` traversal, no absolute paths
   elsewhere); otherwise an MLflow `runs:/` / `models:/` URI is required.
-- **Pickle is refused outright; `.joblib` is allowed but is *not* format-safe —
+- **Pickle is refused outright; `.joblib` is allowed but is *not* format-safe:
   it's confined, not sandboxed.** Bare `.pkl`/`.pickle` model files are rejected
   because loading one executes arbitrary code. `.joblib` is allowed (sklearn
   pipelines need it) but serializes with pickle under the hood, so a crafted
-  `.joblib` can execute code exactly like a raw pickle — the only thing making
+  `.joblib` can execute code exactly like a raw pickle. The only thing making
   that path safe is the artifact-root confinement above, which guarantees a
   `.joblib` can only load from a location the server itself controls, never an
   arbitrary user-supplied path. `.json` (XGBoost's native format) is the one
@@ -64,14 +64,14 @@ are intentionally available. They run with the privileges of the local process.
   digest of a packaged plugin's `ciaren-plugin.json` at install time; if the file
   on disk no longer matches (e.g. someone strips `license_required` or widens
   `permissions` by hand) the loader refuses to import that plugin's code. This is
-  best-effort defense in depth, not tamper-proof — the pinned baseline lives in
+  best-effort defense in depth, not tamper-proof: the pinned baseline lives in
   the same user-writable state file, so it deters casual edits, not a determined
   local attacker.
 - **Optional plugin permission enforcement.** `CIAREN_PLUGIN_PERMISSION_ENFORCEMENT=warn|enforce`
   logs or blocks ungranted network/file-write/subprocess/shell actions by plugin
-  code at runtime (a bar-raiser, not a sandbox — see the caveat above).
+  code at runtime (a bar-raiser, not a sandbox; see the caveat above).
 - **Cross-site requests can't drive the local API.** Any website you visit can
-  *send* requests to `http://127.0.0.1` — CORS only stops it from reading the
+  *send* requests to `http://127.0.0.1`; CORS only stops it from reading the
   responses. Ciaren therefore refuses state-changing `/api` requests whose
   browser `Origin` is not a `CORS_ORIGINS` entry or a local hostname
   (`localhost` / `127.0.0.1` / `::1`; extend with `CIAREN_TRUSTED_HOSTS`). This
@@ -113,7 +113,7 @@ you add a provider key or an operator configures one on the server.
 The defaults are tuned for one trusted local user. These settings tighten them
 when connection configs, flow authors or network reachability are less trusted.
 All are environment-only, so changing them needs access to the server's
-environment. See [Advanced Setup](/guide/advanced-setup#environment-variables).
+environment. See [Advanced Setup](/guide/configuration-reference).
 
 | Setting | Guards against |
 | --- | --- |
@@ -135,5 +135,5 @@ deliberately out of scope for the local-first core.
 ## See also
 
 - [Plugin security & permissions](/security/plugin-security)
-- [Flow assistant](/guide/flow-assistant) — what leaves the server and how keys are stored
+- [Flow assistant](/guide/flow-assistant): what leaves the server and how keys are stored
 - [Packaging & Distribution](/plugins/packaging-and-distribution)

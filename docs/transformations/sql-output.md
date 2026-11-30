@@ -4,7 +4,7 @@ search: sql output database table write connection if_exists append replace
 description: Write Ciaren results to SQL tables with replace, append or fail policies. Compare pandas and Polars exports, SQLite examples and secret handling.
 ---
 
-# SQL output — `sqlOutput`
+# SQL output: `sqlOutput`
 
 Write the result to a database table via a reusable
 [Connection](/guide/connections).
@@ -18,7 +18,7 @@ The [flow assistant](/guide/flow-assistant) never adds or edits SQL Output nodes
     {"type":"input","label":"SQL Input","detail":"raw orders"},
     {"type":"clean","label":"Drop Nulls"},
     {"type":"transform","label":"Calculated Column","detail":"total = price × qty"},
-    {"type":"output","label":"SQL Output","detail":"cleaned_orders — append"}
+    {"type":"output","label":"SQL Output","detail":"cleaned_orders, append"}
   ]'
 />
 
@@ -150,7 +150,7 @@ df_source.write_database('cleaned_orders', connection=_engine_1, if_table_exists
 ```
 
 ::: tip Security
-Exported code never embeds the password — it resolves the connection's secret
+Exported code never embeds the password; it resolves the connection's secret
 reference at runtime (`os.environ[...]` for `env:`/bare names,
 `keyring.get_password(...)` for `keyring:NAME`, or a `file:/path` read for a
 mounted secret file). See [Connections](/guide/connections).

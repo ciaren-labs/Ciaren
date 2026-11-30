@@ -34,13 +34,13 @@ def _example_plugin(monkeypatch):
 def _graph(dataset_id: str) -> dict:
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {
                 "id": "greet",
                 "type": "hello.greeting",
                 "data": {"config": {"column": "msg", "name": "Ciaren"}},
             },
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "greet"},

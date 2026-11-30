@@ -120,10 +120,10 @@ def test_multi_output_routes_by_source_handle(tmp_path, input_csv, engine_name):
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "splitStub", "data": {"config": {}}},
-            {"id": "out_even", "type": "csvOutput", "data": {"config": {}}},
-            {"id": "out_odd", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out_even", "type": "fileOutput", "data": {"config": {}}},
+            {"id": "out_odd", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "sp"},
@@ -143,9 +143,9 @@ def test_multi_output_primary_handle_sampled_in_run_dag(tmp_path, input_csv):
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "splitStub", "data": {"config": {}}},
-            {"id": "o", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "o", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "sp"},
@@ -165,9 +165,9 @@ def test_multi_output_primary_handle_sampled_in_run_dag(tmp_path, input_csv):
 def test_unknown_source_handle_rejected():
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "splitStub", "data": {"config": {}}},
-            {"id": "o", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "o", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "sp"},
@@ -181,9 +181,9 @@ def test_unknown_source_handle_rejected():
 def test_missing_source_handle_on_multi_output_rejected():
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "splitStub", "data": {"config": {}}},
-            {"id": "o", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "o", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "sp"},
@@ -202,9 +202,9 @@ def test_metadata_attached_to_node_result(tmp_path, input_csv):
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "m", "type": "metaStub", "data": {"config": {}}},
-            {"id": "o", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "o", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "m"},

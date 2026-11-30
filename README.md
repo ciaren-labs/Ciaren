@@ -1,14 +1,15 @@
 <p align="center">
-  <img src="brand-assets/wordmark-light-800.png" alt="Ciaren — open-source visual ETL and data pipeline builder" width="320">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand-assets/readme-banner-dark.svg">
+    <img src="brand-assets/readme-banner-light.svg" alt="Ciaren wordmark on a dotted canvas beside a small flow: File Input feeds Filter Rows and Group By, which feed a Python node" width="800">
+  </picture>
 </p>
 
-<h3 align="center">
-  Describe a data or ML pipeline in plain language. Review the flow Ciaren proposes, edit it on the canvas, run it locally and export pandas or Polars code.
-</h3>
+<h3 align="center">Pipelines you can see. Code you can keep.</h3>
 
 <p align="center">
-  Open-source, local-first visual ETL for Python. The AI flow assistant (bring your own provider API key) drafts complete flows: inputs, cleaning, joins, reshaping, charts, and ML training, cross-validation and evaluation.<br>
-  Nothing is saved until you approve it, and you can edit every node by hand at any time. Building manually needs no API key.
+  Open-source visual ETL on your machine. Wire the flow, run it on pandas or Polars, export the Python.<br>
+  The optional Flow assistant uses your own provider key, and nothing is saved until you approve it.
 </p>
 
 <p align="center">
@@ -35,12 +36,12 @@
   <a href="https://github.com/ciaren-labs/Ciaren"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ciaren-labs/Ciaren?style=social"></a>
 </p>
 
-![Ciaren builds two joins, splits orders into training and test sets and proposes a shipping cost regressor. After approval and a separate Run, the editor shows held-out error.](docs/public/screenshots/flow-assistant-regression.gif)
+![A Ciaren user asks to join orders and customers, filter and aggregate revenue, and produce a chart and CSV. They review the proposed workflow, apply it to the canvas, and run it to see the revenue chart.](brand-assets/assistant-build.gif)
 
-The recording joins 80 synthetic orders to customers and products, learns shipping cost from distance and weight, and evaluates 16 held-out orders. The provider response is simulated. The joins, model fit and metrics run in the packaged application. [Try the shipping cost example](examples/shipping-regression/README.md).
+One request asks for the whole flow: join orders and customers, keep completed 2025 orders, sum revenue by region and month, chart it and write a CSV. The assistant proposes every step in the chat, and nothing changes until you apply. The recording uses synthetic CSVs. [Watch it and the Diagnose recording on ciaren.com](https://ciaren.com/), or [try the shipping cost example](examples/shipping-regression/README.md).
 
-> **The assistant ships in 0.4.0.** Install `ciaren[keyring]` to save a
-> provider key on the Connections page (see [Quickstart](#quickstart)).
+To use the assistant, add a provider key under **Connections → Assistant API
+keys** and open a flow. See the [AI quick start](docs/guide/flow-assistant-quick-start.md).
 
 ## From a prompt to a running pipeline
 
@@ -52,9 +53,9 @@ The recording joins 80 synthetic orders to customers and products, learns shippi
 
 **What it can propose.** File inputs from your project's datasets and file outputs. Cleaning, joins and concatenation, group by, pivot, unpivot and window steps. Data-quality assertions and the eight chart nodes. Machine learning: split, scaling, encoding, feature selection, classifiers and regressors, training, clustering, predict, evaluate, cross-validate and feature importance. It can also **Diagnose** a failed run and propose a repair, and answer questions from the bundled guides with a source link.
 
-**What it cannot do.** It does not write Python Transform nodes, SQL or cloud-storage connectors, plugin nodes or forecasting models, and it cannot change data connections, credentials or file paths. Add those in the editor. A request it cannot meet ends with an explanation instead of a proposal. Complete flows need a model with tool calling, which covers the listed OpenAI, Anthropic and DeepSeek models. The listed OpenCode models have no tool calling and handle only a few guided plans.
+**What it cannot do.** It does not write Python Transform nodes, SQL or cloud-storage connectors, plugin nodes or forecasting models, and it cannot change data connections, credentials or file paths. Add those in the editor. A request it cannot meet ends with an explanation instead of a proposal. Complete flows need a model with tool calling, which covers the listed OpenAI, Anthropic, DeepSeek, Google Gemini and AWS Bedrock models. The listed OpenCode Console models use guided plans in Ciaren.
 
-**Your key, your provider.** Add an API key under **Connections → Assistant API keys** for OpenAI, Anthropic, DeepSeek or OpenCode Console. Ciaren stores it in the OS keychain (`ciaren[keyring]`). By default the provider receives your request text, node types, wiring, column types and profile counts (rows, nulls, distinct values). Dataset rows are never sent, and column names are shared only when you opt in for a request. The provider can bill you for calls. Details are in the [assistant guide](docs/guide/flow-assistant.md).
+**Your key, your provider.** Add an API key under **Connections → Assistant API keys** for OpenAI, Anthropic, DeepSeek, OpenCode Console, Google Gemini or AWS Bedrock (US). Ciaren stores it in the OS keychain. By default the provider receives your request text, node types, wiring, column types and profile counts (rows, nulls, distinct values). Dataset rows are never sent, and column names are shared only when you opt in for a request. The provider can bill you for calls. Details are in the [assistant guide](docs/guide/flow-assistant.md).
 
 Start with the [AI quick start](docs/guide/flow-assistant-quick-start.md), browse [20 tested prompts and the flows they built](docs/guide/flow-assistant-examples.md), or read an assistant-built [Join diagnosis and reversal](docs/guide/flow-assistant.md#walkthrough-recover-a-missing-order). To drive Ciaren from your own agent, try the [read-only SDK example](docs/guide/external-agent.md).
 
@@ -87,8 +88,8 @@ editor, so there is no separate frontend package.
 
 | Route | Gets you | Assistant key |
 | --- | --- | --- |
-| `pip install "ciaren[keyring]"` | Release 0.4.0 | Saved on the Connections page |
-| GitHub Codespaces | Release 0.4.0 from PyPI | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
+| `pip install ciaren` | Latest PyPI release | Saved on the Connections page |
+| GitHub Codespaces | Latest PyPI release | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Docker from a checkout | The checked-out source | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Source checkout (below) | The current source | Saved on the Connections page |
 
@@ -96,12 +97,9 @@ editor, so there is no separate frontend package.
 
 ```bash
 python -m pip install --upgrade pip
-python -m pip install "ciaren[keyring]"
+python -m pip install ciaren
 ciaren serve
 ```
-
-The `keyring` extra lets Ciaren keep an assistant API key in the OS keychain;
-leave it out if you only build flows by hand.
 
 Open `http://localhost:8055`, then open **Projects -> Demo**. The first start
 seeds sample datasets and working example flows, so you can preview, run, and
@@ -110,7 +108,7 @@ export something real before uploading your own data.
 For repeatable evaluation, pin the release version:
 
 ```bash
-python -m pip install "ciaren==0.4.0"
+python -m pip install "ciaren==0.5.0"
 ```
 
 ### Try Ciaren in your browser
@@ -135,8 +133,7 @@ page. See [Deployment and credentials](docs/guide/flow-assistant.md#deployment-a
 ### Run From Source
 
 Use this path to run unreleased changes or to contribute to the backend,
-frontend, docs, or plugin SDK. The `[keyring]` extra lets you save an assistant
-provider key on the Connections page.
+frontend, docs, or plugin SDK.
 
 Requirements: Python 3.12+, Git, and Node.js 22.22.2+ (22.x), 24.15.0+ (24.x), or 26+.
 CI checks each supported minimum and the current Node 22 release.
@@ -148,7 +145,7 @@ cd Ciaren/backend
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 
-pip install -e ".[keyring]"
+pip install -e .
 ciaren serve
 ```
 
@@ -182,8 +179,8 @@ and Swagger docs stay on `http://localhost:8055`.
 
 ## Exported Code Is the Escape Hatch
 
-Every flow exports to a standalone Python script — pandas, eager Polars, or
-lazy Polars — so the visual pipeline never traps your logic.
+Every flow exports to a standalone Python script (pandas, eager Polars, or
+lazy Polars), so the visual pipeline never traps your logic.
 
 [Watch a CSV and SQL workflow export to Polars](docs/public/screenshots/hero-ml-pipeline.gif).
 
@@ -208,7 +205,7 @@ from visual exploration into normal Python projects.
 | --- | --- |
 | **Jupyter notebooks or pandas scripts** | The same dataframe code, but built as a repeatable, previewable, schedulable flow. |
 | **Visual ETL / data-prep tools** (for example KNIME, Alteryx, Orange) | A drag-and-drop canvas whose output is plain pandas or Polars Python, not a proprietary workflow format. |
-| **Airflow, dbt, or Spark** | A lightweight, single-machine option for small and medium datasets — no cluster or warehouse to set up. Ciaren does not replace these tools at scale. |
+| **Airflow, dbt, or Spark** | A lightweight, single-machine option for small and medium datasets, with no cluster or warehouse to set up. Ciaren does not replace these tools at scale. |
 
 Read the full [comparison with notebooks, orchestrators, and visual ETL tools](https://ciaren.com/docs/latest/guide/comparison).
 
@@ -281,14 +278,13 @@ Install extras only when you need specific drivers or optional model families:
 python -m pip install "ciaren[postgres]"
 python -m pip install "ciaren[s3]"
 python -m pip install "ciaren[ml]"        # XGBoost and LightGBM choices
-python -m pip install "ciaren[keyring]"   # recommended: store connection secrets in the OS keychain
 python -m pip install "ciaren[signing]"   # plugin signing support
 ```
 
-On a desktop install, `ciaren[keyring]` is the **recommended** way to hold
+On a desktop install, the OS keychain is the **recommended** way to hold
 database and API secrets and the assistant's provider keys: the connection form
-(and the `ciaren secret set` command) stores the value in your OS keychain — Windows Credential Manager,
-macOS Keychain, or Secret Service on Linux — and the connection keeps only a
+(and the `ciaren secret set` command) stores the value in your OS keychain (Windows Credential Manager,
+macOS Keychain, or Secret Service on Linux), and the connection keeps only a
 `keyring:NAME` reference. Ciaren never writes the secret to its database.
 Without the extra, connections still work with environment-variable
 (`env:`/`PG_PASSWORD`) or secret-file (`file:/run/secrets/...`) references.
@@ -310,7 +306,7 @@ SDK-focused issue or discussion.
 Start with [CONTRIBUTING.md](CONTRIBUTING.md), then pick a
 [good first issue](https://github.com/ciaren-labs/Ciaren/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 or a [help wanted](https://github.com/ciaren-labs/Ciaren/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
-issue — each one lists the files to touch and the acceptance criteria. Questions and ideas can go to
+issue; each one lists the files to touch and the acceptance criteria. Questions and ideas can go to
 [GitHub Discussions](https://github.com/ciaren-labs/Ciaren/discussions), and
 reproducible bugs or focused feature requests can go to
 [GitHub Issues](https://github.com/ciaren-labs/Ciaren/issues).
@@ -334,11 +330,11 @@ Please report vulnerabilities using the process in [SECURITY.md](SECURITY.md).
 - **Future cloud or hosted services:** not necessarily covered by this open
   source repository license.
 
-In plain language: using Ciaren — locally or self-hosted inside your
-organization — does not obligate you to open-source anything, your flows and
+In plain language: using Ciaren (locally or self-hosted inside your
+organization) does not obligate you to open-source anything, your flows and
 exported Python are yours, and the Apache-2.0 SDK means plugin authors choose
 their own license. And a standing commitment: **capabilities that ship in the
-open core stay in the open core** — commercial offerings, if they ever exist,
+open core stay in the open core**: commercial offerings, if they ever exist,
 add on top rather than carving features out.
 
 See [LICENSE](LICENSE), [NOTICE](NOTICE), and [LICENSES/](LICENSES/) for the
@@ -358,14 +354,25 @@ file):
   title   = {Ciaren},
   url     = {https://github.com/ciaren-labs/Ciaren},
   license = {AGPL-3.0-only},
-  version = {0.4.0},
-  date    = {2026-11-28}
+  version = {0.5.0},
+  date    = {2026-11-29}
 }
 ```
 
+## Related Projects
+
+Other open-source projects by the same author:
+
+- [scikit-link](https://github.com/rodrigo-arenas/scikit-link): machine learning on
+  multiple related tables with the scikit-learn API.
+- [Sklearn-genetic-opt](https://github.com/rodrigo-arenas/Sklearn-genetic-opt):
+  hyperparameter tuning and feature selection for scikit-learn.
+- [pyworkforce](https://github.com/rodrigo-arenas/pyworkforce): queuing,
+  scheduling, rostering and optimization tools for workforce management.
+
 ## Project Status
 
-- Latest release: `0.4.0` (first public release was `0.1.0`) — see the
+- Latest release: `0.5.0` (first public release was `0.1.0`); see the
   [CHANGELOG](CHANGELOG.md) for what's included and for breaking changes.
 - Pin a version in production and read the changelog before upgrading.
 

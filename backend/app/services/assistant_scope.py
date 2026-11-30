@@ -16,7 +16,7 @@ from app.db.models.flow import Flow
 from app.db.models.run import FlowRun
 from app.ml.availability import ml_extension_ready
 from app.schemas.assistant import Reason, Reply, Suggestion, Turn
-from app.services import assistant_join, assistant_provider
+from app.services import assistant_diagnosis, assistant_join, assistant_provider
 from app.services.assistant_graph import INPUTS, MAX_EDGES, MAX_NODES, SAFE, STEPS, Graph, inspect
 from app.services.assistant_policy import POLICY
 
@@ -83,25 +83,12 @@ def projection(graph: Graph) -> str:
 
 @dataclass
 class Route:
-    kind: Literal["docs", "training", "join", "structure", "plan", "tools"]
+    kind: Literal["docs", "training", "join", "structure", "plan", "tools", "fix"]
     base: Graph = field(default_factory=dict)
     nodes: list[Graph] = field(default_factory=list)
     edges: list[Graph] = field(default_factory=list)
     failure: str = ""
-
-
-def failure_category(raw: str | None) -> str:
-    if not raw:
-        return "No failed run recorded."
-    for terms, category in (
-        (("column", "keyerror"), "A column reference failed. Check transformation columns against the input schema."),
-        (("connect", "cycle", "handle"), "A connection failed validation. Inspect the input and output handles."),
-        (("dataset", "file"), "An input was unavailable. Check the selected dataset and version."),
-        (("type", "cast", "numeric"), "A type conversion failed. Check column types and transformation settings."),
-    ):
-        if any(t in raw.lower() for t in terms):
-            return category
-    return "The last failed run reported an unclassified error. Review its details locally."
+    diagnosis: assistant_diagnosis.Diagnosis | None = None
 
 
 def unsupported(reason: Reason, message: str, *suggestions: Suggestion, supported: list[str] | None = None) -> Reply:
@@ -126,6 +113,17 @@ def tool_calling(provider: Provider) -> bool:
 def _needs_tools(question: str, nodes: list[Graph]) -> bool:
     """A canvas with nodes the assistant may edit but the fallbacks cannot, or such a request."""
     return any(n["type"] not in SAFE and n["type"] in POLICY for n in nodes) or bool(_TOOL_ONLY.search(question))
+
+
+async def _latest_failure(db: AsyncSession, flow: Flow, nodes: list[Graph]) -> assistant_diagnosis.Diagnosis | None:
+    """The diagnosis of the flow's latest failed run, or None when no run failed."""
+    run = await db.scalar(
+        select(FlowRun)
+        .where(FlowRun.flow_id == flow.id, FlowRun.status == "failed")
+        .order_by(FlowRun.created_at.desc())
+        .limit(1)
+    )
+    return None if run is None else await assistant_diagnosis.diagnose(db, flow.project_id, run, nodes)
 
 
 async def preflight(db: AsyncSession, flow: Flow, body: Turn) -> Route | Reply:
@@ -157,22 +155,24 @@ async def preflight(db: AsyncSession, flow: Flow, body: Turn) -> Route | Reply:
             EDIT,
         )
     nodes, edges = inspect(base)
-    failure = ""
+    route = Route("plan", base, nodes, edges)
     if body.mode == "diagnose":
-        error = await db.scalar(
-            select(FlowRun.error_message)
-            .where(FlowRun.flow_id == flow.id, FlowRun.status == "failed")
-            .order_by(FlowRun.created_at.desc())
-            .limit(1)
-        )
-        if error is None:
+        diagnosis = await _latest_failure(db, flow, nodes)
+        if diagnosis is None:
             return unsupported(
                 "no_failed_run",
                 "Diagnose explains the latest failed run, and this flow has none.",
                 Suggestion(label="Switch to Build", action="switch_mode", target="build"),
             )
-        failure = failure_category(error)
-    route = Route("plan", base, nodes, edges, failure)
+        route.diagnosis, route.failure = diagnosis, diagnosis.summary
+    elif body.mode == "build" and body.training is None and body.question.endswith(assistant_diagnosis.FIX_TAIL):
+        # The request a Diagnose fix sends is served from that diagnosis, without a model.
+        diagnosis = await _latest_failure(db, flow, nodes)
+        fix = diagnosis.fix() if diagnosis else None
+        node = next((n for n in nodes if diagnosis and n["id"] == diagnosis.node_id), None)
+        if fix is not None and fix.target == body.question and node and diagnosis and diagnosis.column_fix(node):
+            route.kind, route.diagnosis = "fix", diagnosis
+            return route
     if body.training is not None:
         if not ml_extension_ready():
             return unsupported(

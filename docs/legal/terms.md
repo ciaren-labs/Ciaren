@@ -6,7 +6,7 @@ search: legal terms of use disclaimer warranty liability license
 
 # Terms of Use
 
-Last updated: **November 28, 2026**
+Last updated: **November 29, 2026**
 
 These terms cover your use of this website (the Ciaren documentation site) and
 restate, in plain language, the legal terms under which the Ciaren software is
@@ -49,26 +49,27 @@ availability, data integrity, or fitness for production use**. In particular:
 - There is no encryption at rest and no authentication by default; the
   supported deployment model is local-first or behind access controls **you**
   operate.
-- The optional flow assistant sends your request text and a limited description
-  of your flow to the AI provider whose key you configure. That provider's terms,
-  retention and charges apply, and its output can be wrong, so review every
-  proposal before you save it.
+- The optional flow assistant uses an AI provider and API key you choose;
+  Ciaren does not supply, resell or pay for a language model. It sends your
+  request text and a limited description of your flow to that provider.
+  That provider's terms, retention and charges apply, and its output can be
+  wrong, so review every proposal before you save it.
 - APIs, file formats, and generated code may change between releases without
   notice.
 
 You are responsible for reviewing, testing, and securing any deployment of
 Ciaren, for the pipelines you build with it, and for the data you process
-through it. Nothing on this site — including documentation, examples, and
-security pages — is a certification, guarantee, or professional advice of any
+through it. Nothing on this site (including documentation, examples, and
+security pages) is a certification, guarantee, or professional advice of any
 kind.
 
 ## Limitation of liability
 
 To the maximum extent permitted by applicable law, the authors, maintainers,
 and contributors of Ciaren shall not be liable for any claim, damages, or other
-liability — including any direct, indirect, incidental, special, exemplary, or
-consequential damages, loss of data, loss of profits, or business interruption
-— arising from the use of this website or the software, even if advised of the
+liability (including any direct, indirect, incidental, special, exemplary, or
+consequential damages, loss of data, loss of profits, or business interruption)
+arising from the use of this website or the software, even if advised of the
 possibility of such damage.
 
 ## Website content

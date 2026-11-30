@@ -8,6 +8,7 @@ import io
 from typing import Any
 
 import pandas as pd
+import pytest
 from httpx import AsyncClient
 
 from app.services.execution_service import compute_node_drift
@@ -47,8 +48,8 @@ async def _create_flow(client: AsyncClient, graph: dict) -> dict:
 def _graph(dataset_id: str) -> dict:
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "out1"},
@@ -59,9 +60,9 @@ def _graph(dataset_id: str) -> dict:
 def _graph_with_drop(dataset_id: str) -> dict:
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "drop"},
@@ -238,3 +239,13 @@ def test_compute_drift_missing_rows_stays_silent() -> None:
     prev = [{"node_id": "a", "label": "a", "rows": None, "columns": ["x"]}]
     cur = [{"node_id": "a", "label": "a", "rows": None, "columns": ["x"]}]
     assert compute_node_drift(cur, prev) is None
+
+
+@pytest.mark.parametrize("status", ["skipped", "failed"])
+def test_compute_drift_ignores_nodes_that_did_not_run(status: str) -> None:
+    # A node that a failed run never reached has no columns or rows; comparing
+    # it would report every column as added.
+    prev = [{"node_id": "a", "label": "a", "status": status, "rows": None, "columns": []}]
+    cur = [{**_result("a", 5, ["x", "y"]), "status": "success"}]
+    assert compute_node_drift(cur, prev) is None
+    assert compute_node_drift(prev, cur) is None

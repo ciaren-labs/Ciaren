@@ -7,14 +7,14 @@ here reaches the network.
 import asyncio
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from pydantic import BaseModel, SecretStr
 
 from app.api.routes import assistant as assistant_route
 from app.core.assistant_profiles import PROFILES, supports_tools
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.exceptions import ValidationError
 from app.services import assistant_provider as provider_mod
 from app.services.assistant_provider import BudgetExhausted, ProviderNoTools, ToolCall, Usage
@@ -90,9 +90,13 @@ def _wire(monkeypatch, *replies: Any, status: int = 200) -> Wire:
     return wire
 
 
-@pytest.mark.parametrize("provider", ["openai", "anthropic", "deepseek"])
-async def test_tool_step_round_trip(provider, settings, monkeypatch):
+@pytest.mark.parametrize(
+    ("provider", "model"),
+    [(name, model) for name in ("openai", "anthropic", "deepseek") for model in PROFILES[name].tools],
+)
+async def test_tool_step_round_trip(provider, model, settings, monkeypatch):
     _use(settings, monkeypatch, provider, PROFILES[provider].efforts[0])
+    monkeypatch.setattr(settings, f"ASSISTANT_{provider.upper()}_MODEL", model)
     fixture = FIXTURES[provider]
     wire = _wire(monkeypatch, fixture["tool"], fixture["final"])
     messages: list[dict[str, Any]] = [{"role": "user", "content": "Limit rows"}]
@@ -110,8 +114,18 @@ async def test_tool_step_round_trip(provider, settings, monkeypatch):
         final = await provider_mod.step(provider, "system rules", messages, TOOLS, budget)
 
     assert final.text == "Added a limit step." and final.tool_calls == []
-    assert first.usage == Usage(120, 30) and budget.usage == {"calls": 2, "input_tokens": 320, "output_tokens": 42}
+    # Cache reads and reasoning are reported as parts of the input and output totals.
+    cached, reasoning = {"openai": (40, 10), "anthropic": (20, 0), "deepseek": (64, 8)}[provider]
+    assert first.usage == Usage(120, 30, cached, reasoning)
+    assert budget.usage == {
+        "calls": 2,
+        "input_tokens": 320,
+        "output_tokens": 42,
+        "cached_input_tokens": cached,
+        "reasoning_tokens": reasoning,
+    }
     tool_body, follow_up = wire.bodies
+    assert tool_body["model"] == follow_up["model"] == model
     assert "response_format" not in tool_body and KEY not in json.dumps(wire.bodies)
     ids = [c.id for c in first.tool_calls]
     if provider == "openai":
@@ -122,6 +136,7 @@ async def test_tool_step_round_trip(provider, settings, monkeypatch):
         assert [i["call_id"] for i in follow_up["input"] if i.get("type") == "function_call_output"] == ids
     elif provider == "anthropic":
         assert tool_body["tools"][0]["input_schema"] == TOOLS[0]["parameters"] and tool_body["system"] == "system rules"
+        assert tool_body["cache_control"] == follow_up["cache_control"] == {"type": "ephemeral"}
         assistant, results = follow_up["messages"][1:]
         assert assistant["content"][0] == {
             "type": "thinking",
@@ -136,10 +151,12 @@ async def test_tool_step_round_trip(provider, settings, monkeypatch):
         assert [m["tool_call_id"] for m in follow_up["messages"][3:]] == ids
 
 
-async def test_opencode_tools_stay_off_until_verified(settings, monkeypatch):
+@pytest.mark.parametrize("model", (*PROFILES["opencode"].models, *PROFILES["opencode"].legacy))
+async def test_opencode_tools_stay_off_until_verified(model, settings, monkeypatch):
     _use(settings, monkeypatch, "opencode")
+    monkeypatch.setattr(settings, "ASSISTANT_OPENCODE_MODEL", model)
     wire = _wire(monkeypatch)
-    assert not supports_tools("opencode", settings.ASSISTANT_OPENCODE_MODEL)
+    assert not supports_tools("opencode", model)
     assert supports_tools("deepseek", settings.ASSISTANT_DEEPSEEK_MODEL)
     async with provider_mod.turn_budget() as budget:
         with pytest.raises(ProviderNoTools) as refused:
@@ -215,6 +232,24 @@ async def test_token_budget_refuses_new_turns(settings, monkeypatch):
         provider_mod.reserve()
     monkeypatch.setattr(settings, "ASSISTANT_TOKENS_PER_HOUR", 500)
     assert provider_mod.reserve().calls == provider_mod.MAX_CALLS
+
+
+async def test_structured_answers_report_usage_and_spend_the_token_budget(settings, monkeypatch):
+    _use(settings, monkeypatch, "deepseek")
+    usage = {"prompt_tokens": 300, "completion_tokens": 20, "prompt_cache_hit_tokens": 250}
+    _wire(monkeypatch, {"choices": [{"finish_reason": "stop", "message": {"content": "{}"}}], "usage": usage})
+    monkeypatch.setattr(settings, "ASSISTANT_TOKENS_PER_HOUR", 300)
+    spent: list[provider_mod.Usage] = []
+    assert await provider_mod.complete("deepseek", "Return JSON.", {}, spent) == {}
+    assert provider_mod.usage_of(spent) == {
+        "calls": 1,
+        "input_tokens": 300,
+        "output_tokens": 20,
+        "cached_input_tokens": 250,
+        "reasoning_tokens": 0,
+    }
+    with pytest.raises(BudgetExhausted):
+        provider_mod.reserve()
 
 
 # The key spelled with JSON escapes survives the envelope check and only
@@ -294,3 +329,57 @@ async def test_concurrent_turn_cap(client, settings, monkeypatch):
     assert refused.status_code == 400 and "Another assistant turn" in refused.json()["detail"]
     assert [r.status_code for r in await asyncio.gather(*running)] == [200] * 8
     assert not assistant_route._active
+
+
+@pytest.mark.parametrize("provider", PROFILES)
+def test_catalog_matches_server_configuration(provider):
+    from app.services.assistant_key_service import providers
+
+    spec = PROFILES[provider]
+    field = Settings.model_fields[f"ASSISTANT_{provider.upper()}_MODEL"]
+    assert set(get_args(field.annotation)) == set(spec.models) | set(spec.legacy)
+    assert field.default in (*spec.models, *spec.legacy)
+    published = next(item for item in providers() if item.id == provider)
+    assert published.models == list(spec.models)
+    assert set(published.models).isdisjoint(spec.legacy)
+
+
+@pytest.mark.parametrize(
+    ("provider", "model", "url", "reply"),
+    [
+        (
+            "gemini",
+            "gemini-4-hydrogen",
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+            {"candidates": [{"finishReason": "STOP", "content": {"role": "model", "parts": [{"text": "{}"}]}}]},
+        ),
+        (
+            "bedrock",
+            "us.amazon.nova-2-lite-v1:0",
+            "https://bedrock-runtime.us-east-1.amazonaws.com/model/us.amazon.nova-2-lite-v1%3A0/converse",
+            {"stopReason": "end_turn", "output": {"message": {"role": "assistant", "content": [{"text": "{}"}]}}},
+        ),
+    ],
+)
+async def test_new_provider_uses_only_its_fixed_endpoint_and_header(provider, model, url, reply, settings, monkeypatch):
+    _use(settings, monkeypatch, provider)
+    wire = _wire(monkeypatch, reply)
+    post = wire.session.post
+
+    def checked(session, destination, *, json, headers, allow_redirects):
+        assert destination == url and KEY not in destination
+        assert headers == ({"x-goog-api-key": KEY} if provider == "gemini" else {"Authorization": f"Bearer {KEY}"})
+        assert "model" not in json and KEY not in repr(json)
+        return post(session, destination, json=json, headers=headers, allow_redirects=allow_redirects)
+
+    monkeypatch.setattr(wire.session, "post", checked)
+    assert provider_mod.profile(provider) == (model, "default")
+    assert await provider_mod.complete(provider, "Return JSON.", {"question": "example"}) == {}
+    assert len(wire.bodies) == 1
+
+
+@pytest.mark.parametrize("provider", ["gemini", "bedrock"])
+@pytest.mark.parametrize("model", ["https://arbitrary.example/model", "models/another", "x%2Fother", "..", "a?b"])
+def test_typed_model_cannot_change_destination(provider, model):
+    with pytest.raises(ValidationError, match="Unsupported assistant model"):
+        provider_mod._destination(provider, model)

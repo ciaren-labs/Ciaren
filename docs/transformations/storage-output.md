@@ -4,12 +4,12 @@ search: storage output s3 gcs azure blob local folder write file bucket object c
 description: Write Ciaren results through storage connections and understand exported script markers. Compare pandas and Polars examples and runtime write behavior.
 ---
 
-# Storage output — `storageOutput`
+# Storage output: `storageOutput`
 
 Write the result of a flow to a cloud object store (AWS S3, Google Cloud
 Storage, Azure Blob Storage) or a local folder via a reusable
 [Storage Connection](/guide/connections). The result is serialized and uploaded
-after the rest of the flow succeeds — a write failure marks the run failed.
+after the rest of the flow succeeds; a write failure marks the run failed.
 
 ::: tip Flow assistant
 The [flow assistant](/guide/flow-assistant) never adds or edits Storage Output nodes, connections, credentials or file paths. Add and configure it in the editor.
@@ -75,7 +75,7 @@ df_source = pl.read_csv('source.csv')
 ## Tips & common mistakes
 
 - **Parquet is the default format** and the best choice for downstream data
-  pipelines — it preserves types and compresses well. Use `csv` if the
+  pipelines: it preserves types and compresses well. Use `csv` if the
   destination requires it.
 - **`overwrite` replaces the object silently.** Set `if_exists: error` to abort
   rather than overwrite an existing file, which is useful in append-style
@@ -86,6 +86,6 @@ df_source = pl.read_csv('source.csv')
 
 ## See also
 
-- [Storage input](./storage-input.md) — read from the same bucket in the same or another flow
-- [Database Connections](/guide/connections) — create and manage storage connections
-- [File output](./file-output.md) — download the result as a local file instead
+- [Storage input](./storage-input.md): read from the same bucket in the same or another flow
+- [Database Connections](/guide/connections): create and manage storage connections
+- [File output](./file-output.md): download the result as a local file instead

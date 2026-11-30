@@ -212,7 +212,7 @@ describe("save secret to OS keychain", () => {
       data: {
         available: false,
         backend: null,
-        detail: "Install the OS keychain support with: pip install ciaren[keyring]",
+        detail: "Install the OS keychain support with: pip install keyring",
       },
     } as any);
     openDialog();

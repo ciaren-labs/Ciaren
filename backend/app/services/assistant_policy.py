@@ -10,7 +10,7 @@ from app.plugins.builtin import CORE_PROVIDER, ML_PROVIDER
 
 Tier = Literal["allow", "review"]
 
-_INPUTS = ("fileInput", "csvInput", "excelInput", "parquetInput", "jsonInput", "textInput")
+_INPUTS = ("fileInput",)
 _CORE = (
     *_INPUTS,
     "fileOutput",
@@ -94,15 +94,9 @@ DENIED = (
     "storageInput",
     "sqlOutput",
     "storageOutput",
-    "csvOutput",
-    "excelOutput",
-    "parquetOutput",
     "mlTrainForecaster",
 )
 INPUTS = frozenset(_INPUTS)
-#: Format-specific inputs kept for existing flows. The assistant adds ``fileInput`` instead,
-#: so they are hidden from its catalog and refused for new nodes.
-LEGACY_INPUTS = INPUTS - {"fileInput"}
 TERMINAL = frozenset({"fileOutput", *(t for t in _CORE if t.startswith("chart"))})
 
 

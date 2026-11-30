@@ -75,15 +75,62 @@ export interface Suggestion {
     | "enable_ml"
     | "manual_edit"
     | "share_names"
-    | "retry";
+    | "retry"
+    | "build_request";
+  /** The mode for `switch_mode`, a docs URL for `open_docs`, the request text for `build_request`. */
   target?: string;
 }
+/** The latest failed run, explained on the server with the names the user sees. */
+export interface Diagnosis {
+  kind: string;
+  summary: string;
+  next_step: string;
+  /** Present when the failing node is still on the canvas. */
+  node_id?: string;
+  node_label?: string;
+  node_type?: string;
+  missing_column?: string;
+  /** The failing node's input columns in that run. */
+  columns?: string[];
+  closest_column?: string;
+  /** A fixed check the model picked. */
+  advice?: string;
+}
+/** Provider calls and tokens one turn spent; cached and reasoning tokens are parts of the totals. */
+export interface Usage {
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cached_input_tokens?: number;
+  reasoning_tokens?: number;
+}
+
+/** Sums usage across turns, e.g. for a conversation total. */
+export function totalUsage(usages: (Usage | undefined)[]): Usage {
+  const total: Required<Usage> = {
+    calls: 0,
+    input_tokens: 0,
+    output_tokens: 0,
+    cached_input_tokens: 0,
+    reasoning_tokens: 0,
+  };
+  for (const u of usages) {
+    if (!u) continue;
+    total.calls += u.calls;
+    total.input_tokens += u.input_tokens;
+    total.output_tokens += u.output_tokens;
+    total.cached_input_tokens += u.cached_input_tokens ?? 0;
+    total.reasoning_tokens += u.reasoning_tokens ?? 0;
+  }
+  return total;
+}
+
 export interface Reply {
   message: string;
   citation?: { title: string; url: string };
   proposal?: string;
   delta?: Delta;
-  usage?: { calls: number; input_tokens: number; output_tokens: number };
+  usage?: Usage;
   steps?: { tool: string; ok: boolean }[];
   /** Seconds until the server forgets the proposal token. */
   expires_in?: number;
@@ -96,6 +143,7 @@ export interface Reply {
   /** For `needs_choice`: the question as the model wrote it, sent back with the pick. */
   ask?: string;
   choices?: Choice[];
+  diagnosis?: Diagnosis;
 }
 /** An option of a `needs_choice` reply: shown by `label`, sent back as `reply`. */
 export interface Choice {

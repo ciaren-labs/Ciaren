@@ -89,7 +89,7 @@ async def test_reconcile_keeps_missed_slot_with_catch_up(engine: AsyncEngine) ->
 
 
 _MISSING_INPUT_GRAPH = {
-    "nodes": [{"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "missing"}}}],
+    "nodes": [{"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "missing"}}}],
     "edges": [],
 }
 
@@ -403,9 +403,9 @@ async def _flow_with_data(client: AsyncClient) -> str:
     ).json()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "drop"},

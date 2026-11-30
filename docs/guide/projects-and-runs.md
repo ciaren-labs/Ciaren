@@ -13,7 +13,7 @@ happened when a flow ran.
 
 ## Projects
 
-![Projects page — card grid showing Default and Demo workspaces with dataset and flow counts](/screenshots/projects.png)
+![Projects page: card grid showing Default and Demo workspaces with dataset and flow counts](/screenshots/projects.png)
 
 A **project** is a lightweight workspace that groups related datasets and flows.
 
@@ -35,7 +35,7 @@ You can scope dataset and flow listings to a project with `?project_id=...`.
 
 ## Datasets
 
-![Dataset detail dialog — Preview tab showing column data, with Profile / Versions / Used by tabs](/screenshots/dataset-detail.png)
+![Dataset detail dialog: Preview tab showing column data, with Profile / Versions / Used by tabs](/screenshots/dataset-detail.png)
 
 Upload CSV, TSV, Excel, Parquet, JSON/JSONL, or text files on the **Datasets**
 page. Ciaren infers a column schema and stores a small sample for previews.
@@ -46,7 +46,7 @@ curl -F "file=@sales.csv" "http://localhost:8055/api/datasets/upload?project_id=
 
 The **Profile** tab shows per-column statistics computed at upload time:
 
-![Dataset Profile tab — per-column null counts, distinct values, type badges, and numeric ranges](/screenshots/dataset-profile.png)
+![Dataset Profile tab: per-column null counts, distinct values, type badges, and numeric ranges](/screenshots/dataset-profile.png)
 
 ### Dataset versioning
 
@@ -54,8 +54,8 @@ Datasets are **immutable and versioned**. Re-uploading a file under the same nam
 appends a **new version** rather than overwriting the old one.
 
 - An input node pins a dataset (optionally a specific `dataset_version`).
-- A run records the **resolved versions** it used, so re-running — or a scheduled
-  run weeks later — reads exactly the same data and stays reproducible.
+- A run records the **resolved versions** it used, so re-running (or a scheduled
+  run weeks later) reads exactly the same data and stays reproducible.
 - `GET /api/datasets/{id}/versions` lists versions newest-first;
   `GET /api/datasets/{id}/schema` and `.../sample` accept an optional `?version=`.
 
@@ -70,7 +70,7 @@ what a file feeds into before changing or removing it.
 
 ## Runs
 
-![Runs list — all executions with status badges, engine, trigger, and timestamps](/screenshots/runs.png)
+![Runs list: all executions with status badges, engine, trigger, and timestamps](/screenshots/runs.png)
 
 Every execution creates a **run** with its status, timestamps, logs, the engine
 used, and the resolved dataset versions. Browse them on the **Runs** page.
@@ -88,18 +88,18 @@ curl http://localhost:8055/api/runs/{run_id}
 
 ### Run detail & per-node results
 
-![Run detail — read-only DAG with per-node status, row counts, and a summary sidebar](/screenshots/run-detail.png)
+![Run detail: read-only DAG with per-node status, row counts, and a summary sidebar](/screenshots/run-detail.png)
 
 Opening a run (`/runs/:runId`) shows the flow as a read-only DAG. For each node
 it reports:
 
-- **status** — `success`, `failed`, or `skipped`,
+- **status**: `success`, `failed`, or `skipped`,
 - **rows** and **columns** of that node's output,
 - a small **sample** of the data, and
-- **`duration_ms`** — wall-clock time for the node, so you can find the slow step.
+- **`duration_ms`**: wall-clock time for the node, so you can find the slow step.
 
 Selecting a [chart node](/transformations/charts) additionally shows the chart
-it computed over the full run data, with an **Export PNG** button — the chart is
+it computed over the full run data, with an **Export PNG** button. The chart is
 stored with the run, so it renders instantly on every visit.
 
 If a node fails, its error is captured and downstream nodes are marked `skipped`.
@@ -123,6 +123,6 @@ manual runs apart from scheduled ones. See [Scheduling](/guide/scheduling).
 
 ## See also
 
-- [Interface Tour](/guide/interface) — where these pages live
-- [Engines](/guide/engines) — what the recorded engine means
-- [REST API](/api/rest-api) — projects, datasets, and runs endpoints
+- [Interface Tour](/guide/interface): where these pages live
+- [Engines](/guide/engines): what the recorded engine means
+- [REST API](/api/rest-api): projects, datasets, and runs endpoints

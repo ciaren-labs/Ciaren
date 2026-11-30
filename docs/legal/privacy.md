@@ -17,7 +17,7 @@ aggregate analytics.
 
 Ciaren is **local-first**. The application:
 
-- runs entirely on your machine — there is no Ciaren-hosted backend it needs to
+- runs entirely on your machine; there is no Ciaren-hosted backend it needs to
   talk to;
 - sends **no telemetry, usage statistics, or crash reports** to us or anyone
   else;
@@ -31,11 +31,11 @@ configure; that traffic goes directly from your machine to those services under
 their own terms, and never through us.
 
 The optional **flow assistant** works the same way. It is off until you add your
-own API key for an AI provider (OpenAI, Anthropic, DeepSeek or OpenCode). Once it
+own API key for an AI provider (OpenAI, Anthropic, DeepSeek, OpenCode Console, Google Gemini or AWS Bedrock). Once it
 is on, the text of each request and a limited description of the flow go from
 your machine straight to that provider under the provider's own terms and
 billing, never through us. Rows, files and connection details are not sent. The
-[flow assistant guide](/guide/flow-assistant#what-leaves-the-server) lists exactly
+[flow assistant guide](/guide/flow-assistant-privacy) lists exactly
 what is shared.
 
 ## This website
@@ -51,7 +51,7 @@ We do not have access to those raw logs.
 ### Analytics (opt-in only)
 
 This site uses **Google Analytics** to understand aggregate traffic (pages
-visited, referrers, approximate geography) — but **only if you say yes**. On
+visited, referrers, approximate geography), but **only if you say yes**. On
 your first visit a small banner asks for permission:
 
 - Until you accept, **no analytics script is loaded and no analytics cookies

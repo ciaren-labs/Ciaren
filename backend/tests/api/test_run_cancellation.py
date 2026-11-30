@@ -48,10 +48,10 @@ def test_is_run_active_does_not_touch_the_event() -> None:
 def _linear_graph() -> dict:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds"}}},
             {"id": "d1", "type": "dropNulls", "data": {"config": {}}},
             {"id": "d2", "type": "removeDuplicates", "data": {"config": {}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "d1"},
@@ -124,7 +124,7 @@ async def test_cancel_running_run_via_api(client: AsyncClient) -> None:
     # A pythonTransform that sleeps per node gives us a window to cancel in.
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": ds_id}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": ds_id}}},
             {
                 "id": "slow1",
                 "type": "pythonTransform",
@@ -135,7 +135,7 @@ async def test_cancel_running_run_via_api(client: AsyncClient) -> None:
                 "type": "pythonTransform",
                 "data": {"config": {"script": "import time\ntime.sleep(0.6)\nreturn df"}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "slow1"},
@@ -187,13 +187,13 @@ async def test_process_mode_cancel_refuses_when_siblings_share_the_pool(client: 
     ds_id = await _upload_csv(client, "poolguard.csv")
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": ds_id}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": ds_id}}},
             {
                 "id": "slow",
                 "type": "pythonTransform",
                 "data": {"config": {"script": "import time\ntime.sleep(0.6)\nreturn df"}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "slow"},
@@ -249,13 +249,13 @@ async def test_refused_cancel_leaves_no_cancel_mark(client: AsyncClient, monkeyp
     ds_id = await _upload_csv(client, "nopoison.csv")
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": ds_id}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": ds_id}}},
             {
                 "id": "slow",
                 "type": "pythonTransform",
                 "data": {"config": {"script": "import time\ntime.sleep(0.6)\nreturn df"}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "slow"},
@@ -304,8 +304,8 @@ async def test_cancel_finished_run_is_400(client: AsyncClient) -> None:
     ds_id = await _upload_csv(client, "quick.csv")
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": ds_id}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": ds_id}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "in", "target": "out"}],
     }
@@ -328,13 +328,13 @@ async def test_cancelled_run_does_not_notify(client: AsyncClient, monkeypatch) -
     ds_id = await _upload_csv(client, "cancelnotify.csv")
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": ds_id}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": ds_id}}},
             {
                 "id": "slow",
                 "type": "pythonTransform",
                 "data": {"config": {"script": "import time\ntime.sleep(0.6)\nreturn df"}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "slow"},

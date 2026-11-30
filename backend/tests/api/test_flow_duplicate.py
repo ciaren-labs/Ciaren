@@ -8,9 +8,9 @@ _GRAPH = {
     "engine": "polars",
     "parameters": [{"name": "keep", "type": "integer", "default": 3}],
     "nodes": [
-        {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d1"}}},
+        {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d1"}}},
         {"id": "lim", "type": "limitRows", "data": {"config": {"n": "{{ keep }}"}}},
-        {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+        {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
     ],
     "edges": [
         {"id": "e1", "source": "in", "target": "lim"},
@@ -41,7 +41,7 @@ async def test_duplicate_is_independent(client: AsyncClient) -> None:
     """Editing the copy must not touch the original's graph (deep copy)."""
     original = await _create(client, "indep")
     copy = (await client.post(f"/api/flows/{original['id']}/duplicate")).json()
-    mutated = dict(_GRAPH, nodes=[{"id": "solo", "type": "csvInput", "data": {"config": {}}}], edges=[])
+    mutated = dict(_GRAPH, nodes=[{"id": "solo", "type": "fileInput", "data": {"config": {}}}], edges=[])
     r = await client.put(f"/api/flows/{copy['id']}", json={"graph_json": mutated})
     assert r.status_code == 200, r.text
     fresh_original = (await client.get(f"/api/flows/{original['id']}")).json()

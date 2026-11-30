@@ -7,72 +7,66 @@ layout: doc
 
 # Docker
 
-Ciaren ships a multi-stage Docker image that bundles the React frontend and
-the FastAPI backend into a single container. You get one port, one volume for
-data persistence, and zero Node.js or Python tooling required on the host.
+Ciaren ships a multi-stage Docker image that bundles the React editor and the
+FastAPI backend in one container. You get one port and one volume for data, and
+you need no Python or Node.js on the host.
 
 ## Prerequisites
 
-- [Docker Desktop](https://docs.docker.com/get-started/get-docker/) 24+ (or Docker Engine
-  - Docker Compose v2)
-- No other dependencies — the image includes Python 3.13, all backend packages,
-  and the pre-built frontend
+[Docker Engine](https://docs.docker.com/get-started/get-docker/) 24 or later with
+Docker Compose v2. Docker Desktop includes both. The image already contains
+Python 3.13, the backend packages, and the built editor.
 
 ## Quick start
 
 ```bash
-# clone the repo (or download the Dockerfile + docker-compose.yml)
 git clone https://github.com/ciaren-labs/Ciaren.git
 cd Ciaren
 
-# build and start (SQLite, no extras — takes ~3 min on first build)
+# build and start (SQLite, no extras; the first build takes about 3 minutes)
 docker compose up --build
 ```
 
 Open [http://localhost:8055](http://localhost:8055).
 
-:::info First start
-On the first run the entrypoint applies any pending database migrations before
-the server starts, so the initial boot takes a few extra seconds.
-:::
+On every start, the entrypoint runs `ciaren db upgrade` before it starts the
+server, so the first boot takes a few extra seconds.
 
 ## Image layout
 
-| Path inside container | Purpose |
-| ----------------------- | --------- |
-| `/app/` | Ciaren source + virtual environment (`/app/.venv/`) |
-| `/app/app/web/` | Built React frontend (served by FastAPI at runtime) |
-| `/data/` | **Persistent volume** — SQLite DB, uploads, run outputs, MLflow |
+| Path in the container | Purpose |
+| --- | --- |
+| `/app/` | Ciaren source and its virtual environment (`/app/.venv/`) |
+| `/app/app/web/` | The built editor, served by FastAPI |
+| `/data/` | **Persistent volume**: SQLite database, uploads, run outputs, MLflow |
 
-The `/data` volume is the only path that changes at runtime. Mount it as a
-named volume (default) or a bind-mount to control where data lives on the host.
+`/data` is the only path that changes at runtime. Use a named volume (the default)
+or a bind mount to control where the data lives on the host. The container runs as
+a non-root `ciaren` user, so a bind-mounted folder must be writable by it.
 
 :::warning Keep MLflow data inside /data
-The image sets `CIAREN_MLFLOW_TRACKING_URI=/data/mlruns` by default so trained
-models and run history survive container recreation. If you override this
-variable, use an **absolute path under `/data`** (or a remote tracking server
-URI) — a relative path resolves against the container's working directory
-(`/app`), which is *not* part of the `/data` volume and is discarded the next
-time the container is recreated.
+The image sets `CIAREN_MLFLOW_TRACKING_URI=/data/mlruns`, so trained models and run
+history survive container recreation. If you override it, use an **absolute path
+under `/data`** or a remote tracking server URI. A relative path resolves against
+`/app`, which is not in the volume and is discarded when the container is
+recreated.
 :::
 
 ## Configuration
 
-Every `CIAREN_*` setting can be passed as an environment variable. The
-`docker-compose.yml` already wires the most common ones through shell variables
-with sensible defaults, so you can override without editing the file:
+Any `CIAREN_*` setting works as an environment variable. `docker-compose.yml`
+already passes the common ones through shell variables with defaults, so you can
+override them without editing the file:
 
 ```bash
-# examples — pass on the command line
 CIAREN_DEFAULT_ENGINE=pandas docker compose up
 CIAREN_MAX_UPLOAD_SIZE_MB=500 docker compose up
 CIAREN_SCHEDULER_ENABLED=false docker compose up
 ```
 
-Or create a `.env` file next to `docker-compose.yml`:
+Or put them in a `.env` file next to `docker-compose.yml` (never commit it):
 
 ```bash
-# .env  (never commit this file)
 CIAREN_MAX_UPLOAD_SIZE_MB=500
 CIAREN_DEFAULT_ENGINE=pandas
 CIAREN_EXECUTION_MODE=process
@@ -80,17 +74,28 @@ CIAREN_SCHEDULER_MAX_CONCURRENT_RUNS=3
 CIAREN_RUN_TIMEOUT_SECONDS=300
 ```
 
-See `ciaren info` (below) for the full list of resolved settings, or the
-[CLI Reference](./cli.md#environment-variables) for a description of every variable.
+Compose passes only the variables listed in `docker-compose.yml`. To set another
+one, such as `CIAREN_API_TOKEN`, add it to an override file:
+
+```yaml
+# docker-compose.override.yml
+services:
+  ciaren:
+    environment:
+      CIAREN_API_TOKEN: ${CIAREN_API_TOKEN}
+```
+
+Every variable is in the [Configuration Reference](/guide/configuration-reference).
+`docker compose exec ciaren ciaren info` prints the resolved values.
 
 ## Flow assistant in a container
 
-The [flow assistant](./flow-assistant.md) is off until a provider key is available.
-A container has no OS keychain, so the **Connections → Assistant API keys** page
-cannot save a key there. Give the server the provider settings and a mounted
+The [flow assistant](./flow-assistant.md) stays off until the server has a provider
+key. A container has no OS keychain, so the **Connections → Assistant API keys**
+page cannot save a key there. Give the server the provider settings and a mounted
 secret file instead, and keep the file outside the image and the repository.
-`docker-compose.yml` does not list the `CIAREN_ASSISTANT_*` variables, so add
-them in a `docker-compose.override.yml` next to it:
+Because `docker-compose.yml` does not list the `CIAREN_ASSISTANT_*` variables, add
+them in `docker-compose.override.yml`:
 
 ```yaml
 services:
@@ -102,79 +107,63 @@ services:
       - /srv/private/ciaren/openai:/run/ciaren-assistant-secrets/openai:ro
 ```
 
-Recreate the service with `docker compose up -d --build ciaren`. The full set of
-variables, the other providers and the data that leaves the server are in
-[Flow assistant](./flow-assistant.md#deployment-and-credentials). Set
-`CIAREN_ASSISTANT_ENABLED=false` to turn it off on the server.
+Recreate the service with `docker compose up -d --build ciaren`. The other
+providers, the full variable list, and the data that leaves the server are in
+[Run the flow assistant on a server](./flow-assistant-server.md#deployment-and-credentials).
+Set `CIAREN_ASSISTANT_ENABLED=false` to turn it off.
 
-## Optional feature extras
+## Optional extras
 
-Extras are installed at **build time** via the `EXTRAS` build argument. Pass a
-comma-separated list:
-
-scikit-learn, MLflow, and joblib ship in every image — the ML nodes work with
-no extra. `EXTRAS` only adds:
+Extras are installed at **build time** through the `EXTRAS` build argument, a
+comma-separated list. scikit-learn, MLflow, and joblib ship in every image, so the
+ML nodes work with no extra. `EXTRAS` adds:
 
 | Extra | Adds |
-| ------- | ------ |
-| `ml` | XGBoost, LightGBM — extra gradient-boosting model choices |
-| `postgres` | asyncpg + psycopg — PostgreSQL support |
-| `mysql` | pymysql — MySQL SQL-node connector support |
-| `mongo` | pymongo — MongoDB support |
-| `mssql` | pyodbc — MSSQL support *(also installs the `unixodbc` driver manager and Microsoft's `msodbcsql18` driver)* |
-| `duckdb` | duckdb — DuckDB support |
-| `snowflake` | snowflake-sqlalchemy — Snowflake support |
-| `s3` | boto3 — AWS S3 storage connections |
-| `gcs` | google-cloud-storage — Google Cloud Storage connections |
-| `azure` | azure-storage-blob — Azure Blob Storage connections |
-| `signing` | cryptography — verify plugin package signatures instead of skipping them |
-| `all-connectors` | postgres + mysql + mongo + mssql + duckdb + snowflake + s3 + gcs + azure |
-| `all` | alias for `all-connectors` (same set of packages) |
+| --- | --- |
+| `ml` | XGBoost and LightGBM model choices |
+| `postgres` | asyncpg and psycopg: PostgreSQL support |
+| `mysql` | pymysql: MySQL connector for SQL nodes |
+| `mongo` | pymongo: MongoDB support |
+| `mssql` | pyodbc: SQL Server support. Also installs `unixodbc` and Microsoft's `msodbcsql18` driver |
+| `duckdb` | duckdb: DuckDB support |
+| `snowflake` | snowflake-sqlalchemy: Snowflake support |
+| `s3` | boto3: AWS S3 storage connections |
+| `gcs` | google-cloud-storage: Google Cloud Storage connections |
+| `azure` | azure-storage-blob: Azure Blob Storage connections |
+| `signing` | cryptography: verify plugin package signatures instead of skipping them |
+| `all-connectors` | postgres, mysql, mongo, mssql, duckdb, snowflake, s3, gcs, and azure |
+| `all` | alias for `all-connectors` |
 
 ```bash
-# XGBoost + LightGBM model choices
-EXTRAS=ml docker compose build && docker compose up
-
-# PostgreSQL connector
-EXTRAS=postgres docker compose build && docker compose up
-
-# Both
-EXTRAS=ml,postgres docker compose build && docker compose up
+EXTRAS=ml docker compose build && docker compose up            # XGBoost and LightGBM
+EXTRAS=ml,postgres docker compose build && docker compose up   # plus PostgreSQL
 ```
 
+Changing `EXTRAS` requires a rebuild, because the packages are baked into the
+image.
+
 :::info mssql and the Microsoft EULA
-Building with `EXTRAS=mssql` (or `all-connectors`/`all`) pulls Microsoft's
-`msodbcsql18` package from Microsoft's own apt repository and passes
-`ACCEPT_EULA=Y` to accept the [ODBC Driver for SQL Server license
+Building with `EXTRAS=mssql` (or `all-connectors` or `all`) pulls Microsoft's
+`msodbcsql18` package from Microsoft's apt repository and passes `ACCEPT_EULA=Y`,
+which accepts the [ODBC Driver for SQL Server license
 terms](https://learn.microsoft.com/sql/connect/odbc/linux-mac/installing-the-microsoft-odbc-driver-for-sql-server)
-on your behalf during the build. Without it, `pyodbc` has a driver *manager*
-(`unixodbc`) but no actual driver, so every SQL Server connection fails with
-"Data source name not found and no default driver specified."
+on your behalf during the build. Without the driver, every SQL Server connection
+fails with "Data source name not found and no default driver specified."
 :::
 
-:::warning Rebuild required
-Changing `EXTRAS` requires a rebuild (`docker compose build`). The extra
-packages are baked into the image layer, not installed at runtime.
-:::
-
-## Changing the port
+## Change the port
 
 ```bash
 CIAREN_PORT=9000 docker compose up
 ```
 
-Or override directly:
-
-```bash
-docker run -p 9000:8055 ciaren:latest
-```
+Without Compose, publish a different host port: `docker run -p 9000:8055 ciaren:latest`.
 
 ## Data persistence
 
-By default `docker-compose.yml` uses a named Docker volume (`ciaren-data`).
-All uploads, run outputs, the SQLite database, and MLflow run data live there.
-
-To use a **bind mount** instead (easier to inspect/backup):
+`docker-compose.yml` uses a named volume, `ciaren-data`. Uploads, run outputs, the
+SQLite database, and MLflow data all live there. To use a **bind mount** instead,
+which is easier to inspect and back up:
 
 ```yaml
 # docker-compose.override.yml
@@ -184,47 +173,32 @@ services:
       - ./my-ciaren-data:/data
 ```
 
-## Using PostgreSQL
+## Use PostgreSQL
 
-1. Rebuild with the `postgres` extra:
-
-   ```bash
-   EXTRAS=postgres docker compose build
-   ```
-
-2. Set the database URL at runtime:
+1. Rebuild with the `postgres` extra: `EXTRAS=postgres docker compose build`.
+2. Set the database URL when you start the service, or add it to your `.env`:
 
    ```bash
    CIAREN_DATABASE_URL=postgresql+asyncpg://user:pass@host:5432/ciaren \
      docker compose up
    ```
 
-   Or add it to your `.env` file.
+The URL needs an **async driver**: `postgresql+asyncpg://`, `mysql+aiomysql://`, or
+`sqlite+aiosqlite://`. The `postgres` extra includes the app driver (`asyncpg`).
+The `mysql` extra is for SQL nodes and does not add `aiomysql`, so using MySQL as
+Ciaren's own database needs a custom image. See
+[Database and data directory](/guide/database-setup).
 
-:::tip
-The database URL must use an **async driver**: `postgresql+asyncpg://`,
-`mysql+aiomysql://`, or `sqlite+aiosqlite://`. Plain `postgresql://` will fail.
-The `postgres` extra includes the app database driver (`asyncpg`); the `mysql`
-extra is for SQL-node connectors and does not add `aiomysql` to the image.
-:::
-
-## Running CLI commands inside the container
+## Run CLI commands in the container
 
 ```bash
-# inspect resolved settings
-docker compose exec ciaren ciaren info
-
-# validate the environment (data dir, database, engines, ML)
-docker compose exec ciaren ciaren check
-
-# check the current migration revision
-docker compose exec ciaren ciaren db current
-
-# list available transformation node types
-docker compose exec ciaren ciaren transformations list
+docker compose exec ciaren ciaren info                      # resolved settings
+docker compose exec ciaren ciaren check                     # data dir, database, engines, ML
+docker compose exec ciaren ciaren db current                # migration revision
+docker compose exec ciaren ciaren transformations list      # node types
 ```
 
-For a one-off container (no Compose):
+Without Compose:
 
 ```bash
 docker run --rm \
@@ -234,113 +208,82 @@ docker run --rm \
   ciaren:latest info
 ```
 
-## Building the image manually
+## Build the image yourself
 
 ```bash
-# base image (SQLite + polars + pandas + built-in ML)
-docker build -t ciaren:latest .
-
-# with XGBoost + LightGBM
-docker build --build-arg EXTRAS=ml -t ciaren:ml .
-
-# with multiple extras
-docker build --build-arg EXTRAS=ml,postgres -t ciaren:full .
+docker build -t ciaren:latest .                              # SQLite, polars, pandas, built-in ML
+docker build --build-arg EXTRAS=ml -t ciaren:ml .            # plus XGBoost and LightGBM
+docker build --build-arg EXTRAS=ml,postgres -t ciaren:full . # several extras
 ```
+
+The build has two stages: `node:22-alpine` builds the editor and is discarded, and
+`python:3.13-slim` holds only the runtime. Skip extras you do not need to keep the
+image small.
 
 ## Production checklist
 
-- **Set `CIAREN_ENVIRONMENT=production`** — already the default in
-  `docker-compose.yml`; disables debug output and activates the `db reset`
-  guard (`ciaren db reset` then refuses to run unless `--force` is also passed).
-- **Mount `/data` as a named volume or bind-mount** — so data survives
-  container replacement.
-- **Set `CIAREN_CORS_ORIGINS`** if your frontend and API are on different
-  origins (unnecessary when both are served from the same port).
-- **Pin the image tag** — build with a version tag such as
-  `docker build -t ciaren:0.4.0 .` and use it, rather than `latest`, in
-  production compose files.
-- **Run behind a reverse proxy** (nginx, Caddy, Traefik) for TLS and
-  compression. The image does not include TLS termination.
-- **Back up `/data`** regularly — it contains the database and all uploaded
-  files.
-
-## Image size notes
-
-The image is built in two stages so no Node.js, npm, or build tooling ends up
-in the final layer:
-
-- **Stage 1** (`node:22-alpine`): builds the React frontend → ~200 MB, discarded
-- **Stage 2** (`python:3.13-slim`): runtime only, now includes scikit-learn,
-  MLflow, and joblib in the base image
-
-To further reduce size, avoid installing extras you don't need. The `ml` extra
-now only adds XGBoost and LightGBM, so its footprint is smaller than before —
-the base image itself is correspondingly larger since core ML libraries moved
-into it.
+- **Set `CIAREN_API_TOKEN`.** The container binds `0.0.0.0`, and the API is
+  unauthenticated by default and can run code. Without a token, Ciaren prints a
+  warning at startup. Use a token, an authenticating reverse proxy, or both.
+- **Keep `CIAREN_ENVIRONMENT=production`.** Compose sets it by default. It makes
+  `ciaren db reset` refuse to run unless you also pass `--force`.
+- **Mount `/data`** as a named volume or bind mount so data survives container
+  replacement, and back it up. It holds the database and every uploaded file.
+- **Set `CIAREN_CORS_ORIGINS`** only if a page on another origin calls the API.
+  It is not needed when the editor and API share a port.
+- **Pin the image tag.** Build with a version tag such as
+  `docker build -t ciaren:0.5.0 .` and use it instead of `latest` in production
+  compose files.
+- **Run behind a reverse proxy** such as nginx, Caddy, or Traefik for TLS. The
+  image does not terminate TLS. See [Production deployment](/guide/production-deployment#reverse-proxy-and-origins).
 
 ## Troubleshooting
 
-### Container exits immediately
+### The container exits immediately
 
-```bash
-docker logs <container-id>
-```
+Run `docker logs <container-id>`. Common causes are a `/data` directory the
+container user cannot write to, or a `CIAREN_DATABASE_URL` with a sync driver.
+`ciaren check` finds both.
 
-Common causes: the `/data` directory isn't writable, or `DATABASE_URL` uses a
-sync driver. Check with `ciaren check` before starting.
+### The health check fails
 
-### Health check fails
+The health check polls `/health` every 30 seconds after a 60-second start period.
+If a long migration makes the server slower to start, raise `start_period` in
+`docker-compose.yml`.
 
-The container health check polls `/health` (liveness) every 30 seconds with a
-60-second start period. If the server takes longer to start (e.g. due to a large
-migration), increase `start_period` in `docker-compose.yml`.
+For Kubernetes or a load balancer, use `/ready` as the **readiness** probe. It
+returns `503` until the database is reachable, so traffic arrives only when the
+instance can serve it. Keep `/health` as the liveness probe, so a transient
+database problem does not restart a healthy process.
 
-For orchestrators (Kubernetes, a load balancer) use `/ready` as the **readiness**
-probe: it returns `503` until the database is reachable, so traffic is only
-routed once the instance can actually serve it. Keep `/health` as the liveness
-probe so a hung process is restarted without being masked by a transient DB blip.
+### ML nodes are missing
 
-### ML nodes not visible
+The image includes scikit-learn, MLflow, and joblib, so the ML nodes disappear only
+if `CIAREN_ML_ENABLED=false` or the image was stripped down. Check with
+`docker compose exec ciaren ciaren check`. A `[warn] ml: ...` line means ML is
+disabled or a library is missing. XGBoost and LightGBM model choices need the `ml`
+extra: rebuild with `EXTRAS=ml`.
 
-The base image already includes scikit-learn, MLflow, and joblib, so the ML
-nodes only go missing if `CIAREN_ML_ENABLED=false` — or the image is somehow
-broken/stripped-down. XGBoost/LightGBM model *choices* specifically need the
-`ml` extra baked in at build time. Verify with:
+### Trained models or MLflow history disappeared after a redeploy
 
-```bash
-docker compose exec ciaren ciaren check
-```
+`CIAREN_MLFLOW_TRACKING_URI` must point inside the `/data` volume. The default,
+`/data/mlruns`, does. If you set a relative path or a path outside `/data`, MLflow
+wrote into the container's writable layer, which is gone once the container is
+recreated. Set it back to an absolute `/data/...` path (or an external MLflow
+server) and retrain.
 
-A `[warn] ml: ...` line means either `CIAREN_ML_ENABLED` is off, or the image
-wasn't built normally — rebuild without a custom `--no-deps`-style override.
-Missing XGBoost/LightGBM specifically means rebuild with `EXTRAS=ml`.
+### SQL Server fails with "no default driver specified"
 
-### Trained models / MLflow run history disappeared after a redeploy
-
-`CIAREN_MLFLOW_TRACKING_URI` must point somewhere inside the `/data` volume
-(the default, `/data/mlruns`, already does). If it was overridden to a relative
-path or a path outside `/data`, MLflow wrote into the container's writable
-layer instead of the volume, and that layer is gone once the container is
-recreated. Set it back to an absolute `/data/...` path (or point it at an
-external MLflow tracking server) and re-train.
-
-### SQL Server connection fails with "no default driver specified"
-
-The image only ships the `msodbcsql18` driver when built with `EXTRAS=mssql`
-(or `all-connectors`/`all`) — `unixodbc` alone is just the driver manager, with
-nothing registered in it. Rebuild with the extra:
-
-```bash
-EXTRAS=mssql docker compose build && docker compose up
-```
+The image has the `msodbcsql18` driver only when built with `EXTRAS=mssql` (or
+`all-connectors` or `all`). `unixodbc` alone is the driver manager with no driver
+registered. Rebuild with `EXTRAS=mssql docker compose build && docker compose up`.
 
 ### Port already in use
 
-```bash
-CIAREN_PORT=9001 docker compose up
-```
+Run `CIAREN_PORT=9001 docker compose up`.
 
 ## See also
 
-- [CLI Reference](./cli.md) — all `ciaren` sub-commands and flags
-- [Advanced Setup](./advanced-setup.md) — environment variables, database config
+- [CLI Reference](./cli.md): every `ciaren` command and flag
+- [Configuration Reference](./configuration-reference.md): every variable
+- [Production deployment](./production-deployment.md): hosting for a team

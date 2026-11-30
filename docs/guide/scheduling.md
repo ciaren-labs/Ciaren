@@ -6,36 +6,36 @@ search: scheduling cron schedule retries catch up auto-disable timezone
 
 # Scheduling
 
-Ciaren includes a lightweight, **in-process** scheduler that runs a flow
-automatically on a cron schedule — no broker, no extra services. It is meant for
-simple recurring jobs, not heavy orchestration; Ciaren is not an Airflow/dbt
-replacement.
+Ciaren has a lightweight, **in-process** scheduler that runs a flow on a cron
+schedule, with no broker or extra service. It suits simple recurring jobs. It is
+not an Airflow or dbt replacement.
 
 ::: info How it runs
-The scheduler is a single asyncio poller started inside the API process (via the
-FastAPI lifespan). `ciaren serve` runs the API and the scheduler together. Run
-the API without it using `ciaren serve --no-scheduler` (or
-`CIAREN_SCHEDULER_ENABLED=false`). The scheduler is always disabled in tests.
+The scheduler is a single asyncio poller that starts inside the API process.
+`ciaren serve` runs both. To run the API without it, use
+`ciaren serve --no-scheduler` or `CIAREN_SCHEDULER_ENABLED=false`.
 :::
 
 ## Creating a schedule
 
-Click **Schedule** in the flow editor toolbar (or go to the **Schedules** page) to open the schedule builder:
+Click **Schedule** in the flow editor toolbar, or go to the **Schedules** page, to open the schedule builder:
 
-![New schedule dialog — frequency picker (Minutes/Hourly/Daily/Weekly/Monthly/Custom cron), time of day, timezone, engine, and Enabled toggle](/screenshots/schedule-create.png)
+![New schedule dialog: frequency picker (Minutes/Hourly/Daily/Weekly/Monthly/Custom cron), time of day, timezone, engine, and Enabled toggle](/screenshots/schedule-create.png)
 
-![Schedules page — list of saved schedules with cron expressions, next run times, recent run history, and status](/screenshots/schedules.png)
+![Schedules page: list of saved schedules with cron expressions, next run times, recent run history, and status](/screenshots/schedules.png)
 
 The **Recent runs** column shows each schedule's last five runs as status icons
 (oldest to newest), so you can spot a flaky or failing schedule at a glance.
 Click an icon to open that run in the [run detail view](/guide/projects-and-runs#runs).
 
-The frequency picker updates its human-readable summary and cron expression live as you switch between presets and Custom (cron). **Minutes** fires every N minutes (1-59) for sub-hourly cadences; **Hourly** fires once an hour at a chosen minute past:
+The picker shows a plain-language summary and the cron expression as you switch
+between presets and Custom (cron). **Minutes** fires every N minutes (1 to 59), and
+**Hourly** fires once an hour at a chosen minute:
 
-![Switching the schedule frequency across Minutes, Daily, Weekly, Monthly, and Custom (cron) — the human-readable summary and cron expression update live](/screenshots/schedule-frequency-picker.gif)
+![Switching the schedule frequency across Minutes, Daily, Weekly, Monthly, and Custom (cron): the human-readable summary and cron expression update live](/screenshots/schedule-frequency-picker.gif)
 
-In the UI, open a flow (or the **Schedules** page) and add a schedule with a cron
-expression and timezone. Over the API:
+Pick a frequency or enter a cron expression, then a timezone. Over the API, the
+same schedule looks like this:
 
 ```bash
 curl -X POST http://localhost:8055/api/flows/{flow_id}/schedules \
@@ -53,7 +53,7 @@ curl -X POST http://localhost:8055/api/flows/{flow_id}/schedules \
 
 | Field | Default | Description |
 | --- | --- | --- |
-| `cron` | — (required) | Standard 5-field cron expression |
+| `cron` | None (required) | Standard 5-field cron expression |
 | `timezone` | `UTC` | IANA timezone used to interpret the cron |
 | `name` / `description` | null | Optional labels |
 | `engine` | null | Engine for scheduled runs; falls back to the server default |
@@ -64,17 +64,15 @@ curl -X POST http://localhost:8055/api/flows/{flow_id}/schedules \
 | `run_timeout_seconds` | null | Per-schedule run timeout override; falls back to `RUN_TIMEOUT_SECONDS` (`0` = no limit) |
 | `parameters` | null | [Flow-parameter](./parameters.md) overrides applied to every run this schedule fires |
 
-The UI includes a cron builder so you don't have to hand-write expressions.
-
-A schedule always runs the flow as it was last saved, so a change saved from a
+A schedule runs the flow as it was last saved. A change saved from a
 [Flow assistant](./flow-assistant.md) proposal, or a reversal in its **Activity**
 list, applies from the next slot.
 
 ::: tip Parameterized flows
-If the flow declares [parameters](./parameters.md), the schedule form shows a
-**Parameter values** section. Values you set there apply to every run this
-schedule fires; blanks fall back to each parameter's default — so one flow can
-back several schedules that differ only by their parameter values.
+If the flow declares [parameters](./parameters.md), the schedule form has a
+**Parameter values** section. The values apply to every run the schedule fires,
+and blanks fall back to each parameter's default. One flow can back several
+schedules that differ only in their parameter values.
 :::
 
 ## Lifecycle overview
@@ -83,11 +81,10 @@ back several schedules that differ only by their parameter values.
 
 ## How it decides what to run
 
-`Schedule.next_run_at` (a naive-UTC timestamp) is the **single source of truth**.
-Because it's stored in the database, schedules survive restarts without a separate
-jobstore. The poller wakes up periodically
-(`SCHEDULER_POLL_INTERVAL_SECONDS`, default 30s), runs anything due, and computes
-the next slot.
+Each schedule stores its `next_run_at` (a UTC timestamp) in the database. It is
+the single source of truth, so schedules survive restarts with no separate job
+store. The poller wakes every `SCHEDULER_POLL_INTERVAL_SECONDS` (30 by default),
+runs whatever is due, and computes the next slot.
 
 Scheduled runs are recorded like any other run, tagged with their
 `trigger` and `schedule_id`. Browse them via `GET /api/schedules/{id}/runs` or
@@ -96,22 +93,26 @@ Scheduled runs are recorded like any other run, tagged with their
 
 ## Reliability behaviors
 
-- **Concurrency & overlap.** Concurrency is capped
-  (`SCHEDULER_MAX_CONCURRENT_RUNS`, default 1), and a schedule **skips** a new
-  slot if its previous run is still going, so runs never pile up on each other.
+- **Concurrency and overlap.** Scheduled runs are capped at
+  `SCHEDULER_MAX_CONCURRENT_RUNS` (1 by default). A schedule **skips** a slot
+  while its previous run is still going, so runs never pile up.
 - **Catch-up.** If the server was down across one or more slots, `catch_up`
-  decides whether those missed slots run when it comes back (off by default, so
-  you don't get a burst of stale runs).
-- **Retries.** A failed run retries up to `max_retries` with **exponential
-  backoff** (`retry_delay_seconds`, capped at 1 hour) before falling back to the
-  next cron slot.
+  decides whether the flow runs when it returns. With it on, the flow runs once
+  to cover the missed slots, not once per slot. With it off (the default), Ciaren
+  skips to the next future slot.
+- **Retries.** A failed run retries up to `max_retries` times with **exponential
+  backoff** from `retry_delay_seconds`, capped at 1 hour. Then the schedule waits
+  for the next cron slot.
 - **Auto-disable.** After `SCHEDULER_MAX_CONSECUTIVE_FAILURES` consecutive failed
-  runs (default 5) a schedule is **disabled** with a `disabled_reason`.
-  Re-enabling it clears the failure streak.
-- **Orphan recovery.** On startup, runs left in `running` (interrupted by a crash)
-  are marked `failed` — a single process can't resume them.
-- **Manual run-now.** `POST /api/schedules/{id}/run-now` triggers an immediate
-  one-off run that stays **outside** the retry/auto-disable machinery.
+  runs (5 by default), the schedule is **disabled** and records a
+  `disabled_reason`. Re-enabling it clears the streak. A run you cancel does not
+  count as a failure.
+- **Alerts.** Set `CIAREN_NOTIFY_WEBHOOK_URL` to get a message when a run fails
+  or a schedule disables itself. See [Failure notifications](/guide/webhook#failure-notifications).
+- **Orphan recovery.** On startup, runs left in `running` by a crash are marked
+  `failed`, because a single process cannot resume them.
+- **Run now.** `POST /api/schedules/{id}/run-now` starts an immediate one-off run
+  that stays **outside** the retry and auto-disable logic.
 
 ## Configuration
 
@@ -120,17 +121,16 @@ Scheduled runs are recorded like any other run, tagged with their
 | `CIAREN_SCHEDULER_ENABLED` | `true` | Master on/off switch |
 | `CIAREN_SCHEDULER_POLL_INTERVAL_SECONDS` | `30` | How often the poller wakes |
 | `CIAREN_SCHEDULER_MAX_CONCURRENT_RUNS` | `1` | Max simultaneous scheduled runs |
-| `CIAREN_SCHEDULER_MAX_CONSECUTIVE_FAILURES` | `5` | Failures before auto-disable (0 = never) |
+| `CIAREN_SCHEDULER_MAX_CONSECUTIVE_FAILURES` | `5` | Failures before auto-disable (`0` = never) |
 
 ## Limitations
 
-- One schedule runs **one flow**. There are no cross-flow dependencies or DAGs of
-  flows.
-- The scheduler is single-process. For high-availability or distributed
+- One schedule runs **one flow**. There are no dependencies between flows.
+- The scheduler is single-process. For high availability or distributed
   scheduling, export the flow's Python and run it under your own orchestrator.
 
 ## See also
 
 - [REST API: Schedules](/api/schedules)
-- [Projects & Runs](/guide/projects-and-runs) — where scheduled runs show up
-- [CLI Reference](/guide/cli) — `--no-scheduler` and scheduler env vars
+- [Projects & Runs](/guide/projects-and-runs): where scheduled runs show up
+- [CLI Reference](/guide/cli): `--no-scheduler` and scheduler env vars

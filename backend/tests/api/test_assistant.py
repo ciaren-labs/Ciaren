@@ -36,7 +36,7 @@ def enabled(client, monkeypatch):
     return settings
 
 
-@pytest.mark.parametrize("provider", PROFILES)
+@pytest.mark.parametrize("provider", ["openai", "anthropic", "deepseek", "opencode"])
 async def test_wire_contract(provider, enabled, monkeypatch, caplog):
     from pydantic import SecretStr
 
@@ -81,7 +81,7 @@ async def test_wire_contract(provider, enabled, monkeypatch, caplog):
             assert otel.get_value(otel._SUPPRESS_INSTRUMENTATION_KEY)
             assert headers.get("x-api-key", headers.get("Authorization")) in (KEY, f"Bearer {KEY}")
             assert "tools" not in json and KEY not in repr(json)
-            assert json["model"] == profile.models[0]
+            assert json["model"] == getattr(enabled, f"ASSISTANT_{provider.upper()}_MODEL")
             if provider == "openai":
                 assert (
                     json["store"] is False
@@ -120,6 +120,20 @@ async def test_wire_contract(provider, enabled, monkeypatch, caplog):
     assert KEY not in caplog.text and ROW not in caplog.text
 
 
+async def test_model_picker_exposes_current_models_without_recommending_legacy(client):
+    response = await client.get("/api/assistant/providers")
+    assert response.status_code == 200
+    by_id = {item["id"]: item["models"] for item in response.json()}
+    assert by_id == {
+        "openai": ["gpt-6.2-sol", "gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-astra"],
+        "anthropic": ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5", "claude-fable-5-2"],
+        "deepseek": ["deepseek-flash", "deepseek-v4-pro"],
+        "opencode": ["minimax-m3", "glm-5.3-flash", "kimi-k3.1-pro"],
+        "gemini": ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-4-neon", "gemini-4-argon"],
+        "bedrock": ["us.amazon.nova-2-lite-v1:0", "us.anthropic.claude-sonnet-5-5", "us.openai.gpt-6-luna"],
+    }
+
+
 async def test_saved_keys_and_boundaries(client, enabled, monkeypatch, db_session, caplog, tmp_path):
     entries = {}
 
@@ -140,7 +154,7 @@ async def test_saved_keys_and_boundaries(client, enabled, monkeypatch, db_sessio
     monkeypatch.setattr(assistant_keys, "_backend", missing)
     assert (await client.get("/api/assistant/keychain")).json() == {
         "available": False,
-        "detail": "Install the OS keychain support with: pip install ciaren[keyring]",
+        "detail": "Install the OS keychain support with: pip install keyring",
     }
     monkeypatch.setattr(assistant_keys, "_backend", Keychain)
     assert (await client.get("/api/assistant/keychain")).json() == {"available": True}
@@ -250,7 +264,7 @@ async def test_review_apply_replay_export_and_diagnosis(client, enabled, db_sess
     r = await client.post(url + "/turn", json=body)
     assert r.status_code == 200, r.text
     confirmation = {"proposal": r.json()["proposal"]}
-    context = repr(completion.await_args.args[-1])
+    context = repr(completion.await_args.args[2])
     assert not any(s in context for s in (dataset["id"], "hidden.csv", ROW, "private_column"))
     assert (await client.get(f"/api/flows/{flow['id']}")).json()["graph_json"] == empty
     assert (await client.post(f"/api/assistant/flows/{other['id']}/apply", json=confirmation)).status_code == 409
@@ -266,13 +280,15 @@ async def test_review_apply_replay_export_and_diagnosis(client, enabled, db_sess
     exported = await client.post(f"/api/flows/{flow['id']}/export/python")
     assert exported.status_code == 200 and exported.json()["code"] and exported.json()["polars"]
     assert KEY not in exported.text
-    db_session.add(FlowRun(flow_id=flow["id"], status="failed", error_message="column error: " + ROW))
+    # The Polars wording for a missing column; the run stored no node results.
+    missing = f'unable to find column "{ROW}"; valid columns: ["private_column"]'
+    db_session.add(FlowRun(flow_id=flow["id"], status="failed", error_message=missing))
     await db_session.commit()
     body.update(mode="diagnose", revision=flow["updated_at"], graph=graph)
     completion.return_value = {"replace": 1, "steps": [{"kind": "limitRows", "count": 2}]}
     r = await client.post(url + "/turn", json=body)
     assert r.status_code == 200 and "column" in r.json()["message"]
-    assert ROW not in repr(completion.await_args.args[-1])
+    assert ROW not in repr(completion.await_args.args[2])
     assert r.json()["delta"]["changed"][0]["data"]["config"]["n"] == 2
     await client.put(f"/api/flows/{flow['id']}", json={"name": "Concurrent rename"})
     assert (await client.post(url + "/apply", json={"proposal": r.json()["proposal"]})).status_code == 409
@@ -423,11 +439,23 @@ async def test_docs_citation_abstention(client, enabled, monkeypatch):
     flow = (await client.post("/api/flows", json={"name": "Guide"})).json()
     url = f"/api/assistant/flows/{flow['id']}/turn"
     body = dict(mode="docs", provider="openai", question="How do I export Polars code?", revision=flow["updated_at"])
-    completion = AsyncMock(return_value={"passage": 0, "url": "https://untrusted.invalid"})
+
+    def cite(_provider, _instruction, _data, spent):
+        spent.append(assistant_provider.Usage(input_tokens=900, output_tokens=8, cached_input_tokens=700))
+        return {"passage": 0, "url": "https://untrusted.invalid"}
+
+    completion = AsyncMock(side_effect=cite)
     monkeypatch.setattr(assistant_provider, "complete", completion)
     r = (await client.post(url, json=body)).json()
     assert "github.com/ciaren-labs/Ciaren/blob/" in r["citation"]["url"]
-    assert r["message"] in completion.await_args.args[-1]["passages"]
+    assert r["usage"] == {
+        "calls": 1,
+        "input_tokens": 900,
+        "output_tokens": 8,
+        "cached_input_tokens": 700,
+        "reasoning_tokens": 0,
+    }
+    assert r["message"] in completion.await_args.args[2]["passages"]
     body["question"] = "¿Cómo conecto las dos entradas de Join?"
     join = (await client.post(url, json=body)).json()
     assert "/docs/transformations/join.md#L" in join["citation"]["url"]
@@ -455,7 +483,7 @@ async def test_docs_citation_abstention(client, enabled, monkeypatch):
 async def test_guides_retrieve_onboarding_passages(client, enabled, monkeypatch, question, excerpt, source):
     from re import fullmatch
 
-    def choose(_provider, _instruction, context):
+    def choose(_provider, _instruction, context, *_):
         assert set(context) == {"question", "passages"}
         return {"passage": next((i for i, passage in enumerate(context["passages"]) if excerpt in passage), None)}
 
@@ -591,7 +619,7 @@ async def join_case(client, enabled):
     return flow, url, body, datasets
 
 
-def join_answer(provider, instruction, ctx):
+def join_answer(provider, instruction, ctx, *_):
     left, right = ctx["inputs"]
     a, b = ctx["shared_keys"][0]
     assert set(ctx) == {"question", "inputs", "shared_keys"}
@@ -611,7 +639,7 @@ async def test_join_latest_conflict_on_either_input(client, join_case, monkeypat
     monkeypatch.setattr(assistant_provider, "complete", complete)
     r = await client.post(url + "/turn", json=body)
     assert r.status_code == 200, r.text
-    sent = repr(complete.await_args.args[-1])
+    sent = repr(complete.await_args.args[2])
     for private in ("left-hidden", "right-hidden", "private_key", "never-share-this-row", *(d["id"] for d in datasets)):
         assert private not in sent
     r2 = await client.post("/api/datasets/upload", files={"file": (datasets[side]["name"], "private_key\nnew\n")})
@@ -748,7 +776,7 @@ async def test_join_repair_preserves_graph_and_checks_pinned_versions(client, jo
     await failed_run(db_session, flow["id"])
     body.update(mode="diagnose", graph=graph, revision=current["updated_at"], second_dataset_id=None)
 
-    def repair(provider, instruction, context):
+    def repair(provider, instruction, context, *_):
         assert set(context) == {"question", "join", "how", "failure"} and context["how"] == "inner"
         permitted = {"join": context["join"], "how": "left"}
         assert json.loads(instruction.splitlines()[-1]) == permitted

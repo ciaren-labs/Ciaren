@@ -31,8 +31,8 @@ from app.engine.polars_codegen import PolarsCodeGenerator
 def _simple_graph() -> dict:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "in", "target": "out"}],
     }
@@ -157,9 +157,9 @@ def _transform_flow_script(variant: str, tmp_path: Path) -> tuple[str, Path]:
     out_path = tmp_path / "out.csv"
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
             {"id": "t", "type": "pythonTransform", "data": {"config": {"script": _TRANSFORM_SCRIPT}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": str(out_path)}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": str(out_path)}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "t"},
@@ -209,9 +209,9 @@ def test_multi_step_pipeline_notebook_structure() -> None:
     """A pipeline with input -> head -> output produces multiple cells."""
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d"}}},
             {"id": "h", "type": "limitRows", "data": {"config": {"n": 5}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "h"},

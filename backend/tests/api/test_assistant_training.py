@@ -43,7 +43,7 @@ async def case(client, monkeypatch):
         "training": {"dataset_id": datasets[2], "versions": [1, 1, 1], "target": "private_target"},
     }
     url = f"/api/assistant/flows/{flow['id']}"
-    mock = AsyncMock(side_effect=lambda p, i, c: answer(c))
+    mock = AsyncMock(side_effect=lambda p, i, c, *_: answer(c))
     monkeypatch.setattr(assistant_provider, "complete", mock)
     return url, body, datasets, sources, mock
 

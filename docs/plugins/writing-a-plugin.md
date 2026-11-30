@@ -12,7 +12,7 @@ together and the rules the loader enforces, beyond the tutorial's single node.
 
 A plugin is a small Python package that implements the `Plugin` contract and
 registers one or more providers. It depends **only** on the Ciaren plugin API
-(`app.plugin_api`, which will publish separately as `ciaren-plugin-api`) — never
+(`app.plugin_api`, which will publish separately as `ciaren-plugin-api`), never
 on Ciaren's private internals. Besides describing nodes, connectors, and model
 types for the catalog, it can make them **executable** (via `NodeRuntime`,
 `ConnectorRuntime`, and `ModelProvider` builders) and subscribe to
@@ -21,6 +21,10 @@ lifecycle/execution **events**.
 Exact signatures and fields are in the [Plugin API Reference](/plugins/api-reference).
 A complete, runnable example is
 [`examples/plugins/hello-node-plugin/`](https://github.com/ciaren-labs/Ciaren/tree/main/examples/plugins/hello-node-plugin).
+
+A plugin node has three jobs, each in its own part of the code:
+
+![A plugin node: its NodeSpec feeds the catalog so the palette entry and config form appear; its NodeRuntime runs on a pandas frame that Ciaren converts from and to the active engine; its to_python_code adds it to the exported scripts](/illustrations/plugins/node-in-engine.svg)
 
 ## 1. Implement `Plugin`
 
@@ -51,12 +55,12 @@ the node.
 
 Once registered the node executes in runs and previews, passes graph validation,
 and (if `to_python_code` is implemented) appears in both the pandas and polars
-exports — exactly like a built-in.
+exports, exactly like a built-in.
 
 #### Give the node a real sidebar form (`config_schema`)
 
-Declare the node's form on its spec and the editor renders it — labeled inputs,
-selects, checkboxes, column pickers — no frontend code:
+Declare the node's form on its spec and the editor renders it (labeled inputs,
+selects, checkboxes, column pickers) with no frontend code:
 
 ```python
 NodeSpec(
@@ -116,22 +120,22 @@ class AuditPlugin(Plugin):
 `before_graph_execute`, `after_graph_execute`, `before_node_execute`,
 `after_node_execute`, and `export_requested`. Graph-level and export hooks fire
 for every run/export; **node-level** hooks fire in the in-process (`thread`)
-execution path — in `process` mode a worker can't reach parent subscribers, so
+execution path. In `process` mode a worker can't reach parent subscribers, so
 prefer graph-level hooks for cross-mode behaviour.
 
-**Reserved** (defined for a stable namespace but **not emitted yet** — don't rely
+**Reserved** (defined for a stable namespace but **not emitted yet**; don't rely
 on them firing): `plugin_installed` (install runs in the CLI, a separate process),
 `project_created` / `project_opened` / `project_saved`, `graph_loaded`, and
 `graph_validated`.
 
 ## 2. Add a manifest
 
-`ciaren-plugin.json` at the plugin directory root — see
+`ciaren-plugin.json` at the plugin directory root; see
 [plugin-manifest.md](../specs/plugin-manifest.md). The loader validates it and
 checks compatibility on **two independent axes** before importing your code: the
 Ciaren **app** version (`ciaren` specifier) and the **plugin-contract** version
 (`api_version` vs the backend's `PLUGIN_API_VERSION`). An incompatible plugin on
-either axis is rejected up front and reported in `/api/plugins/diagnostics` — it
+either axis is rejected up front and reported in `/api/plugins/diagnostics`; it
 never runs. [Contract versioning](../specs/plugin-manifest.md#contract-versioning)
 explains when the contract version changes and what that means for your plugin.
 
@@ -144,19 +148,19 @@ ciaren-plugin manifest ./my-plugin              # writes ciaren-plugin.json
 ciaren-plugin manifest ./my-plugin --out -      # or print it to stdout
 ```
 
-This still ships and validates the manifest before any code runs — it only
+This still ships and validates the manifest before any code runs; it only
 removes the duplicated, drift-prone copy.
 
 ## 3. Make it discoverable
 
-**Installed package** — declare an entry point in `pyproject.toml`:
+**Installed package**: declare an entry point in `pyproject.toml`:
 
 ```toml
 [project.entry-points."ciaren.plugins"]
 acme = "acme_hello.plugin:AcmePlugin"
 ```
 
-**Local directory (no install)** — drop the plugin directory under a path on
+**Local directory (no install)**: drop the plugin directory under a path on
 `CIAREN_PLUGINS_DIR` (or `~/.ciaren/plugins`), with its `ciaren-plugin.json`
 declaring an `entrypoint`.
 
@@ -172,7 +176,7 @@ curl localhost:8055/api/catalog/nodes          # your node appears here
 ## Rules
 
 - Depend only on `app.plugin_api`; never import Ciaren internals.
-- Ids must be unique. A plugin cannot shadow a core node id — the registry rejects
+- Ids must be unique. A plugin cannot shadow a core node id: the registry rejects
   the collision and rolls the whole plugin back.
 - A failing or incompatible plugin is isolated: it shows up under
   `/api/plugins/diagnostics`, it does not crash the app.

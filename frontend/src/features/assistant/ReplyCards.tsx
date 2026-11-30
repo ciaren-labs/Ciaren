@@ -12,13 +12,38 @@ import {
   type Reason,
   type Suggestion,
   type Turn,
+  type Usage,
 } from "./api";
 import { ProposalReview } from "./ProposalReview";
+import { docsPage } from "@/lib/links";
 
 const count = (n: number, word: string) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
 const plain = (text: string) =>
   text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1");
+
+/** What a turn or a conversation cost in provider calls and tokens. */
+export function UsageLine({ usage, label }: { usage: Usage; label?: string }) {
+  const cached = usage.cached_input_tokens ?? 0;
+  const reasoning = usage.reasoning_tokens ?? 0;
+  const parts = [
+    count(usage.calls, "call"),
+    count(usage.input_tokens, "input token") +
+      (cached ? `, ${cached.toLocaleString("en-US")} cached` : ""),
+    count(usage.output_tokens, "output token") +
+      (reasoning ? `, ${reasoning.toLocaleString("en-US")} reasoning` : ""),
+  ];
+  return (
+    <p
+      data-testid="assistant-usage"
+      className="text-xs text-muted-foreground"
+      title="Your provider bills these tokens. Cached input is usually billed at a lower rate."
+    >
+      {label && <span className="font-medium">{label}: </span>}
+      {parts.join(" · ")}
+    </p>
+  );
+}
 
 function Card({
   turn,
@@ -47,13 +72,15 @@ function Card({
         {title}
       </h3>
       {children}
+      {!!turn.reply?.usage?.calls && <UsageLine usage={turn.reply.usage} />}
     </article>
   );
 }
 
+// Short enough for one row in the 22rem dock; "Checking" matches the trace's "Checked the flow".
 const STEPS: Record<Mode, string[]> = {
-  build: ["Reading schema", "Planning", "Validating"],
-  diagnose: ["Reading schema", "Planning", "Validating"],
+  build: ["Reading schema", "Planning", "Checking"],
+  diagnose: ["Reading schema", "Planning", "Checking"],
   docs: ["Searching guides", "Writing answer"],
 };
 
@@ -84,8 +111,11 @@ export function Thinking({
             aria-current={i === step ? "step" : undefined}
             data-done={i < step || undefined}
           >
-            <span aria-hidden className="assistant-steps__dot" />
-            {label}
+            <span aria-hidden className="assistant-steps__dot">
+              {i < step && <Check className="size-2.5" strokeWidth={3.5} />}
+            </span>
+            <span className="truncate">{label}</span>
+            {i < step && <span className="sr-only">, done</span>}
           </li>
         ))}
       </ol>
@@ -168,6 +198,26 @@ export function ProposalCard({
     : expired
       ? "Proposal expired"
       : `Expires in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const statusLine = (
+    <p
+      className={cn(
+        "flex min-w-0 items-center gap-1.5 text-xs font-medium",
+        expired ? "font-semibold text-foreground" : "text-muted-foreground",
+      )}
+    >
+      {turn.outcome === "applied" ? (
+        <Check aria-hidden className="size-3.5 shrink-0 text-success" />
+      ) : (
+        <Clock aria-hidden className={cn("size-3.5 shrink-0", expired && "text-warning")} />
+      )}
+      <span aria-live={expired ? "polite" : "off"}>{status}</span>
+    </p>
+  );
+  const regenerateButton = (
+    <Button size="sm" variant={expired ? "default" : "outline"} disabled={busy} onClick={regenerate}>
+      Regenerate
+    </Button>
+  );
   return (
     <article
       aria-labelledby={headingId(turn)}
@@ -226,37 +276,20 @@ export function ProposalCard({
           </ol>
         </details>
       )}
-      {reply.usage && (
-        <p className="text-xs text-muted-foreground">
-          {[
-            count(reply.usage.calls, "call"),
-            count(reply.usage.input_tokens, "input token"),
-            count(reply.usage.output_tokens, "output token"),
-          ].join(" · ")}
-        </p>
-      )}
-      <p
-        className={cn(
-          "flex items-center gap-1.5 text-xs font-medium",
-          expired ? "font-semibold text-foreground" : "text-muted-foreground",
-        )}
-      >
-        {turn.outcome === "applied" ? (
-          <Check aria-hidden className="size-3.5 text-success" />
-        ) : (
-          <Clock aria-hidden className={cn("size-3.5", expired && "text-warning")} />
-        )}
-        <span aria-live={expired ? "polite" : "off"}>{status}</span>
-      </p>
-      {live && (
+      {!!reply.usage?.calls && <UsageLine usage={reply.usage} />}
+      {live ? (
         <>
           {disabled && (
             <p className="text-xs text-muted-foreground">
               This flow is disabled. Re-enable it to apply the proposal.
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            {!expired && (
+          {/* The primary action spans the card; the rest share even columns, so the
+              buttons line up at both dock widths. */}
+          <div role="group" aria-label="Proposal actions" className="grid gap-2">
+            {expired ? (
+              regenerateButton
+            ) : (
               <Button
                 size="sm"
                 disabled={busy || disabled}
@@ -267,22 +300,28 @@ export function ProposalCard({
                 Apply and save
               </Button>
             )}
-            <Button
-              size="sm"
-              variant={expired ? "default" : "outline"}
-              disabled={busy}
-              onClick={regenerate}
-            >
-              Regenerate
-            </Button>
-            <Button size="sm" variant="outline" disabled={busy} onClick={edit}>
-              Edit request
-            </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={discard}>
-              Discard
-            </Button>
+            <div className="grid auto-cols-fr grid-flow-col gap-2">
+              {!expired && regenerateButton}
+              <Button size="sm" variant="outline" disabled={busy} onClick={edit}>
+                Edit request
+              </Button>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              {statusLine}
+              <Button
+                size="sm"
+                variant="ghost"
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+                disabled={busy}
+                onClick={discard}
+              >
+                Discard
+              </Button>
+            </div>
           </div>
         </>
+      ) : (
+        statusLine
       )}
     </article>
   );
@@ -363,9 +402,128 @@ const REASONS: Record<Reason | Conflict, { title: string; text: string }> = {
   },
 };
 
-const ASSISTANT_GUIDE = "https://ciaren.com/docs/latest/guide/flow-assistant";
+const ASSISTANT_GUIDE = docsPage("guide/flow-assistant");
 const docsUrl = (target?: string) =>
   target && /^https:\/\//.test(target) ? target : ASSISTANT_GUIDE;
+
+function SuggestionButtons({
+  suggestions,
+  busy,
+  act,
+}: {
+  suggestions: Suggestion[];
+  busy: boolean;
+  act: (suggestion: Suggestion) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {suggestions.map((s, i) =>
+        // Links and actions share one button shape, so a row of them lines up.
+        s.action === "open_docs" ? (
+          <Button key={i} asChild size="sm" variant="outline">
+            <a href={docsUrl(s.target)} target="_blank" rel="noreferrer">
+              {s.label}
+            </a>
+          </Button>
+        ) : s.action === "enable_ml" ? (
+          <Button key={i} asChild size="sm" variant="outline">
+            <Link to="/settings">{s.label}</Link>
+          </Button>
+        ) : (
+          <Button
+            key={i}
+            size="sm"
+            variant={i === 0 ? "default" : "outline"}
+            // A column name can be long; the label wraps inside the 22rem dock.
+            className="h-auto min-h-8 max-w-full whitespace-normal break-words text-left"
+            disabled={busy}
+            onClick={() => act(s)}
+          >
+            {s.label}
+          </Button>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** Why the latest run failed, worked out on the server, with the fix it implies. */
+export function DiagnosisCard({
+  turn,
+  busy,
+  inspectNode,
+  act,
+}: {
+  turn: Turn;
+  busy: boolean;
+  inspectNode: (id: string) => void;
+  act: (suggestion: Suggestion) => void;
+}) {
+  const reply = turn.reply!;
+  const d = reply.diagnosis!;
+  const node = d.node_label ?? d.node_type;
+  return (
+    <Card
+      turn={turn}
+      icon={<CircleAlert aria-hidden className="size-4 shrink-0 text-destructive" />}
+      title={node ? `${node} failed` : "The run failed"}
+    >
+      <div className="grid min-w-0 gap-2 text-sm [overflow-wrap:anywhere]">
+        {(d.node_type || d.node_id) && (
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {d.node_type && d.node_type !== node && <span>{d.node_type}</span>}
+            {d.node_id && (
+              <button
+                type="button"
+                className="font-medium text-primary underline"
+                onClick={() => inspectNode(d.node_id!)}
+              >
+                Inspect node
+              </button>
+            )}
+          </p>
+        )}
+        <p>{d.summary}</p>
+        {d.missing_column && (
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+            <dt className="text-muted-foreground">Missing</dt>
+            <dd className="font-medium">{d.missing_column}</dd>
+            {d.closest_column && (
+              <>
+                <dt className="text-muted-foreground">Closest</dt>
+                <dd className="font-medium">{d.closest_column}</dd>
+              </>
+            )}
+            {!!d.columns?.length && (
+              <>
+                <dt className="text-muted-foreground">Input had</dt>
+                <dd>
+                  <ul aria-label="Input columns" className="flex flex-wrap gap-1">
+                    {d.columns.map((c) => (
+                      <li key={c} className="rounded-md bg-muted px-1.5 py-0.5">
+                        {c}
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </>
+            )}
+          </dl>
+        )}
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Next step
+          </p>
+          <p>{d.next_step}</p>
+        </div>
+        {d.advice && <p className="text-muted-foreground">{d.advice}</p>}
+      </div>
+      {!!reply.suggestions?.length && (
+        <SuggestionButtons suggestions={reply.suggestions} busy={busy} act={act} />
+      )}
+    </Card>
+  );
+}
 
 /** Shown when the reply proposes nothing: explain why and offer next actions. */
 export function GuidanceCard({
@@ -408,35 +566,7 @@ export function GuidanceCard({
         </div>
       )}
       {!!reply.suggestions?.length && (
-        <div className="flex flex-wrap gap-2">
-          {reply.suggestions.map((s, i) =>
-            s.action === "open_docs" ? (
-              <a
-                key={i}
-                href={docsUrl(s.target)}
-                target="_blank"
-                rel="noreferrer"
-                className="assistant-chip inline-flex items-center"
-              >
-                {s.label}
-              </a>
-            ) : s.action === "enable_ml" ? (
-              <Link key={i} to="/settings" className="assistant-chip inline-flex items-center">
-                {s.label}
-              </Link>
-            ) : (
-              <Button
-                key={i}
-                size="sm"
-                variant={i === 0 ? "default" : "outline"}
-                disabled={busy}
-                onClick={() => act(s)}
-              >
-                {s.label}
-              </Button>
-            ),
-          )}
-        </div>
+        <SuggestionButtons suggestions={reply.suggestions} busy={busy} act={act} />
       )}
     </Card>
   );
@@ -518,13 +648,35 @@ export function AnswerCard({ turn }: { turn: Turn }) {
   );
 }
 
-export function StatusCard({ turn }: { turn: Turn }) {
+/** A cancelled or failed request; the latest one offers to send it again or edit it first. */
+export function StatusCard({
+  turn,
+  busy,
+  retry,
+  edit,
+}: {
+  turn: Turn;
+  busy: boolean;
+  retry?: () => void;
+  edit?: () => void;
+}) {
+  const actions = retry && edit && (
+    <div className="grid auto-cols-fr grid-flow-col gap-2">
+      <Button size="sm" variant="outline" disabled={busy} onClick={retry}>
+        Retry
+      </Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={edit}>
+        Edit request
+      </Button>
+    </div>
+  );
   if (turn.state === "cancelled")
     return (
       <Card turn={turn} tone="muted" icon={<Ban aria-hidden className="size-4" />} title="Request cancelled">
         <p className="text-sm text-muted-foreground">
           The canvas is unchanged. A provider can still bill work it already started.
         </p>
+        {actions}
       </Card>
     );
   return (
@@ -537,6 +689,7 @@ export function StatusCard({ turn }: { turn: Turn }) {
       <p role="alert" className="text-sm">
         {turn.error}
       </p>
+      {actions}
     </Card>
   );
 }

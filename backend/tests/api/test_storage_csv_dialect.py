@@ -38,7 +38,7 @@ async def _storage_flow(client: AsyncClient, conn_id: str, path: str, **dialect:
                 "type": "storageInput",
                 "data": {"config": {"connection_id": conn_id, "path": path, "format": "csv", **dialect}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "st", "target": "out"}],
     }
@@ -255,7 +255,7 @@ async def test_parameterized_delimiter_still_exports(client: AsyncClient, tmp_pa
                     "config": {"connection_id": conn_id, "path": "euro.csv", "format": "csv", "delimiter": "{{ sep }}"}
                 },
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "st", "target": "out"}],
         "parameters": [{"name": "sep", "type": "string", "default": ";"}],

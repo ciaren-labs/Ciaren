@@ -139,5 +139,6 @@ Two prompts asked a question first. The customer segmentation prompt asked which
 ## Next steps
 
 - [AI quick start](./flow-assistant-quick-start.md): add a key and build your first flow from a prompt.
-- [What it can build, providers and privacy](./flow-assistant.md): the full list of nodes, limits and what the provider receives.
+- [What the assistant can build](./flow-assistant-capabilities.md): the full list of nodes and limits.
+- [What the assistant sends to the provider](./flow-assistant-privacy.md): what leaves your server.
 - [Manual quick start](./quick-start.md): build the same kind of flow node by node.

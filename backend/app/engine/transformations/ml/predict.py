@@ -14,6 +14,7 @@ import logging
 from typing import Any
 
 from app.engine.backends.base import AnyFrame, EngineBackend
+from app.engine.codegen_common import MODEL_FEATURES_VAR
 from app.engine.preview_context import in_preview
 from app.engine.transformations.base import NodeMetadata
 from app.engine.transformations.ml.base import MetadataMLTransformation
@@ -28,6 +29,7 @@ class MLPredictTransformation(MetadataMLTransformation):
     type = "mlPredict"
     input_handles = ("in",)
     optional_input_handles = ("model",)
+    export_var_stem = "predictions"
 
     def validate_config(self, config: dict[str, Any]) -> None:
         batch = config.get("batch_size")
@@ -187,31 +189,34 @@ class MLPredictTransformation(MetadataMLTransformation):
         uri = config.get("model_uri") or "models:/your-model@production"
         load = "" if model_var else f"_model = mlflow.sklearn.load_model({uri!r})\n"
         model_ref = model_var or "_model"
+        lines = [f"{load}{dst} = {src}.copy()"]
         # Score only the model's training features (drop the target / extra columns),
         # mirroring _align_features — otherwise sklearn raises on a feature mismatch.
-        lines = [
-            f"{load}{dst} = {src}.copy()",
-            f"_model_features = list(getattr({model_ref}, 'feature_names_in_', {src}.columns))",
-        ]
+        # A model trained in the same script hands over its feature list; any other
+        # model is asked for the names it was fitted on.
+        features = input_vars.get(MODEL_FEATURES_VAR)
+        if features is None:
+            features = "_model_features"
+            lines.append(f"{features} = list(getattr({model_ref}, 'feature_names_in_', {src}.columns))")
         batch_size = config.get("batch_size")
         if batch_size is None:
-            lines.append(f"{dst}[{output_column!r}] = {model_ref}.predict({src}[_model_features])")
+            lines.append(f"{dst}[{output_column!r}] = {model_ref}.predict({src}[{features}])")
         else:
             lines.extend(
                 [
                     f"_batch_size = {batch_size!r}",
                     f"if _batch_size is None or len({src}) <= _batch_size:",
-                    f"    {dst}[{output_column!r}] = {model_ref}.predict({src}[_model_features])",
+                    f"    {dst}[{output_column!r}] = {model_ref}.predict({src}[{features}])",
                     "else:",
                     f"    {dst}[{output_column!r}] = np.concatenate([",
-                    f"        {model_ref}.predict({src}.iloc[_i : _i + _batch_size][_model_features])",
+                    f"        {model_ref}.predict({src}.iloc[_i : _i + _batch_size][{features}])",
                     f"        for _i in range(0, len({src}), _batch_size)",
                     "    ])",
                 ]
             )
         proba_columns = config.get("output_proba_columns")
         if proba_columns:
-            lines.append(f"_proba = {model_ref}.predict_proba({src}[_model_features])")
+            lines.append(f"_proba = {model_ref}.predict_proba({src}[{features}])")
             for i, col in enumerate(proba_columns):
                 lines.append(f"{dst}[{col!r}] = _proba[:, {i}]")
         return "\n".join(lines)

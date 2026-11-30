@@ -4,7 +4,7 @@ search: fill nulls missing na fillna mean median mode min max zero ffill bfill s
 description: Fill missing values in Ciaren using constants or computed strategies. Keep rows and compare the generated pandas and Polars code.
 ---
 
-# Fill nulls — `fillNulls`
+# Fill nulls: `fillNulls`
 
 Replace missing values using a strategy.
 
@@ -16,7 +16,7 @@ Replace missing values using a strategy.
 
 ## What it does
 
-Replaces nulls in the target columns without removing rows — unlike
+Replaces nulls in the target columns without removing rows. Unlike
 [Drop nulls](./drop-nulls.md), every row survives.
 
 <DataTransform

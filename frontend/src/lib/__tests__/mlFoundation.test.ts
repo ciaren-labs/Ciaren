@@ -97,7 +97,7 @@ describe("ML node catalog", () => {
 describe("ML column derivation", () => {
   it("mlPredict adds the prediction (and proba) columns", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "d" }),
       node("p", "mlPredict", { output_column: "yhat", output_proba_columns: ["p0", "p1"] }),
     ];
     const edges = [edge("in", "p")];
@@ -106,20 +106,20 @@ describe("ML column derivation", () => {
   });
 
   it("mlEvaluate emits a long-format metric/value frame", () => {
-    const nodes = [node("in", "csvInput", { dataset_id: "d" }), node("e", "mlEvaluate", {})];
+    const nodes = [node("in", "fileInput", { format: "csv", dataset_id: "d" }), node("e", "mlEvaluate", {})];
     const cols = computeNodeColumns(nodes, [edge("in", "e")], [dataset("d", ["a"])]);
     expect(cols.get("e")!.output).toEqual(["metric", "value"]);
   });
 
   it("featureImportance emits feature_name/importance/rank", () => {
-    const nodes = [node("in", "csvInput", { dataset_id: "d" }), node("f", "featureImportance", {})];
+    const nodes = [node("in", "fileInput", { format: "csv", dataset_id: "d" }), node("f", "featureImportance", {})];
     const cols = computeNodeColumns(nodes, [edge("in", "f")], [dataset("d", ["a"])]);
     expect(cols.get("f")!.output).toEqual(["feature_name", "importance", "rank"]);
   });
 
   it("reduceDimensions replaces chosen columns with components", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "d" }),
       node("r", "reduceDimensions", { columns: ["a", "b"], n_components: 2, prefix: "pc" }),
     ];
     const cols = computeNodeColumns(nodes, [edge("in", "r")], [dataset("d", ["a", "b", "keep"])]);
@@ -128,7 +128,7 @@ describe("ML column derivation", () => {
 
   it("trainTestSplit passes columns through", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "d" }),
       node("s", "trainTestSplit", { seed: 1 }),
     ];
     const cols = computeNodeColumns(nodes, [edge("in", "s")], [dataset("d", ["a", "b"])]);
@@ -141,7 +141,7 @@ describe("ML column derivation", () => {
 describe("ML flow validation", () => {
   it("treats a train-only flow (no output node) as valid", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "d" }),
       node("tr", "mlTrainClassifier", { model_type: "random_forest_classifier", target_column: "y", seed: 1 }),
     ];
     const edges = [edge("in", "tr")];
@@ -152,9 +152,9 @@ describe("ML flow validation", () => {
 
   it("flags an mlTrain with no incoming input", () => {
     const nodes = [
-      node("in", "csvInput", { dataset_id: "d" }),
+      node("in", "fileInput", { format: "csv", dataset_id: "d" }),
       node("tr", "mlTrainClustering", { model_type: "kmeans", seed: 1 }),
-      node("out", "csvOutput", { dataset_name: "x" }),
+      node("out", "fileOutput", { format: "csv", dataset_name: "x" }),
     ];
     // mlTrain not connected to the input
     const edges = [edge("in", "out")];
