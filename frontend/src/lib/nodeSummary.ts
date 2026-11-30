@@ -71,12 +71,7 @@ export function getNodeSummary(
 
   switch (type) {
     // ----- Inputs -----
-    case "fileInput":
-    case "csvInput":
-    case "excelInput":
-    case "parquetInput":
-    case "jsonInput":
-    case "textInput": {
+    case "fileInput": {
       const name = str(ctx.datasetName);
       if (!name) return null;
       const version = num(c.dataset_version);
@@ -402,12 +397,6 @@ export function getNodeSummary(
       const format = str(c.format).toUpperCase() || "CSV";
       const name = str(c.dataset_name);
       return clip(name ? `${format} → ${name}` : format);
-    }
-    case "csvOutput":
-    case "excelOutput":
-    case "parquetOutput": {
-      const path = str(c.path);
-      return path ? clip(path) : null;
     }
     case "sqlOutput": {
       const table = str(c.table);

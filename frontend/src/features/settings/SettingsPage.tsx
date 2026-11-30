@@ -170,8 +170,7 @@ export function SettingsPage() {
         <h1 className="text-2xl font-bold">Settings</h1>
         <p className="text-sm text-muted-foreground">
           Runtime configuration for this Ciaren server. Values start from the server&apos;s environment
-          (or built-in defaults); anything you change here is saved in Ciaren&apos;s database, applies to
-          everyone using this server, and survives restarts. Reset a setting to follow the environment again.
+          or built-in defaults. Non-secret overrides apply to everyone using this server and survive restarts. Reset a setting to follow the environment again.
         </p>
       </div>
 

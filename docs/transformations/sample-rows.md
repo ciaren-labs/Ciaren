@@ -4,10 +4,10 @@ search: sample rows random subset frac fraction seed reproducible
 description: Sample Ciaren rows by count or fraction with a required seed. Compare pandas and Polars exports and understand engine-specific results.
 ---
 
-# Sample rows — `sampleRows`
+# Sample rows: `sampleRows`
 
 Take a reproducible random sample. A `seed` is **required** so the same rows are
-selected on every run — important for pipelines you preview, schedule, or export.
+selected on every run, which is important for pipelines you preview, schedule, or export.
 
 <DataTransform
   transform="Sample rows (pandas, frac=0.4, seed=42)"
@@ -29,9 +29,9 @@ selected on every run — important for pipelines you preview, schedule, or expo
 | --- | --- | --- | --- |
 | `n` | int | Conditional | Number of rows (use this **or** `frac`) |
 | `frac` | float | Conditional | Fraction in `(0, 1]` |
-| `seed` | int | **Yes** | Random seed — required so the sample is reproducible |
+| `seed` | int | **Yes** | Random seed, required so the sample is reproducible |
 
-Provide exactly one of `n` or `frac`. The `seed` must be an integer; a sample
+Provide `n` or `frac`; when both are set, `frac` is used and `n` is ignored. The `seed` must be an integer; a sample
 without one is rejected so runs stay reproducible.
 
 ## Generated Python code

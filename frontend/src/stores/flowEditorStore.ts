@@ -51,6 +51,9 @@ interface FlowEditorState {
   sidebarOpen: boolean;
   previewOpen: boolean;
   dirty: boolean;
+  /** Bumped to draw attention to the Save button, e.g. when the assistant needs a saved canvas. */
+  saveNudge: number;
+  nudgeSave: () => void;
   /** Ids of nodes that currently have validation errors (for canvas badges). */
   invalidNodeIds: string[];
   /** Project the current flow belongs to — used to scope the dataset picker. */
@@ -70,6 +73,7 @@ interface FlowEditorState {
   historyGroupAt: number;
 
   setPendingConnection: (pending: PendingConnection | null) => void;
+  acceptProposal: (nodes: FlowNodeType[], edges: FlowEdgeType[]) => void;
   setGraph: (nodes: FlowNodeType[], edges: FlowEdgeType[]) => void;
   setParameters: (parameters: ParameterSpec[]) => void;
   setInvalidNodeIds: (ids: string[]) => void;
@@ -144,6 +148,8 @@ export const useFlowEditorStore = create<FlowEditorState>((set) => ({
   sidebarOpen: false,
   previewOpen: false,
   dirty: false,
+  saveNudge: 0,
+  nudgeSave: () => set((s) => ({ saveNudge: s.saveNudge + 1 })),
   invalidNodeIds: [],
   flowProjectId: null,
   parameters: [],
@@ -162,6 +168,9 @@ export const useFlowEditorStore = create<FlowEditorState>((set) => ({
       pendingConnection: null,
       ...HISTORY_RESET,
     })),
+
+  acceptProposal: (nodes, edges) => set(state => ({ ...checkpoint(state, "assistant:" + state.structureVersion),
+    nodes, edges, dirty: false, selectedNodeId: null, structureVersion: state.structureVersion + 1 })),
 
   setParameters: (parameters) => set({ parameters }),
 

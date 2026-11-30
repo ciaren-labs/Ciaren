@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ReactFlowProvider } from "@xyflow/react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useCreateRun, useFlow, useToggleFlow, useUpdateFlow } from "./hooks";
 import { useCreateSchedule } from "@/features/schedules/hooks";
 import { ScheduleFormDialog } from "@/features/schedules/ScheduleFormDialog";
+import { ApiError } from "@/lib/api/client";
+import { AssistantPanel } from "@/features/assistant/AssistantPanel";
+import type { Flow, GraphJson } from "./types";
 import { FlowEditDialog } from "./FlowEditDialog";
 import { useDatasets } from "@/features/datasets/hooks";
 import { useProjects } from "@/features/projects/hooks";
@@ -34,7 +37,7 @@ export function FlowEditorPage() {
   const navigate = useNavigate();
   const { data: flow, isPending, isError, error, refetch } = useFlow(flowId ?? null);
   const updateFlow = useUpdateFlow();
-  const { data: datasets } = useDatasets(flow?.project_id ?? undefined);
+  const { data: datasets, refetch: refetchDatasets } = useDatasets(flow?.project_id ?? undefined);
   const { data: projects } = useProjects();
 
   const nodes = useFlowEditorStore((s) => s.nodes);
@@ -59,7 +62,25 @@ export function FlowEditorPage() {
   const flowProjectId = useFlowEditorStore((s) => s.flowProjectId);
   const projectName = (projects ?? []).find((p) => p.id === flowProjectId)?.name ?? null;
 
+  const [completedRun, setCompletedRun] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [revision, setRevision] = useState("");
+  const persistedGraph = useRef<GraphJson | null>(null);
+  const rememberSave = (updatedAt: string, graph: GraphJson | null) => {
+    setConflict(false);
+    persistedGraph.current = graph;
+    setRevision(updatedAt);
+  };
+  const acknowledgeMetadata = (result: Flow) => {
+    // A rename/enable can return another editor's newer graph. Only advance
+    // the local canvas revision when its underlying saved graph still matches.
+    if (JSON.stringify(result.graph_json) === JSON.stringify(persistedGraph.current)) {
+      setRevision(result.updated_at);
+    }
+  };
   const [exportOpen, setExportOpen] = useState(false);
+  const [canvasHost, setCanvasHost] = useState<HTMLDivElement | null>(null);
+  const [assistantHost, setAssistantHost] = useState<HTMLDivElement | null>(null);
   const [paramsOpen, setParamsOpen] = useState(false);
   const [runParamsOpen, setRunParamsOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -133,8 +154,10 @@ export function FlowEditorPage() {
       setEngine("pandas");
       setParameters([]);
     }
+    rememberSave(flow?.updated_at ?? "", flow?.graph_json ?? null);
     setFlowProjectId(flow?.project_id ?? null);
     setGraphReadyForFlowId(flow?.id ?? null);
+    setCompletedRun(null);
     return () => reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flow?.id]);
@@ -182,18 +205,91 @@ export function FlowEditorPage() {
     return graph;
   };
 
-  const handleSave = () => {
-    if (!flowId) return;
-    updateFlow.mutate(
-      { id: flowId, body: { graph_json: buildGraph() } },
-      {
-        onSuccess: () => {
-          markClean();
-          toast.success("Flow saved");
-        },
-      },
-    );
+  // Keep imported graph metadata outside the editor's node/edge form intact in a proposal.
+  const assistantCanvas = (): GraphJson => {
+    const previous = persistedGraph.current;
+    if (!previous?.nodes || !previous.edges) return buildGraph();
+    if (!useFlowEditorStore.getState().dirty) return previous;
+    const current = buildGraph();
+    const nodesById = new Map(previous.nodes.map((node) => [node.id, node]));
+    const edgesById = new Map(previous.edges.map((edge) => [edge.id, edge]));
+    const merged = {
+      ...previous,
+      ...current,
+      nodes: current.nodes.map((node) => {
+        const prior = nodesById.get(node.id);
+        return { ...prior, ...node, data: { ...prior?.data, ...node.data } };
+      }),
+      edges: current.edges.map((edge) => ({ ...edgesById.get(edge.id), ...edge })),
+    };
+    if (!current.parameters) {
+      if (previous.parameters?.length === 0) merged.parameters = [];
+      else delete merged.parameters;
+    }
+    return merged;
   };
+
+  const latestCanvas = useRef(assistantCanvas);
+  useLayoutEffect(() => {
+    latestCanvas.current = assistantCanvas;
+  });
+  // `done` receives the saved revision when the canvas is clean afterwards, otherwise null.
+  const saveCanvas = (
+    run: boolean,
+    paramValues?: Record<string, unknown>,
+    done?: (revision: string | null) => void,
+  ) => {
+    if (!flowId || !revision) return done?.(null);
+    const graph = assistantCanvas();
+    const snapshot = JSON.stringify(graph);
+    const session = useFlowEditorStore.getState().sessionId;
+    const inSession = () => session === useFlowEditorStore.getState().sessionId;
+    const onError = (error: Error) => {
+      if (inSession() && error instanceof ApiError && error.status === 409) setConflict(true);
+    };
+    // mutateAsync, not per-call callbacks: a second mutate (Save, Run) detaches
+    // the earlier callbacks and `done` would never run, leaving its caller waiting.
+    void updateFlow
+      .mutateAsync({ id: flowId, body: { graph_json: graph, expected_revision: revision } })
+      .then(
+        (result) => {
+          if (!inSession()) return done?.(null);
+          const unchanged = JSON.stringify(latestCanvas.current()) === snapshot;
+          rememberSave(result.updated_at, result.graph_json);
+          if (!unchanged) {
+            toast.success("Saved the reviewed version. Later canvas edits remain pending.");
+            return done?.(null);
+          }
+          markClean();
+          done?.(result.updated_at);
+          if (run) {
+            createRun.mutate(
+              { engine, parameters: paramValues, expectedRevision: result.updated_at },
+              {
+                onError,
+                onSuccess: (savedRun) => {
+                  if (!inSession()) return;
+                  if (useFlowEditorStore.getState().dirty) setCompletedRun(savedRun.id);
+                  else navigate(`/runs/${savedRun.id}`);
+                },
+              },
+            );
+          } else toast.success("Flow saved");
+        },
+        (error: Error) => {
+          onError(error);
+          done?.(null);
+        },
+      );
+  };
+
+  // The palette search, or its expand button when the palette is collapsed.
+  const focusPalette = () =>
+    document
+      .querySelector<HTMLElement>(
+        'input[placeholder="Search nodes…"], button[aria-label="Show nodes panel"]',
+      )
+      ?.focus();
 
   if (isPending) {
     return (
@@ -221,6 +317,7 @@ export function FlowEditorPage() {
     );
   }
 
+  const reEnable = () => toggleFlow.mutate({ id: flow.id, is_disabled: false }, { onSuccess: acknowledgeMetadata });
   const isDisabled = flow.is_disabled;
   const runReason = isDisabled
     ? "This flow is disabled. Re-enable it first."
@@ -229,28 +326,43 @@ export function FlowEditorPage() {
     ? "This flow is disabled."
     : validation.errors.find((e) => e.code !== "NO_OUTPUT")?.message;
 
-  // Inputs already pin their datasets, so running just executes the saved graph
-  // (on the chosen engine) and takes you to the run's results.
-  const handleRun = (paramValues?: Record<string, unknown>) => {
-    if (!flowId) return;
-    updateFlow.mutate(
-      { id: flowId, body: { graph_json: buildGraph() } },
-      {
-        onSuccess: () => {
-          markClean();
-          createRun.mutate(
-            { engine, parameters: paramValues },
-            { onSuccess: (run) => navigate(`/runs/${run.id}`) },
-          );
-        },
-      },
-    );
-  };
-
   return (
     <ReactFlowProvider>
       <div className="flex h-full flex-col">
         <EditorToolbar
+          assistant={
+            <AssistantPanel
+              key={`${flow.project_id}/${flow.id}`}
+              projectId={flow.project_id}
+              flowId={flow.id}
+              flowName={flow.name}
+              revision={revision}
+              disabled={isDisabled}
+              validation={validation}
+              restored={(updated) => {
+                const graph = updated.graph_json;
+                if (!graph) return;
+                const next = graphToStore(graph);
+                setGraph(next.nodes, next.edges);
+                setParameters(graph.parameters ?? []);
+                setEngine(graph.engine ?? "pandas");
+                rememberSave(updated.updated_at, graph);
+                void refetch();
+                void refetchDatasets();
+              }}
+              datasets={datasets ?? []}
+              current={assistantCanvas}
+              floatingHost={canvasHost}
+              dockHost={assistantHost}
+              saved={(value, graph) => {
+                rememberSave(value, graph);
+                void refetch();
+                void refetchDatasets();
+              }}
+              save={() => new Promise((resolve) => saveCanvas(false, undefined, resolve))}
+              focusPalette={focusPalette}
+            />
+          }
           flowName={flow.name}
           onBack={() => confirmNavigation(() => navigate("/flows"))}
           onRename={() => setEditOpen(true)}
@@ -258,7 +370,7 @@ export function FlowEditorPage() {
           isDisabled={isDisabled}
           dirty={dirty}
           validation={validation}
-          onReEnable={() => toggleFlow.mutate({ id: flow.id, is_disabled: false })}
+          onReEnable={reEnable}
           toggleFlowPending={toggleFlow.isPending}
           canUndo={canUndo}
           canRedo={canRedo}
@@ -275,26 +387,42 @@ export function FlowEditorPage() {
           canRun={validation.canRun}
           createRunPending={createRun.isPending}
           runReason={runReason}
-          onRun={() => (parameters.length > 0 ? setRunParamsOpen(true) : handleRun())}
+          onRun={() => (parameters.length > 0 ? setRunParamsOpen(true) : saveCanvas(true))}
           canExport={validation.canExport}
           onExport={() => setExportOpen(true)}
           parametersCount={parameters.length}
           onOpenParameters={() => setParamsOpen(true)}
           onOpenSchedule={() => setScheduleOpen(true)}
-          onSave={handleSave}
+          onSave={() => saveCanvas(false)}
           savePending={updateFlow.isPending}
         />
 
+        {completedRun && (
+          <p role="status" className="border-b border-border bg-card px-4 py-2 text-sm">
+            Run finished. Your recent edits are still on the canvas.{" "}
+            <a href={`/runs/${completedRun}`} target="_blank" rel="noreferrer" className="font-semibold underline">
+              View run in a new tab
+            </a>
+          </p>
+        )}
+        {conflict && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-border bg-accent px-4 py-2 text-sm">
+            <strong>The saved flow changed.</strong> Your canvas is still open.
+            <a href={`/flows/${flow.id}`} target="_blank" rel="noreferrer" className="font-semibold underline">
+              Compare saved flow in a new tab
+            </a>
+          </div>
+        )}
         {isDisabled && (
           <DisabledFlowBanner
-            onReEnable={() => toggleFlow.mutate({ id: flow.id, is_disabled: false })}
+            onReEnable={reEnable}
           />
         )}
 
         <div className="flex min-h-0 flex-1">
           <NodePalette onAdd={handleAddNode} unlocked={inputReady} />
           <div className="flex min-w-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1">
+            <div ref={setCanvasHost} className="relative min-h-0 flex-1">
               {graphReadyForFlowId === flow.id ? (
                 <FlowCanvas key={flow.id} />
               ) : (
@@ -319,6 +447,7 @@ export function FlowEditorPage() {
             )}
           </div>
           <NodeSidebar />
+          <div ref={setAssistantHost} className="flex min-h-0 shrink-0" />
         </div>
       </div>
 
@@ -345,7 +474,7 @@ export function FlowEditorPage() {
         submitting={updateFlow.isPending || createRun.isPending}
         onSubmit={(values) => {
           setRunParamsOpen(false);
-          handleRun(values);
+          saveCanvas(true, values);
         }}
       />
 
@@ -372,8 +501,8 @@ export function FlowEditorPage() {
         error={updateFlow.error}
         onSubmit={(values) =>
           updateFlow.mutate(
-            { id: flow.id, body: { name: values.name, description: values.description } },
-            { onSuccess: () => setEditOpen(false) },
+            { id: flow.id, body: { expected_revision: revision, name: values.name, description: values.description } },
+            { onSuccess: (result) => {acknowledgeMetadata(result); setEditOpen(false);} },
           )
         }
       />

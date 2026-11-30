@@ -4,7 +4,7 @@ search: round numbers decimals precision numeric
 description: Round selected numeric columns in Ciaren to a chosen decimal precision. Preserve other fields and view pandas and Polars exports.
 ---
 
-# Round numbers — `roundNumbers`
+# Round numbers: `roundNumbers`
 
 Round numeric columns to a number of decimals.
 
@@ -58,7 +58,7 @@ df_2 = df_1.with_columns(pl.col('amount').round(2))
 - **Rounding a floating-point column keeps it floating point** (e.g. `3.0`
   with `decimals: 0`). Use
   [Change types](./cast-types.md) → `integer` if you need whole numbers.
-- Listing a non-numeric column will error — round only numeric columns.
+- Listing a non-numeric column will error; round only numeric columns.
 
 ## See also
 

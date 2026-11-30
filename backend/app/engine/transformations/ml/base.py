@@ -150,13 +150,18 @@ class SklearnPipelineMixin:
 
     # -- code export ---------------------------------------------------------
 
-    def _preprocessor_code(self, config: dict[str, Any]) -> tuple[list[str], list[str]]:
+    def _preprocessor_code(self, config: dict[str, Any], features: str, frame: str) -> tuple[list[str], list[str]]:
         """Emit code that rebuilds the same ColumnTransformer as ``_build_preprocessor``.
 
-        Returns ``(lines, steps)`` where ``lines`` define ``_preprocessor`` and
-        ``steps`` is the leading Pipeline step list (``[]`` when no preprocessing
-        is needed). A nonempty preprocessing config uses explicit column lists;
-        otherwise we detect them by dtype at runtime, exactly like the executor.
+        ``features`` / ``frame`` name the feature-list and training-frame
+        variables. Returns ``(lines, steps)`` where ``lines`` define
+        ``_preprocessor`` and ``steps`` is the leading Pipeline step list (``[]``
+        when no preprocessing is needed). A nonempty preprocessing config uses
+        explicit column lists; otherwise the columns are split by dtype at run
+        time with the executor's ``is_numeric_dtype`` test (``select_dtypes``
+        disagrees on bool and timedelta columns). The ColumnTransformer always
+        lists both transformers: sklearn skips one with an empty column list,
+        which fits and predicts the same as the executor leaving it out.
         """
         pre = config.get("preprocessing") or {}
         impute_numeric = pre.get("impute_numeric", "median")
@@ -170,23 +175,25 @@ class SklearnPipelineMixin:
             lines.append(f"_numeric = {list(pre.get('numeric_columns') or [])!r}")
             lines.append(f"_categorical = {list(pre.get('categorical_columns') or [])!r}")
         else:
-            lines.append("_numeric = [c for c in _features if pd.api.types.is_numeric_dtype(_X[c])]")
-            lines.append("_categorical = [c for c in _features if c not in _numeric]")
+            lines.append(f"_numeric = [c for c in {features} if pd.api.types.is_numeric_dtype({frame}[c])]")
+            lines.append(f"_categorical = [c for c in {features} if c not in _numeric]")
 
         num_steps = [f"('impute', SimpleImputer(strategy={impute_numeric!r}))"]
         if num_strategy in self._SCALER_CLASSES:
             num_steps.append(f"('scale', {self._SCALER_CLASSES[num_strategy]}())")
-        num_pipe = "Pipeline([" + ", ".join(num_steps) + "])"
-        cat_pipe = (
-            "Pipeline(["
-            f"('impute', SimpleImputer(strategy={impute_categorical!r})), "
-            "('encode', OneHotEncoder(handle_unknown='ignore'))])"
-        )
+        cat_steps = [
+            f"('impute', SimpleImputer(strategy={impute_categorical!r}))",
+            "('encode', OneHotEncoder(handle_unknown='ignore'))",
+        ]
         lines += [
-            "_transformers = []",
-            f"if _numeric:\n    _transformers.append(('num', {num_pipe}, _numeric))",
-            f"if _categorical:\n    _transformers.append(('cat', {cat_pipe}, _categorical))",
-            "_preprocessor = ColumnTransformer(_transformers, remainder='drop')",
+            "_preprocessor = ColumnTransformer([",
+            "    ('num', Pipeline([",
+            *(f"        {step}," for step in num_steps),
+            "    ]), _numeric),",
+            "    ('cat', Pipeline([",
+            *(f"        {step}," for step in cat_steps),
+            "    ]), _categorical),",
+            "])",
         ]
         return lines, ["('preprocessor', _preprocessor)"]
 

@@ -9,8 +9,8 @@ search: api connections database sql providers test tables postgres mysql mongo
 Reusable database connections that power the [SQL input](/transformations/sql-input)
 and [SQL output](/transformations/sql-output) nodes. A connection stores the
 non-secret parts of a database target; **passwords are fetched at runtime from
-a secret reference — an env var, the OS keychain (`keyring:NAME`), or a secret
-file (`file:/path`) — and never stored** (see
+a secret reference (an env var, the OS keychain (`keyring:NAME`), or a secret
+file (`file:/path`)) and never stored** (see
 [Connections](/guide/connections) for the security model).
 
 | Method | Path | Description |
@@ -56,13 +56,13 @@ reference naming one of Ciaren's own configuration variables (or, when
 refuses `file:` paths outside the allowed secrets folders
 (`CIAREN_SECRET_FILE_DIRS`), and refuses credential-bearing custom headers
 on REST API connections. `DELETE` returns `409 Conflict` while flows still
-reference the connection — the message lists them; pass `?force=true` to delete
+reference the connection; the message lists them; pass `?force=true` to delete
 anyway (those flows then fail at run time until repointed).
 
 The `/keyring` endpoints back the connection form's "save to keychain" action.
 `POST /api/connections/keyring` takes `{ "name", "value", "overwrite"? }`,
 writes the value to the OS keychain under the `ciaren` service, and returns
-`{ "name", "exists", "reference": "keyring:NAME" }` — never the value. It
+`{ "name", "exists", "reference": "keyring:NAME" }`, never the value. It
 returns `409` if the name is already used (unless `overwrite` is true). The
 submitted value is never persisted by Ciaren, returned, or logged; validation
 errors are redacted so a rejected value never appears in a `422` body. On a
@@ -71,5 +71,5 @@ value on the machine) or terminate TLS in front of the API.
 
 ## See also
 
-- [Database Connections](/guide/connections) — create and manage connections
+- [Database Connections](/guide/connections): create and manage connections
 - [SQL input](/transformations/sql-input) · [SQL output](/transformations/sql-output)

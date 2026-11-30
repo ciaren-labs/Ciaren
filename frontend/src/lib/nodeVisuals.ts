@@ -3,8 +3,6 @@
 // catalog has no React/icon dependency.
 
 import {
-  AlignLeft,
-  Archive,
   AreaChart,
   ArrowRightLeft,
   Blocks,
@@ -16,8 +14,6 @@ import {
   LineChart,
   PieChart,
   Binary,
-  Boxes,
-  Braces,
   Brain,
   BrainCircuit,
   CalendarClock,
@@ -34,7 +30,6 @@ import {
   Droplets,
   Eraser,
   FileDown,
-  FileSpreadsheet,
   FileText,
   Filter,
   FolderOpen,
@@ -54,7 +49,6 @@ import {
   ShieldCheck,
   Shrink,
   Shuffle,
-  Sheet,
   Sigma,
   Sparkles,
   Split,
@@ -71,11 +65,6 @@ import type { NodeCategory } from "@/features/flows/editor/nodeCatalog";
 
 export const NODE_ICONS: Record<string, LucideIcon> = {
   fileInput: FileText,
-  csvInput: FileText,
-  excelInput: FileSpreadsheet,
-  parquetInput: Boxes,
-  jsonInput: Braces,
-  textInput: AlignLeft,
   sqlInput: Database,
   storageInput: FolderOpen,
   dropNulls: Eraser,
@@ -143,9 +132,6 @@ export const NODE_ICONS: Record<string, LucideIcon> = {
   chartBoxPlot: CandlestickChart,
   chartHeatmap: Grid3x3,
   fileOutput: FileDown,
-  csvOutput: FileDown,
-  excelOutput: Sheet,
-  parquetOutput: Archive,
   sqlOutput: DatabaseZap,
   storageOutput: Download,
 };

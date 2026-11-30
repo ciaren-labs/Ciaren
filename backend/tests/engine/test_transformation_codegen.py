@@ -77,6 +77,9 @@ CODEGEN_CASES = [
     ("fill_mode_with_empty", "fillNulls", {"strategy": "mode"}),
     ("fill_mode", "fillNulls", {"strategy": "mode", "columns": ["a"]}),
     ("fill_mode_multimodal", "fillNulls", {"strategy": "mode", "columns": ["a"]}),
+    # all-columns constant on mixed dtypes: only columns the value converts to
+    ("fill_const_text_mixed", "fillNulls", {"value": "x"}),
+    ("fill_const_num_mixed", "fillNulls", {"value": 0}),
     # reshape / compute
     ("groupby", "groupByAggregate", {"group_by": ["a"], "aggregations": {"b": "sum"}}),
     # A widened aggfunc (var) whose polars run-path/export previously disagreed
@@ -95,8 +98,22 @@ CODEGEN_CASES = [
     # (parse strings, cast already-temporal columns), and the input dtype depends
     # on upstream nodes — so each node gets a string-input AND a datetime-input
     # case, and the emitters must reproduce the dispatch in the generated code.
-    ("dateparts", "extractDateParts", {"column": "d", "parts": ["year", "month", "day", "weekday", "hour"]}),
-    ("dateparts_str", "extractDateParts", {"column": "a", "parts": ["year", "month", "day", "weekday", "hour"]}),
+    (
+        "dateparts",
+        "extractDateParts",
+        {
+            "column": "d",
+            "parts": ["year", "month", "day", "weekday", "hour", "quarter", "week", "day_of_year", "minute"],
+        },
+    ),
+    (
+        "dateparts_str",
+        "extractDateParts",
+        {
+            "column": "a",
+            "parts": ["year", "month", "day", "weekday", "hour", "quarter", "week", "day_of_year", "minute"],
+        },
+    ),
     ("parse_dates", "parseDates", {"columns": ["a"]}),
     ("parse_dates_fmt", "parseDates", {"columns": ["a"], "format": "%Y-%m-%d", "errors": "raise"}),
     ("parse_dates_datetime", "parseDates", {"columns": ["d"]}),

@@ -38,7 +38,7 @@ const edge = (source: string, target: string): GraphEdgeLike => ({ source, targe
 
 function inputColsOf(mid: GraphNodeLike): string[] {
   const nodes = [
-    node("in", "csvInput", { dataset_id: "d1" }),
+    node("in", "fileInput", { dataset_id: "d1" }),
     mid,
     node("down", "sortRows", { columns: [] }),
   ];

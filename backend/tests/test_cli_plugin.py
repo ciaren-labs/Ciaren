@@ -208,3 +208,50 @@ def test_plugin_manifest_writes_file(capsys: pytest.CaptureFixture[str], tmp_pat
     )
     assert json.loads(out.read_text(encoding="utf-8"))["id"] == "community.hello"
     assert "Wrote" in capsys.readouterr().out
+
+
+def test_enable_rejects_an_unknown_plugin_id(capsys):
+    """Like the API's 404: a typo must not report success or pre-approve an id."""
+    from app.plugins import get_plugin_state
+
+    with pytest.raises(SystemExit) as exc:
+        main(["enable", "acme.nope"])
+    assert "acme.nope" in str(exc.value.code)
+    assert "Enabled" not in capsys.readouterr().out
+    assert get_plugin_state().entry("acme.nope") is None
+
+
+def _install(src, tmp_path, monkeypatch):
+    from app.plugins.runtime import reset_registry
+
+    monkeypatch.setenv("CIAREN_PLUGIN_INSTALL_DIR", str(tmp_path / "installed"))
+    monkeypatch.setenv("CIAREN_PLUGINS_DIR", str(tmp_path / "installed"))
+    main(["install", str(src), "--dir"])
+    reset_registry()
+
+
+def test_enable_then_disable_an_installed_plugin(src, tmp_path, monkeypatch, capsys):
+    from app.plugins import get_plugin_state
+
+    _install(src, tmp_path, monkeypatch)
+    capsys.readouterr()
+    main(["enable", "community.cli"])
+    assert "Enabled community.cli" in capsys.readouterr().out
+    main(["disable", "community.cli"])
+    assert "Disabled community.cli" in capsys.readouterr().out
+    assert get_plugin_state().entry("community.cli").enabled is False
+
+
+def test_disable_works_for_a_plugin_that_fails_to_load(src, tmp_path, monkeypatch, capsys):
+    """A crashing plugin has no id in the load result; disable is its way out."""
+    from app.plugins import get_plugin_state
+
+    (src / "cli_plugin.py").write_text("raise RuntimeError('boom')\n", encoding="utf-8")
+    _install(src, tmp_path, monkeypatch)
+    state = get_plugin_state()
+    state.set_enabled("community.cli", True)
+    state.set_approved("community.cli", True)
+    state.save()
+    main(["disable", "community.cli"])
+    assert "Disabled community.cli" in capsys.readouterr().out
+    assert get_plugin_state().entry("community.cli").enabled is False

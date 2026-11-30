@@ -13,6 +13,6 @@ If your browser blocked the tab, use the link printed in the terminal below, or:
 The server log is in `/workspaces/.ciaren/data/ciaren.log`. To restart the server, run
 `bash .devcontainer/ciaren.sh serve` in the terminal.
 
-Next steps: [Quick start](https://ciaren.com/docs/latest/guide/quick-start) ·
-[Docs](https://ciaren.com/docs/latest) · If Ciaren is useful to you, a
+Next steps: [Quick start](https://ciaren.com/docs/stable/guide/quick-start) ·
+[Docs](https://ciaren.com/docs/stable) · If Ciaren is useful to you, a
 [star on GitHub](https://github.com/ciaren-labs/Ciaren) helps other people find it.

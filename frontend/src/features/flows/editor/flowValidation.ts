@@ -13,7 +13,6 @@ import {
 import { getConfigSchema } from "@/lib/validators";
 import {
   FILE_INPUT_FORMAT_TO_SOURCE,
-  INPUT_SOURCE_TYPE,
   hasCycle,
   isInputType,
   type GraphEdgeLike,
@@ -116,10 +115,7 @@ export function validateFlow(
     // 2. Input-node dataset compatibility ----------------------------------
     if (isInputType(node.type)) {
       const datasetId = node.data.config.dataset_id;
-      const expected =
-        node.type === "fileInput"
-          ? FILE_INPUT_FORMAT_TO_SOURCE[String(node.data.config.format ?? "csv")] ?? "csv"
-          : INPUT_SOURCE_TYPE[node.type!];
+      const expected = FILE_INPUT_FORMAT_TO_SOURCE[String(node.data.config.format ?? "csv")] ?? "csv";
       if (typeof datasetId === "string" && datasetId) {
         const ds = datasetById.get(datasetId);
         if (!ds) {

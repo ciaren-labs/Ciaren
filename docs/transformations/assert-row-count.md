@@ -4,7 +4,7 @@ description: The Assert row count data quality node (assertRowCount) fails or wa
 search: assert row count min max rows data quality contract check size
 ---
 
-# Assert row count — `assertRowCount`
+# Assert row count: `assertRowCount`
 
 Verify that the number of rows in the dataframe falls within declared bounds.
 
@@ -65,7 +65,7 @@ continues.
   fetch failures before they silently produce empty outputs.
 - **`min_rows=1` is usually the most important check.** An empty dataframe passes
   through all transformation nodes without error, so downstream joins,
-  aggregates, and outputs all succeed on zero rows — which is almost never the
+  aggregates, and outputs all succeed on zero rows, which is almost never the
   desired behavior.
 - **Combine with `warn` for alerts on sparse days.** Set `min_rows` to your
   expected minimum with `mode: "warn"` so the pipeline still produces output

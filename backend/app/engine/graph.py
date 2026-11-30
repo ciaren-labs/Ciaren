@@ -22,6 +22,21 @@ class GraphValidationError(Exception):
     pass
 
 
+# Former single-format file node types, replaced by File Input and File Output. A
+# stored flow can still contain one; validation and import then name the replacement.
+REMOVED_FILE_NODE_TYPES = frozenset(
+    {"csvInput", "excelInput", "parquetInput", "jsonInput", "textInput", "csvOutput", "excelOutput", "parquetOutput"}
+)
+REMOVED_FILE_NODE_HINT = "Single-format file nodes were removed: replace it with a File Input or File Output node."
+
+
+def _unknown_node_type(node_type: str) -> GraphValidationError:
+    message = f"Unknown node type: {node_type!r}"
+    if node_type in REMOVED_FILE_NODE_TYPES:
+        message += f". {REMOVED_FILE_NODE_HINT}"
+    return GraphValidationError(message)
+
+
 def validate_graph(graph: dict[str, Any], require_output: bool = True) -> None:
     nodes: list[dict[str, Any]] = graph.get("nodes", [])
     edges: list[dict[str, Any]] = graph.get("edges", [])
@@ -30,6 +45,7 @@ def validate_graph(graph: dict[str, Any], require_output: bool = True) -> None:
         raise GraphValidationError("Graph has no nodes")
 
     node_ids = {n["id"] for n in nodes}
+    _validate_node_types(nodes)
 
     for edge in edges:
         if edge["source"] not in node_ids:
@@ -55,6 +71,20 @@ def validate_graph(graph: dict[str, Any], require_output: bool = True) -> None:
     _validate_source_handles(nodes, edges)
     _validate_connections(nodes, edges)
     _validate_model_handles(nodes, edges)
+
+
+def _validate_node_types(nodes: list[dict[str, Any]]) -> None:
+    """Reject a type the registry doesn't know before the checks that assume known types."""
+    from app.engine.registry import get_transformation
+
+    for node in nodes:
+        node_type = node["type"]
+        if node_type in _INPUT_TYPES or node_type in _OUTPUT_TYPES:
+            continue
+        try:
+            get_transformation(node_type)
+        except KeyError as exc:
+            raise _unknown_node_type(node_type) from exc
 
 
 def _validate_source_handles(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> None:
@@ -124,7 +154,7 @@ def _validate_connections(nodes: list[dict[str, Any]], edges: list[dict[str, Any
         try:
             transformation = get_transformation(node_type)
         except KeyError as exc:
-            raise GraphValidationError(f"Unknown node type: {node_type!r}") from exc
+            raise _unknown_node_type(node_type) from exc
 
         if transformation.multi_input:
             if not edges_in:
@@ -179,7 +209,7 @@ def validate_node_configs(graph: dict[str, Any]) -> None:
         try:
             transformation = get_transformation(node_type)
         except KeyError as exc:
-            raise GraphValidationError(f"Unknown node type: {node_type!r}") from exc
+            raise _unknown_node_type(node_type) from exc
         label = node.get("data", {}).get("label") or node_type
         try:
             transformation.validate_config(node.get("data", {}).get("config") or {})
