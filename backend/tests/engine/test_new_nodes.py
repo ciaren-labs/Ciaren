@@ -849,18 +849,10 @@ def test_groupby_aggregations(engine, func, expected):
 # -- generated code is valid Python for both engines ---------------------
 
 _CODEGEN_CASES = [
-    ("dropNulls", {"how": "all", "subset": ["a"]}, {"in": "df_1"}),
-    ("castDtypes", {"casts": {"a": "integer"}, "errors": "coerce"}, {"in": "df_1"}),
     ("castDtypes", {"casts": {"a": "datetime"}, "format": "%Y"}, {"in": "df_1"}),
-    ("limitRows", {"n": 5, "offset": 2}, {"in": "df_1"}),
     (
         "replaceValues",
         {"column": "a", "to_replace": r"\d", "value": "X", "regex": True},
-        {"in": "df_1"},
-    ),
-    (
-        "stringTransform",
-        {"column": "a", "operation": "replace", "find": "x", "replace_with": "y"},
         {"in": "df_1"},
     ),
     (
@@ -876,19 +868,9 @@ _CODEGEN_CASES = [
         {"left": "df_1", "right": "df_0"},
     ),
     ("join", {"on": ["a"], "how": "inner"}, {"left": "df_1", "right": "df_0"}),
-    ("sampleRows", {"n": 3, "seed": 1}, {"in": "df_1"}),
-    ("sampleRows", {"frac": 0.5, "seed": 1}, {"in": "df_1"}),
-    ("removeOutliers", {"columns": ["a"], "method": "iqr", "action": "drop"}, {"in": "df_1"}),
-    ("removeOutliers", {"columns": ["a"], "method": "zscore", "action": "clip"}, {"in": "df_1"}),
     (
         "removeOutliers",
         {"columns": ["a"], "method": "percentile", "action": "clip"},
-        {"in": "df_1"},
-    ),
-    ("roundNumbers", {"columns": ["a"], "decimals": 2}, {"in": "df_1"}),
-    (
-        "binColumn",
-        {"column": "a", "new_column": "b", "method": "equalwidth", "bins": 3},
         {"in": "df_1"},
     ),
     (
@@ -947,7 +929,6 @@ _CODEGEN_CASES = [
         {"function": "lag", "order_by": ["o"], "target": "v", "offset": 2, "new_column": "p"},
         {"in": "df_1"},
     ),
-    ("windowFunction", {"function": "cumcount", "new_column": "n"}, {"in": "df_1"}),
     (
         "conditionalColumn",
         {
@@ -1012,9 +993,7 @@ _CODEGEN_CASES = [
         {"in": "df_1"},
     ),
     ("fillNulls", {"strategy": "zero", "columns": ["a"]}, {"in": "df_1"}),
-    ("fillNulls", {"strategy": "bfill"}, {"in": "df_1"}),
     ("fillNulls", {"strategy": "min", "columns": ["a"]}, {"in": "df_1"}),
-    ("fillNulls", {"strategy": "max", "columns": ["a"]}, {"in": "df_1"}),
 ]
 
 

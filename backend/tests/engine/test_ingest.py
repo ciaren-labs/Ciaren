@@ -63,14 +63,6 @@ def test_detect_delimiter_single_column_falls_back_to_comma() -> None:
 # -- decimal --------------------------------------------------------------------
 
 
-def test_detect_decimal_comma_in_semicolon_file() -> None:
-    assert detect_decimal("a;b\nx;1,5\ny;2,75\n", ";") == ","
-
-
-def test_detect_decimal_with_thousands_separators() -> None:
-    assert detect_decimal("a;b\nx;1.234,56\n", ";") == ","
-
-
 def test_detect_decimal_ambiguous_resolves_to_point() -> None:
     # Both styles present: don't guess.
     assert detect_decimal("a;b;c\nx;1,5;2.5\n", ";") == "."

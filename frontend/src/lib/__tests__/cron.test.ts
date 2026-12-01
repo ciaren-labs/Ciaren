@@ -18,27 +18,6 @@ const base: CronModel = {
 };
 
 describe("buildCron", () => {
-  it("builds minutes", () => {
-    expect(buildCron({ ...base, frequency: "minutes", intervalMinutes: 10 })).toBe(
-      "*/10 * * * *",
-    );
-  });
-  it("builds hourly", () => {
-    expect(buildCron({ ...base, frequency: "hourly", minute: 15 })).toBe("15 * * * *");
-  });
-  it("builds daily", () => {
-    expect(buildCron({ ...base, frequency: "daily", minute: 30, hour: 14 })).toBe("30 14 * * *");
-  });
-  it("builds weekly", () => {
-    expect(buildCron({ ...base, frequency: "weekly", minute: 0, hour: 8, weekday: 5 })).toBe(
-      "0 8 * * 5",
-    );
-  });
-  it("builds monthly", () => {
-    expect(buildCron({ ...base, frequency: "monthly", minute: 0, hour: 6, monthday: 15 })).toBe(
-      "0 6 15 * *",
-    );
-  });
   it("passes custom raw through trimmed", () => {
     expect(buildCron({ ...base, frequency: "custom", raw: "  */5 * * * *  " })).toBe("*/5 * * * *");
   });
@@ -46,16 +25,16 @@ describe("buildCron", () => {
 
 describe("parseCron round-trips presets", () => {
   it.each([
-    ["*/5 * * * *", "minutes"],
-    ["*/30 * * * *", "minutes"],
-    ["15 * * * *", "hourly"],
-    ["30 14 * * *", "daily"],
-    ["0 8 * * 5", "weekly"],
-    ["0 6 15 * *", "monthly"],
-  ])("parses %s as %s and rebuilds it", (expr, freq) => {
+    ["*/5 * * * *", { frequency: "minutes", intervalMinutes: 5 }],
+    ["*/30 * * * *", { frequency: "minutes", intervalMinutes: 30 }],
+    ["15 * * * *", { frequency: "hourly", minute: 15 }],
+    ["30 14 * * *", { frequency: "daily", minute: 30, hour: 14 }],
+    ["0 8 * * 5", { frequency: "weekly", minute: 0, hour: 8, weekday: 5 }],
+    ["0 6 15 * *", { frequency: "monthly", minute: 0, hour: 6, monthday: 15 }],
+  ] as const)("parses and rebuilds %s", (expr, expected) => {
     const model = parseCron(expr);
-    expect(model.frequency).toBe(freq);
-    expect(buildCron(model)).toBe(expr);
+    expect(model).toMatchObject(expected);
+    expect(buildCron({ ...model, raw: "" })).toBe(expr);
   });
 
   it("falls back to custom for a step outside 1-59", () => {

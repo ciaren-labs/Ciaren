@@ -345,14 +345,6 @@ def test_sort_na_position(engine_name: str, na_position: str) -> None:
     assert first_is_null == (na_position == "first")
 
 
-@pytest.mark.parametrize("engine_name", ENGINES)
-def test_groupby_agg(engine_name: str) -> None:
-    engine = get_engine(engine_name)
-    frame = _make(engine_name, {"g": ["a", "a", "b"], "v": [1, 2, 3]})
-    out = _pdf(engine, engine.groupby_agg(frame, ["g"], {"v": "sum"}))
-    assert out.set_index("g").loc["a", "v"] == 3
-
-
 def test_polars_groupby_unknown_func_raises() -> None:
     engine = get_engine("polars")
     frame = _make("polars", {"g": ["a"], "v": [1]})
@@ -577,12 +569,22 @@ def test_replace_values(engine_name: str, regex: bool) -> None:
 
 
 @pytest.mark.parametrize("engine_name", ENGINES)
-@pytest.mark.parametrize("operation", ["lower", "upper", "strip", "title", "capitalize", "len"])
-def test_string_simple_ops(engine_name: str, operation: str) -> None:
+@pytest.mark.parametrize(
+    "operation,expected",
+    [
+        ("lower", [" hello world ", "foo bar"]),
+        ("upper", [" HELLO WORLD ", "FOO BAR"]),
+        ("strip", ["hello world", "FOO bar"]),
+        ("title", [" Hello World ", "Foo Bar"]),
+        ("capitalize", [" hello world ", "Foo bar"]),
+        ("len", [13, 7]),
+    ],
+)
+def test_string_simple_ops(engine_name: str, operation: str, expected: list) -> None:
     engine = get_engine(engine_name)
     frame = _make(engine_name, {"s": [" hello world ", "FOO bar"]})
     out = _pdf(engine, engine.string_transform(frame, "s", operation))
-    assert "s" in out.columns
+    assert out["s"].tolist() == expected
 
 
 @pytest.mark.parametrize("engine_name", ENGINES)
