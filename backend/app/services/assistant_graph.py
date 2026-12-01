@@ -13,9 +13,19 @@ from app.schemas.assistant import Plan, Step
 Graph = dict[str, Any]
 INPUTS = {"fileInput"}
 OUTPUTS = {"fileOutput"}
-STEPS = {"limitRows", "sortRows", "dropNulls", "removeDuplicates", "selectColumns", "dropColumns", "filterRows"}
+STEPS = {
+    "limitRows",
+    "sortRows",
+    "dropNulls",
+    "removeDuplicates",
+    "selectColumns",
+    "dropColumns",
+    "filterRows",
+    "groupByAggregate",
+}
 SAFE = INPUTS | OUTPUTS | STEPS
 MAX_NODES, MAX_EDGES = 80, 160
+NUMERIC_TYPES = {"integer", "float", "int64", "float64", "number"}
 
 
 def inspect(graph: Graph) -> tuple[list[Graph], list[Graph]]:
@@ -49,11 +59,22 @@ def inspect(graph: Graph) -> tuple[list[Graph], list[Graph]]:
 
 
 def config(step: Step, names: list[str]) -> dict[str, Any]:
-    if any(i < 0 or i >= len(names) for i in step.columns):
+    indexes = [*step.columns, *(agg.column for agg in step.aggregations or [])]
+    if any(i < 0 or i >= len(names) for i in indexes):
         raise ValidationError("The proposal references an unavailable column.")
-    cols = [names[i] for i in step.columns]
-    if len(cols) != len(set(cols)):
+    if len(indexes) != len(set(indexes)):
         raise ValidationError("Choose distinct columns.")
+    cols = [names[i] for i in step.columns]
+    if step.kind == "groupByAggregate":
+        if (
+            not cols
+            or not step.aggregations
+            or any(value is not None for value in (step.count, step.ascending, step.operator, step.value))
+        ):
+            raise ValidationError("Grouping needs grouping columns and at least one aggregation.")
+        return {"group_by": cols, "aggregations": {names[agg.column]: agg.function for agg in step.aggregations}}
+    if step.aggregations is not None:
+        raise ValidationError("Only grouping steps accept aggregations.")
     if step.kind == "filterRows":
         unary = step.operator in {"isnull", "notnull"}
         if (
@@ -92,7 +113,7 @@ def _validate_comparison(cfg: Graph, dtype: str) -> None:
     if cfg.get("operator") not in {"==", "!=", ">", ">=", "<", "<="}:
         return
     value = cfg.get("value")
-    if dtype in {"integer", "float", "int64", "float64", "number"}:
+    if dtype in NUMERIC_TYPES:
         compatible = type(value) in (int, float)
     elif dtype in {"bool", "boolean"}:
         compatible = type(value) is bool and cfg["operator"] in {"==", "!="}
@@ -108,23 +129,48 @@ def _validate_schemas(graph: Graph, column_types: dict[str, str]) -> None:
     """Propagate the file schema along the supported single-input built-ins."""
     nodes = {node["id"]: node for node in graph["nodes"]}
     parent = {e["target"]: e["source"] for e in graph["edges"]}
-    outputs: dict[str, set[str]] = {}
+    outputs: dict[str, dict[str, str]] = {}
     for node_id in topological_sort(graph):
         node = nodes[node_id]
         kind, cfg = node["type"], node["data"]["config"]
-        schema = outputs[parent[node_id]] if node_id in parent else set(column_types)
+        schema = outputs[parent[node_id]] if node_id in parent else column_types
         cols = cfg.get("columns") or cfg.get("subset") or []
         if kind == "filterRows":
             cols = [cfg.get("column")]
+        elif kind == "groupByAggregate":
+            cols = cfg.get("group_by")
         cols = [cols] if isinstance(cols, str) else cols
         if not isinstance(cols, list) or any(not isinstance(c, str) or c not in schema for c in cols):
             raise GraphValidationError("Unavailable input column")
         if kind == "filterRows":
-            _validate_comparison(cfg, column_types[cols[0]])
-        if kind == "selectColumns":
-            schema = set(cols)
+            _validate_comparison(cfg, schema[cols[0]])
+        elif kind == "groupByAggregate":
+            aggregations = cfg.get("aggregations")
+            if (
+                not isinstance(aggregations, dict)
+                or not cols
+                or len(cols) != len(set(cols))
+                or set(cols) & aggregations.keys()
+            ):
+                raise GraphValidationError("Invalid grouping columns or aggregation settings")
+            grouped = {col: schema[col] for col in cols}
+            for col, function in aggregations.items():
+                if col not in schema:
+                    raise GraphValidationError("Unavailable aggregation column")
+                dtype = schema[col]
+                if function in {"sum", "mean", "median", "std", "var", "prod"} and dtype not in NUMERIC_TYPES:
+                    raise GraphValidationError("The aggregation needs a numeric column")
+                if function in {"count", "nunique"}:
+                    dtype = "integer"
+                elif function in {"mean", "median", "std", "var"}:
+                    dtype = "float"
+                grouped[col] = dtype
+            schema = grouped
+        elif kind == "selectColumns":
+            schema = {col: schema[col] for col in cols}
         elif kind == "dropColumns":
-            schema = schema.difference(cols)
+            dropped = set(cols)
+            schema = {col: dtype for col, dtype in schema.items() if col not in dropped}
             if not schema:
                 raise GraphValidationError("Empty output schema")
         if kind in OUTPUTS and not cfg.get("dataset_name"):
@@ -142,7 +188,7 @@ def compile_plan(
     nodes, edges = inspect(graph)
     specs = {s.id for s in get_registry().node_specs() if s.id in SAFE}
     if any(n["type"] not in specs for n in nodes):
-        raise ValidationError("Automatic edits support file inputs, cleaning steps and file outputs only.")
+        raise ValidationError("Automatic edits support file inputs, guided transformations and file outputs only.")
     if any(step.kind not in specs for step in plan.steps):
         raise ValidationError("The requested node is unavailable on this installation.")
     ref = {n["id"]: f"n{i}" for i, n in enumerate(nodes)}

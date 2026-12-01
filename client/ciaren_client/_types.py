@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal, TypedDict
 
 JsonDict = dict[str, Any]
+RunStatus = Literal["pending", "running", "success", "failed", "cancelled"]
 
 
 class Project(TypedDict, total=False):
@@ -32,12 +33,14 @@ class Dataset(TypedDict, total=False):
     version_count: int
     column_schema: list[JsonDict] | None
     data_sample: list[JsonDict] | None
+    parse_options: JsonDict | None
     column_profile: list[JsonDict] | None
     created_at: str
     updated_at: str
 
 
 class DatasetVersion(TypedDict, total=False):
+    parse_options: JsonDict | None
     id: str
     version_number: int
     row_count: int
@@ -84,7 +87,8 @@ class Run(TypedDict, total=False):
     project_id: str | None
     input_dataset_id: str | None
     input_datasets: list[JsonDict] | None
-    status: str
+    status: RunStatus
+    drift: JsonDict | None
     engine: str
     trigger: str
     schedule_id: str | None
@@ -107,7 +111,8 @@ class Schedule(TypedDict, total=False):
     cron: str
     timezone: str
     engine: str | None
-    enabled: bool
+    is_enabled: bool
+    recent_runs: list[JsonDict]
     catch_up: bool
     max_retries: int
     retry_delay_seconds: int
@@ -128,8 +133,16 @@ class Connection(TypedDict, total=False):
     id: str
     name: str
     provider: str
-    kind: str
-    config: JsonDict
+    connection_type: str
+    host: str | None
+    port: int | None
+    database: str | None
+    username: str | None
+    password_env: str | None
+    options: JsonDict | None
+    last_tested_at: str | None
+    last_test_status: str | None
+    last_test_error: str | None
     created_at: str
     updated_at: str
 
@@ -137,7 +150,6 @@ class Connection(TypedDict, total=False):
 class ConnectionTestResult(TypedDict, total=False):
     ok: bool
     message: str
-    details: JsonDict | None
 
 
 class FileDialect(TypedDict, total=False):
@@ -188,4 +200,15 @@ class FlowMigrationResult(TypedDict, total=False):
     to_version: str
 
 
-RunStatus = Literal["pending", "running", "success", "failed"]
+class ActivityEntry(TypedDict):
+    id: str
+    date: str
+    source: Literal["build", "diagnose", "revert"]
+    state: Literal["available", "recorded", "reverted"]
+    reverses: str | None
+    details: list[JsonDict]
+
+
+class ActivityPage(TypedDict):
+    entries: list[ActivityEntry]
+    next: str | None

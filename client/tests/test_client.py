@@ -5,13 +5,14 @@ Uses respx to mock HTTP calls — no running server required.
 
 from __future__ import annotations
 
+import inspect
 import json
+from contextlib import AsyncExitStack
 from importlib.metadata import version
 
 import httpx
 import pytest
 import respx
-
 from ciaren_client import AsyncCiaren, Ciaren, __version__
 
 BASE = "http://localhost:8055"
@@ -31,6 +32,140 @@ def test_package_version():
     assert __version__ == version("ciaren-client")
 
 
+@pytest.fixture(params=["sync", "async"])
+async def sdk(request):
+    async with AsyncExitStack() as stack:
+        if request.param == "sync":
+            client = stack.enter_context(Ciaren(BASE, webhook_secret=SECRET))
+        else:
+            client = await stack.enter_async_context(AsyncCiaren(BASE, webhook_secret=SECRET))
+        yield client
+
+
+async def result(value):
+    return await value if inspect.isawaitable(value) else value
+
+
+async def test_transformation_category_filters(sdk):
+    def catalog(request):
+        category = request.url.params.get("category")
+        kinds = {"etl": ["sortRows"], "ml": ["mlPredict"], None: ["sortRows", "mlPredict"]}
+        return httpx.Response(200, json=kinds[category])
+
+    with respx.mock(base_url=BASE) as mock:
+        mock.get("/api/transformations").mock(side_effect=catalog)
+        assert await result(sdk.list_transformations(include_ml=False)) == ["sortRows"]
+        assert await result(sdk.list_transformations(category="ml")) == ["mlPredict"]
+        assert await result(sdk.list_transformations()) == ["sortRows", "mlPredict"]
+        with pytest.raises(ValueError, match="include_ml"):
+            await result(sdk.list_transformations(include_ml=False, category="ml"))
+
+
+async def test_upload_forwards_parse_options(sdk, tmp_path):
+    csv_path = tmp_path / "sales.csv"
+    csv_path.write_bytes(b"city;units\nLima;7,5\n")
+    with respx.mock(base_url=BASE) as mock:
+        upload = mock.post("/api/datasets/upload").mock(return_value=httpx.Response(201, json=MOCK_DATASET))
+        await result(sdk.upload_dataset(csv_path, project_id="p", delimiter=";", decimal=",", encoding="utf-8"))
+        assert dict(upload.calls.last.request.url.params) == {
+            "project_id": "p",
+            "delimiter": ";",
+            "decimal": ",",
+            "encoding": "utf-8",
+        }
+        assert csv_path.read_bytes() in upload.calls.last.request.content
+        xlsx_path = tmp_path / "book.xlsx"
+        xlsx_path.write_bytes(b"workbook fixture")
+        await result(sdk.upload_dataset(xlsx_path, project_id="", sheet=0))
+        assert dict(upload.calls.last.request.url.params) == {"sheet": "0"}
+
+
+@pytest.mark.parametrize(
+    "method,suffix",
+    [
+        ("get_dataset_schema", "schema"),
+        ("get_dataset_sample", "sample"),
+        ("get_dataset_profile", "profile"),
+    ],
+)
+async def test_explicit_zero_version_does_not_read_latest(sdk, method, suffix):
+    with respx.mock(base_url=BASE) as mock:
+        mock.get(f"/api/datasets/d/{suffix}", params={"version": "0"}).mock(return_value=httpx.Response(404))
+        with pytest.raises(httpx.HTTPStatusError) as error:
+            await result(getattr(sdk, method)("d", version=0))
+        assert error.value.response.status_code == 404
+
+
+async def test_guarded_update_and_run(sdk):
+    from datetime import datetime, timezone
+
+    stamp = datetime(2026, 1, 2, 3, 4, 5, 123456, tzinfo=timezone.utc)
+    with respx.mock(base_url=BASE) as mock:
+        update = mock.put(f"/api/flows/{FLOW_ID}").mock(return_value=httpx.Response(200, json=MOCK_FLOW))
+        run = mock.post(f"/api/flows/{FLOW_ID}/runs").mock(return_value=httpx.Response(409))
+        await result(sdk.update_flow(FLOW_ID, name="Reviewed", expected_revision=stamp))
+        assert json.loads(update.calls.last.request.content) == {
+            "name": "Reviewed",
+            "expected_revision": stamp.isoformat(),
+        }
+        with pytest.raises(httpx.HTTPStatusError) as error:
+            await result(sdk.create_run(FLOW_ID, expected_revision=stamp.isoformat()))
+        assert error.value.response.status_code == 409
+        assert json.loads(run.calls.last.request.content)["expected_revision"] == stamp.isoformat()
+
+
+async def test_import_portable_document(sdk):
+    document = {"schemaVersion": "1.0.0", "project": {"name": "Ranking"}, "graph": {"nodes": [], "edges": []}}
+    with respx.mock(base_url=BASE) as mock:
+        route = mock.post("/api/flows/import").mock(return_value=httpx.Response(201, json=MOCK_FLOW))
+        assert await result(sdk.import_flow_document(document, project_id="p")) == MOCK_FLOW
+        assert json.loads(route.calls.last.request.content) == {**document, "project_id": "p"}
+        assert "project_id" not in document
+
+
+async def test_async_integer_model_version_sets_alias():
+    with respx.mock(base_url=BASE) as mock:
+        route = mock.post("/api/ml/models/forecast/alias", json={"version": "3", "alias": "candidate"})
+        route.mock(return_value=httpx.Response(200, json={"alias": "candidate"}))
+        async with AsyncCiaren(BASE) as client:
+            assert await client.set_model_alias("forecast", 3, "candidate") == {"alias": "candidate"}
+
+
+async def test_read_next_activity_page(sdk):
+    page = {"entries": [{"id": "e2", "source": "build", "details": []}], "next": "e2"}
+    with respx.mock(base_url=BASE) as mock:
+        route = mock.get(f"/api/assistant/flows/{FLOW_ID}/activity").mock(
+            side_effect=[
+                httpx.Response(200, json=page),
+                httpx.Response(200, json={"entries": [], "next": None}),
+            ]
+        )
+        first = await result(sdk.list_flow_activity(FLOW_ID))
+        assert first == page
+        assert "cursor" not in route.calls.last.request.url.params
+        assert (await result(sdk.list_flow_activity(FLOW_ID, cursor=first["next"])))["next"] is None
+        assert route.calls.last.request.url.params["cursor"] == "e2"
+
+
+async def test_webhook_delivery_key_is_per_call(sdk):
+    with respx.mock(base_url=BASE) as mock:
+        route = mock.post(f"/api/flows/{FLOW_ID}/trigger").mock(return_value=httpx.Response(200, json=MOCK_RUN))
+        await result(sdk.trigger(FLOW_ID, idempotency_key="delivery-1"))
+        assert route.calls.last.request.headers["Idempotency-Key"] == "delivery-1"
+        assert route.calls.last.request.headers["X-Ciaren-Secret"] == SECRET
+        await result(sdk.trigger(FLOW_ID))
+        assert "Idempotency-Key" not in route.calls.last.request.headers
+
+
+@pytest.mark.parametrize("key", ["", "x" * 256])
+async def test_webhook_rejects_unusable_delivery_keys_before_sending(sdk, key):
+    with respx.mock(base_url=BASE, assert_all_called=False) as mock:
+        route = mock.post(f"/api/flows/{FLOW_ID}/trigger").mock(return_value=httpx.Response(200, json=MOCK_RUN))
+        with pytest.raises(ValueError, match="idempotency_key"):
+            await result(sdk.trigger(FLOW_ID, idempotency_key=key))
+        assert not route.called
+
+
 # ---------------------------------------------------------------------------
 # Sync — Ciaren
 # ---------------------------------------------------------------------------
@@ -48,7 +183,9 @@ def test_sync_project_methods():
     with respx.mock(base_url=BASE) as mock:
         create_route = mock.post("/api/projects").mock(return_value=httpx.Response(201, json=MOCK_PROJECT))
         mock.get("/api/projects/proj-1").mock(return_value=httpx.Response(200, json=MOCK_PROJECT))
-        mock.put("/api/projects/proj-1").mock(return_value=httpx.Response(200, json={**MOCK_PROJECT, "color": "emerald"}))
+        mock.put("/api/projects/proj-1").mock(
+            return_value=httpx.Response(200, json={**MOCK_PROJECT, "color": "emerald"})
+        )
         delete_route = mock.delete("/api/projects/proj-1").mock(return_value=httpx.Response(204))
 
         with Ciaren(BASE) as client:
@@ -158,7 +295,9 @@ def test_sync_ml_plugin_and_marketplace_methods():
             return_value=httpx.Response(200, json={"plugin_id": "plugin-1", "removed": True})
         )
         mock.get("/api/marketplace").mock(return_value=httpx.Response(200, json={"configured": True, "plugins": []}))
-        mock.post("/api/marketplace/plugin-1/install").mock(return_value=httpx.Response(200, json={"outcome": "trusted"}))
+        mock.post("/api/marketplace/plugin-1/install").mock(
+            return_value=httpx.Response(200, json={"outcome": "trusted"})
+        )
 
         with Ciaren(BASE) as client:
             metrics = client.get_run_ml_metrics(RUN_ID)
@@ -185,7 +324,7 @@ def test_sync_ml_plugin_and_marketplace_methods():
     assert marketplace["configured"] is True
     assert installed["outcome"] == "trusted"
     assert json.loads(register_route.calls[0].request.content)["stage"] == "staging"
-    assert json.loads(alias_route.calls[0].request.content)["version"] == 3
+    assert json.loads(alias_route.calls[0].request.content)["version"] == "3"
     assert json.loads(activate_route.calls[0].request.content)["pluginId"] == "plugin-1"
 
 
@@ -309,7 +448,9 @@ def test_sync_export_flow_python_notebooks_are_opt_in(kwargs, expected):
 
 def test_sync_stream_logs():
     sse_body = (
+        ": keepalive\n\n"
         'data: {"level": "info", "message": "done"}\n\n'
+        "data: legacy unstructured log\n\n"
         "event: done\n"
         'data: {"status": "success", "run_id": "run-xyz"}\n\n'
     )
@@ -319,7 +460,22 @@ def test_sync_stream_logs():
         )
         with Ciaren(BASE) as client:
             entries = list(client.stream_logs(RUN_ID))
-    assert entries == [{"level": "info", "message": "done"}]
+    assert entries == [{"level": "info", "message": "done"}, {"raw": "legacy unstructured log"}]
+
+
+STREAM_ERROR_PAYLOADS = ('{"detail": "Timed out waiting for run completion"}', '{"detail": "sensitive server detail"}')
+
+
+@pytest.mark.parametrize("payload", STREAM_ERROR_PAYLOADS)
+def test_sync_stream_logs_raises_on_server_timeout(payload):
+    sse_body = f": keepalive\n\nevent: error\ndata: {payload}\n\n"
+    with respx.mock(base_url=BASE) as mock:
+        mock.get(f"/api/runs/{RUN_ID}/logs/stream").mock(
+            return_value=httpx.Response(200, text=sse_body, headers={"content-type": "text/event-stream"})
+        )
+        with Ciaren(BASE) as client:
+            with pytest.raises(TimeoutError, match="^Timed out waiting for run completion$"):
+                next(client.stream_logs(RUN_ID))
 
 
 # ---------------------------------------------------------------------------
@@ -407,8 +563,12 @@ async def test_async_ml_plugin_and_marketplace_methods():
         mock.get("/api/ml/models").mock(return_value=httpx.Response(200, json=[{"name": "churn"}]))
         mock.get("/api/ml/model-catalog").mock(return_value=httpx.Response(200, json=[{"id": "random_forest"}]))
         mock.get("/api/ml/experiments").mock(return_value=httpx.Response(200, json=[{"id": "exp-1"}]))
-        runs_route = mock.get("/api/ml/experiments/exp-1/runs").mock(return_value=httpx.Response(200, json=[{"run_id": RUN_ID}]))
-        mock.get("/api/plugins/diagnostics").mock(return_value=httpx.Response(200, json={"loaded": [], "gated": [], "errors": []}))
+        runs_route = mock.get("/api/ml/experiments/exp-1/runs").mock(
+            return_value=httpx.Response(200, json=[{"run_id": RUN_ID}])
+        )
+        mock.get("/api/plugins/diagnostics").mock(
+            return_value=httpx.Response(200, json={"loaded": [], "gated": [], "errors": []})
+        )
         mock.post("/api/plugins/plugin-1/disable").mock(return_value=httpx.Response(200, json={"id": "plugin-1"}))
         mock.get("/api/plugins/plugin-1/license").mock(
             return_value=httpx.Response(200, json={"plugin_id": "plugin-1", "valid": True})
@@ -591,7 +751,9 @@ def test_sync_flow_run_settings_and_keyring_methods():
 @pytest.mark.asyncio
 async def test_async_stream_logs():
     sse_body = (
+        ": keepalive\n\n"
         'data: {"level": "info", "message": "step 1"}\n\n'
+        "data: legacy unstructured log\n\n"
         'data: {"level": "info", "message": "step 2"}\n\n'
         "event: done\n"
         'data: {"status": "success", "run_id": "run-xyz"}\n\n'
@@ -604,8 +766,22 @@ async def test_async_stream_logs():
             entries = [entry async for entry in client.stream_logs(RUN_ID)]
     assert entries == [
         {"level": "info", "message": "step 1"},
+        {"raw": "legacy unstructured log"},
         {"level": "info", "message": "step 2"},
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("payload", STREAM_ERROR_PAYLOADS)
+async def test_async_stream_logs_raises_on_server_timeout(payload):
+    sse_body = f": keepalive\n\nevent: error\ndata: {payload}\n\n"
+    with respx.mock(base_url=BASE) as mock:
+        mock.get(f"/api/runs/{RUN_ID}/logs/stream").mock(
+            return_value=httpx.Response(200, text=sse_body, headers={"content-type": "text/event-stream"})
+        )
+        async with AsyncCiaren(BASE) as client:
+            with pytest.raises(TimeoutError, match="^Timed out waiting for run completion$"):
+                await anext(client.stream_logs(RUN_ID))
 
 
 @pytest.mark.asyncio

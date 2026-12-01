@@ -48,6 +48,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { FlowValidation } from "@/features/flows/editor/flowValidation";
 import { CanvasHelp } from "./CanvasHelp";
 import { Activity } from "./Activity";
+import { ProposalOptions } from "./ProposalReview";
 import { AssistantMark } from "./AssistantMark";
 import { deltaCounts, summaryParts } from "./changeSummary";
 import { suggestedPrompts } from "./suggestions";
@@ -132,6 +133,8 @@ export function AssistantPanel({
   const [target, setTarget] = useState("");
   const [shareNames, setShareNames] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [selectedDraft, setSelectedDraft] = useState<string>();
+  const sessionId = useFlowEditorStore((s) => s.sessionId);
   const [applying, setApplying] = useState(false);
   const [saving, setSaving] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -174,9 +177,12 @@ export function AssistantPanel({
     staleTime: 0,
   });
   const ready = service.data?.state === "configured";
-  const live = [...turns]
-    .reverse()
-    .find((t) => t.reply?.proposal && t.reply.delta && !t.outcome);
+  const drafts = turns.filter((t) =>
+    t.reply?.proposal && t.reply.delta && !t.outcome &&
+    t.revision === revision && t.session === sessionId,
+  );
+  const newest = drafts[drafts.length - 1];
+  const live = drafts.find((t) => t.id === selectedDraft) ?? newest;
 
   useEffect(
     () => () => {
@@ -315,11 +321,7 @@ export function AssistantPanel({
     abort.current = controller;
     const session = useFlowEditorStore.getState().sessionId;
     setTurns((all) => [
-      ...all.map((t) =>
-        t.reply?.proposal && !t.outcome
-          ? { ...t, outcome: "superseded" as const }
-          : t,
-      ),
+      ...all,
       {
         id,
         mode: turnMode,
@@ -327,6 +329,7 @@ export function AssistantPanel({
         inputs,
         state: "pending",
         base: snapshot,
+        revision: at,
         session,
       },
     ]);
@@ -372,6 +375,7 @@ export function AssistantPanel({
         return;
       }
       const proposal = !!(result.proposal && result.delta);
+      if (proposal) setSelectedDraft(id);
       update(id, {
         state: "reply",
         reply: result,
@@ -386,7 +390,7 @@ export function AssistantPanel({
               ? "Answer ready"
               : "No change proposed",
       );
-      setFocusNext(headingId({ id }));
+      setFocusNext(proposal && drafts.length ? `option-${id}` : headingId({ id }));
       if (!wasOpen.current) setUnseen(true);
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -428,8 +432,8 @@ export function AssistantPanel({
   }
   async function confirm(turn: Turn) {
     const reply = turn.reply;
-    if (!reply?.proposal || !reply.delta || !turn.base || disabled) return;
-    if (!matchesBase(turn)) {
+    if (!reply?.proposal || !reply.delta || !turn.base || disabled || busy || turn !== live) return;
+    if (turn.revision !== latestRevision.current || useFlowEditorStore.getState().dirty || !matchesBase(turn)) {
       update(turn.id, {
         outcome: "discarded",
         state: "error",
@@ -448,14 +452,18 @@ export function AssistantPanel({
         },
       );
       void client.invalidateQueries({ queryKey: activityKey(projectId, flowId) });
+      setTurns((all) => all.map((t) => {
+        if (t.id === turn.id) return { ...t, outcome: "applied" };
+        if (t.reply?.proposal && !t.outcome) return { ...t, outcome: "superseded" };
+        return t;
+      }));
+      setFocusNext("composer");
       if (matchesBase(turn)) {
         // The server's saved graph is authoritative; the local delta covers servers that omit it.
         const graph = result.graph ?? applyDelta(turn.base, reply.delta);
         const next = graphToStore(graph);
         useFlowEditorStore.getState().acceptProposal(next.nodes, next.edges);
         saved(result.revision, graph);
-        update(turn.id, { outcome: "applied" });
-        setFocusNext("composer");
         setToast({
           message: "Proposal applied to the flow.",
           saved: {
@@ -465,8 +473,6 @@ export function AssistantPanel({
           },
         });
       } else {
-        update(turn.id, { outcome: "applied" });
-        setFocusNext("composer");
         setToast({
           message:
             "Saved on the server while the canvas changed. Reload to reconcile both versions.",
@@ -601,6 +607,48 @@ export function AssistantPanel({
     choose(turn.question);
   }
 
+  function review(turn: Turn) {
+    const index = drafts.indexOf(turn);
+    if (index >= 0 && turn !== newest) {
+      return (
+        <Button
+          size="sm" variant="outline" disabled={busy}
+          onClick={() => {
+            setSelectedDraft(turn.id);
+            document.getElementById(`option-${turn.id}`)?.focus();
+          }}
+        >
+          Review option {index + 1}
+        </Button>
+      );
+    }
+    const selected = turn === newest && live ? live : turn;
+    return (
+      <>
+        {turn === newest && drafts.length > 1 && (
+          <ProposalOptions drafts={drafts} selected={selected} datasets={datasets} choose={setSelectedDraft} busy={busy} />
+        )}
+        <ProposalCard
+          key={selected.id}
+          turn={index < 0 && !selected.outcome ? { ...selected, outcome: "superseded" } : selected}
+          latest={selected === live}
+          datasets={datasets}
+          disabled={disabled}
+          dirty={dirty}
+          busy={busy}
+          inspectNode={inspectNode}
+          apply={() => void confirm(selected)}
+          discard={() => {
+            update(selected.id, { outcome: "discarded" });
+            setFocusNext("composer");
+          }}
+          edit={() => edit(selected)}
+          regenerate={() => void generate(selected.question, selected.mode, selected.inputs)}
+        />
+      </>
+    );
+  }
+
   const prompts = suggestedPrompts({
     mode,
     dataset: fact,
@@ -631,7 +679,7 @@ export function AssistantPanel({
         }
       }}
       className={cn(
-        "assistant-panel flex min-h-0 w-[26rem] min-[1280px]:max-[1456px]:w-[22rem] shrink-0 flex-col border-l border-border bg-background max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:w-full max-sm:border-l-0",
+        "assistant-panel nokey flex min-h-0 w-[26rem] min-[1280px]:max-[1456px]:w-[22rem] shrink-0 flex-col border-l border-border bg-background max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:w-full max-sm:border-l-0",
         dockHost ? "h-full" : "fixed inset-y-0 right-0 z-40 shadow-xl",
       )}
     >
@@ -811,21 +859,10 @@ export function AssistantPanel({
                         })}
                       />
                     ) : turn.reply?.proposal && turn.reply.delta ? (
-                      <ProposalCard
-                        turn={turn}
-                        latest={turn === live}
-                        datasets={datasets}
-                        disabled={disabled}
-                        busy={busy}
-                        inspectNode={inspectNode}
-                        apply={() => void confirm(turn)}
-                        discard={() => {
-                          update(turn.id, { outcome: "discarded" });
-                          setFocusNext("composer");
-                        }}
-                        edit={() => edit(turn)}
-                        regenerate={() => void generate(turn.question, turn.mode, turn.inputs)}
-                      />
+                      <>
+                        {review(turn)}
+                        {!!turn.reply.usage?.calls && <UsageLine usage={turn.reply.usage} />}
+                      </>
                     ) : turn.reply?.reason === "needs_choice" && turn.reply.ask && turn.reply.choices?.length ? (
                       <ChoiceCard
                         turn={turn}

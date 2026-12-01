@@ -21,7 +21,7 @@ from editor_smoke import KEY, ROOT, fixture_env
 from playwright.sync_api import Error as BrowserError
 from playwright.sync_api import TimeoutError as BrowserTimeout
 from playwright.sync_api import expect, sync_playwright
-from walkthrough_checks import Failed, check_profile, check_turn, require
+from walkthrough_checks import Failed, check_join_change, check_profile, check_turn, require
 
 DIRECT_KEY = "CIAREN_ASSISTANT_DEEPSEEK_API_KEY"
 BUILD = "Keep all orders by sku. Flag ready_to_fulfill when catalog_status equals active. Sort by order_id."
@@ -330,9 +330,9 @@ def walkthrough(context, base, provider, model, capture, stage):
 
     stage("activity and reversal preview")
     show_activity()
-    entry = panel.get_by_role("listitem").filter(has=page.get_by_role("heading", name="Saved repair"))
+    entry = panel.get_by_role("listitem").filter(has=page.get_by_text(re.compile(r"^Repair saved ·")))
     entry.locator("summary").click()
-    expect(entry.get_by_text("inner → left")).to_be_visible()
+    check_join_change(entry.get_by_role("list", name="Saved change steps"), "inner", "left")
     capture(page, 2200)
     entry.get_by_role("button", name="Preview reversal").click()
     confirm = panel.get_by_role("button", name="Confirm reversal")
@@ -352,12 +352,12 @@ def walkthrough(context, base, provider, model, capture, stage):
     open_panel.click()
     show_activity()
     entry.get_by_role("button", name="Preview reversal").click()
-    expect(panel.get_by_text("left → inner")).to_be_visible()
+    check_join_change(panel.get_by_role("list", name="Reversal steps"), "left", "inner")
     confirm.hover()
     capture(page, 2100)
     confirm.click()
     expect(panel.get_by_text("Reversal saved to activity.")).to_be_visible()
-    last = panel.get_by_role("listitem").filter(has=page.get_by_role("heading", name="Reverted change"))
+    last = panel.get_by_role("listitem").filter(has=page.get_by_text(re.compile(r"^Reversal ·")))
     last.locator("summary").click()
     capture(page, 2200)
     stage("activity privacy")

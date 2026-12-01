@@ -112,7 +112,7 @@ function setup(
     canvas = graph;
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const tree = (list: unknown[]) => (
+  const tree = (list: unknown[], revision = "2026-01-01T00:00:00") => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <ReactFlowProvider>
@@ -121,7 +121,7 @@ function setup(
               flowId="f1"
               flowName="Orders"
               projectId="p1"
-              revision="2026-01-01T00:00:00"
+              revision={revision}
               disabled={options.disabled ?? false}
               datasets={list as never}
               validation={{ errors: [], warnings: [] } as never}
@@ -143,7 +143,7 @@ function setup(
     saved,
     focusPalette,
     canvas: () => canvas,
-    rerender: (list: unknown[]) => view.rerender(tree(list)),
+    rerender: (list: unknown[], revision?: string) => view.rerender(tree(list, revision)),
   };
 }
 
@@ -255,6 +255,89 @@ describe("conversation thread (AC-U2)", () => {
 });
 
 describe("proposal card (AC-U3, AC-U6)", () => {
+  it("compares drafts without saving, applies the chosen earlier draft and retires its alternatives", async () => {
+    const first = proposal({ message: "Keep a sample", proposal: "first" });
+    const second = proposal({
+      message: "Keep fewer rows", proposal: "second",
+      delta: { ...first.delta, changed: [{ ...base.nodes[1], data: { label: "Limit", config: { n: 5 } } }] },
+    });
+    routes["POST /api/assistant/flows/f1/turn"] = () => turns().length === 1 ? first : second;
+    routes["POST /api/assistant/flows/f1/apply"] = () => ({ revision: "r2" });
+    const { saved } = setup();
+    await ask("Sample the orders");
+    await screen.findByRole("button", { name: "Apply and save" });
+    await ask("Sample fewer orders");
+    const options = await screen.findByRole("group", { name: "Compare proposals" });
+    expect(within(options).getByRole("radio", { name: /Option 2.*Keep fewer rows.*5 rows/ })).toBeChecked();
+    fireEvent.click(within(options).getByRole("radio", { name: /Option 1.*Keep a sample/ }));
+    expect(saved).not.toHaveBeenCalled();
+    expect(calls.filter((c) => c.path.endsWith("/apply"))).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Apply and save" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    expect(calls.filter((c) => c.path.endsWith("/apply")).map((c) => c.body)).toEqual([{ proposal: "first" }]);
+    expect(saved.mock.calls[0][1].nodes.find((n) => n.id === "l1")?.data.config.n).toBe(100);
+    expect(screen.queryByRole("button", { name: "Apply and save" })).not.toBeInTheDocument();
+  });
+
+  it("retires open options after a revision-only save", async () => {
+    routes["POST /api/assistant/flows/f1/turn"] = () => proposal();
+    const view = setup();
+    await ask("Keep 100 rows");
+    await screen.findByRole("button", { name: "Apply and save" });
+    view.rerender(datasets, "2026-01-01T00:00:02");
+    expect(screen.getByText("Earlier flow revision")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apply and save" })).not.toBeInTheDocument();
+  });
+
+  it("distinguishes sum and mean when regenerating the same request", async () => {
+    routes["POST /api/assistant/flows/f1/turn"] = () => proposal({
+      delta: {
+        added: [{
+          id: "g1", type: "groupByAggregate", position: { x: 400, y: 0 },
+          data: { label: "Group By", config: {
+            group_by: ["city"], aggregations: { units: turns().length === 1 ? "sum" : "mean" },
+          } },
+        }],
+        changed: [], connected: [], disconnected: [],
+      },
+    });
+    setup();
+    await ask("Summarize units by city");
+    fireEvent.click(await screen.findByRole("button", { name: "Regenerate" }));
+    const options = await screen.findByRole("group", { name: "Compare proposals" });
+    expect(within(options).getByRole("radio", { name: /Option 1.*sum\(units\)/ })).toBeInTheDocument();
+    expect(within(options).getByRole("radio", { name: /Option 2.*mean\(units\)/ })).toBeChecked();
+    expect(within(options).queryByText("Review the proposed canvas changes.")).not.toBeInTheDocument();
+  });
+
+  it("uses each option's expiry and leaves the other draft available after discarding one", async () => {
+    routes["POST /api/assistant/flows/f1/turn"] = () =>
+      proposal({ expires_in: turns().length === 1 ? 0 : 180 });
+    setup();
+    await ask("Keep ten rows");
+    await screen.findByText("Proposal expired");
+    await ask("Try twenty");
+    const options = await screen.findByRole("group", { name: "Compare proposals" });
+    expect(screen.getByRole("button", { name: "Apply and save" })).toBeEnabled();
+    fireEvent.click(within(options).getByRole("radio", { name: /Option 1/ }));
+    expect(screen.getByText("Proposal expired")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apply and save" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.getByRole("button", { name: "Apply and save" })).toBeEnabled();
+    expect(screen.queryByRole("group", { name: "Compare proposals" })).not.toBeInTheDocument();
+  });
+
+  it("keeps a proposal available when the next request fails", async () => {
+    routes["POST /api/assistant/flows/f1/turn"] = () =>
+      turns().length === 1 ? proposal() : new Response(null, { status: 503 });
+    setup();
+    await ask("Keep 100 rows");
+    await screen.findByRole("button", { name: "Apply and save" });
+    await ask("Try another approach");
+    await screen.findByRole("button", { name: "Retry" });
+    expect(screen.getByRole("button", { name: "Apply and save" })).toBeEnabled();
+  });
+
   it("summarises the proposal, focuses its heading and announces it", async () => {
     routes["POST /api/assistant/flows/f1/turn"] = () => proposal();
     setup();
@@ -923,7 +1006,7 @@ describe("apply, undo and activity (AC-U7)", () => {
     expect(screen.getByRole("button", { name: "Create proposal" })).toBeDisabled();
   });
 
-  it("titles entries with the review summary and names what a reversal reverses", async () => {
+  it("summarizes a saved change and exposes its ordered steps and the linked reversal", async () => {
     routes["GET /api/assistant/flows/f1/activity"] = () => ({
       entries: [
         {
@@ -943,7 +1026,7 @@ describe("apply, undo and activity (AC-U7)", () => {
           details: [
             { action: "add_node", kind: "sortRows" },
             { action: "edit_field", kind: "limitRows", field: "n", before: 10, after: 100 },
-            { action: "connect", from: "limitRows", to: "sortRows" },
+            { action: "connect", from: "trainTestSplit", to: "join", source_port: "train", port: "left" },
           ],
         },
       ],
@@ -955,8 +1038,71 @@ describe("apply, undo and activity (AC-U7)", () => {
         <Activity flowId="f1" projectId="p1" revision="r" disabled={false} current={() => base} restored={() => {}} locking={() => {}} />
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole("heading", { name: "1 new node · 1 updated setting · 1 connection" })).toBeInTheDocument();
+    const heading = await screen.findByRole("heading", { name: "1 new node · 1 updated setting · 1 connection" });
+    const entry = within(heading.closest("li")!);
     expect(screen.getByText(/Reverses “1 new node · 1 updated setting · 1 connection”/)).toBeInTheDocument();
+    const disclosure = entry.getByText("View steps (3)", { selector: "summary" });
+    expect(entry.getByText("Number of rows")).not.toBeVisible();
+    fireEvent.click(disclosure);
+    const steps = entry.getByRole("list", { name: "Saved change steps" });
+    const [added, edited, connected] = within(steps).getAllByRole("listitem");
+    expect(added).toHaveTextContent(/Add.*Sort Rows/);
+    expect(edited).toHaveTextContent(/Update setting.*Limit Rows.*Number of rows.*Before\s*10.*After\s*100/);
+    expect(connected).toHaveTextContent(/Connect.*Train \/ Test Split.*Train output.*Join.*Left input/);
+    fireEvent.click(disclosure);
+    expect(steps).not.toBeVisible();
+  });
+
+  it("previews inverse steps without saving and returns focus to the expanded entry on cancel", async () => {
+    routes["GET /api/assistant/flows/f1/activity"] = () => ({
+      entries: [
+        {
+          id: "ev1",
+          date: "2026-01-01T00:00:01Z",
+          source: "diagnose",
+          state: "available",
+          reverses: null,
+          details: [
+            { action: "add_node", kind: "sortRows" },
+            { action: "edit_field", kind: "limitRows", field: "offset", before: 0 },
+            { action: "edit_field", kind: "sortRows", field: "columns" },
+            { action: "connect", from: "limitRows", to: "sortRows" },
+          ],
+        },
+      ],
+      next: null,
+    });
+    routes["POST /api/assistant/flows/f1/activity/ev1/preview"] = () => ({
+      confirmation: "short-lived-reference",
+      details: [
+        { action: "remove_node", kind: "sortRows" },
+        { action: "edit_field", kind: "limitRows", field: "offset", after: 0 },
+        { action: "edit_field", kind: "sortRows", field: "columns" },
+        { action: "disconnect", from: "limitRows", to: "sortRows" },
+      ],
+    });
+    setup();
+    await openPanel();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Activity" }), { button: 0 });
+    const disclosure = await screen.findByText("View steps (4)", { selector: "summary" });
+    fireEvent.click(disclosure);
+    const trigger = screen.getByRole("button", { name: "Preview reversal" });
+    fireEvent.click(trigger);
+
+    const preview = within(await screen.findByRole("region", { name: "Reversal preview" }));
+    expect(preview.getByRole("heading", { name: "Review reversal" })).toHaveFocus();
+    const steps = preview.getByRole("list", { name: "Reversal steps" });
+    const [removed, edited, privateEdit, disconnected] = within(steps).getAllByRole("listitem");
+    expect(removed).toHaveTextContent(/Remove.*Sort Rows/);
+    expect(edited).toHaveTextContent(/Offset.*Before\s*Value not recorded.*After\s*0/);
+    expect(privateEdit).toHaveTextContent(/Columns.*Values not recorded/);
+    expect(disconnected).toHaveTextContent(/Disconnect.*Limit Rows.*Sort Rows/);
+
+    fireEvent.click(preview.getByRole("button", { name: "Cancel reversal" }));
+    expect(screen.queryByRole("region", { name: "Reversal preview" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(screen.getByRole("list", { name: "Saved change steps" })).toBeVisible();
+    expect(calls.some((call) => call.path.endsWith("/revert"))).toBe(false);
   });
 });
 

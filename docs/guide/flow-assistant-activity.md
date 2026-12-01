@@ -10,7 +10,9 @@ Open **Assistant → Activity** to see the confirmed changes for this flow, most
 
 ## What the timeline shows
 
-Entries read **Proposal saved**, **Repair saved** or **Reversal**. Expand **Show details** to see node types, ports and fields, including the before and after for supported settings.
+Entries read **Proposal saved**, **Repair saved** or **Reversal**. Expand **View steps** to see nodes added or removed, connections and their recorded ports, and settings that changed. A setting shows **Before** and **After** when values are available. An omitted value appears as **Value not recorded** if the other value is available.
+
+![A saved Limit Rows change showing the number of rows before (2) and after (1)](/screenshots/assistant-saved-steps.png)
 
 The timeline excludes proposals, requests, provider responses, key material, rows and full graph snapshots. It records the source of a change and your confirmation, without attributing it to a named person.
 
@@ -19,7 +21,7 @@ Activity starts with the first assistant save after upgrading. Run `ciaren db up
 ## Reverse a saved change
 
 1. Save or discard pending canvas edits first.
-2. Expand the entry and choose **Preview reversal**. This shows the inverse edit without changing the flow.
+2. Choose **Preview reversal** on the entry to review how Ciaren will reverse the change. Choose **Cancel reversal** to return to the timeline.
 3. Choose **Confirm reversal**. Ciaren writes a new revision and links it to the original in the same database transaction. The original entry stays visible after reload.
 
 The editor's toolbar Undo is different: it edits the current canvas in memory.

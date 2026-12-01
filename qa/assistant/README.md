@@ -32,6 +32,18 @@ The harness upgrades an empty database to Alembic revision `c9d0e1f2a3b4` with t
 
 For the source-checkout SQLite regression, run `python qa/assistant/editor_smoke.py --screenshots /tmp/ciaren-sqlite-shots` with Playwright installed, a built `frontend/dist`, and the backend environment at `backend/.venv`.
 
+### Verify guided alternatives and saved Activity
+
+With `frontend/dist` built, run this focused walkthrough using Python with Playwright and an installed Chromium. If the backend dependencies are in a different environment, pass that environment's Python with `--backend-python`.
+
+```powershell
+python qa/assistant/guided_alternatives_walkthrough.py --backend-python backend/.venv/Scripts/python.exe
+```
+
+On Windows, use the repository's owner-scoped process launcher when it is available. The walkthrough uses a temporary SQLite database and simulates OpenCode at the HTTP transport. It checks that generating and selecting two proposals leaves the saved flow unchanged, applies the earlier option by keyboard, and compares the runtime download and standalone pandas CSV. It then saves a row-limit edit. After reloading Activity, it checks the before and after values, expands the saved creation steps and previews, cancels and confirms the reversals at mobile width. It verifies the linked history and restored graph and checks for browser console errors.
+
+Pass `--screenshots <directory>` to save the proposal comparison and expanded Activity from a passing run.
+
 ## Run the paid DeepSeek smoke locally
 
 Use the wheel built from this branch. The script opens Chromium against a new, token-protected loopback server with its own empty database. It uses `ciaren serve` and the native DeepSeek adapter with `deepseek-flash`. In paid mode, each invocation can spend up to four API calls on synthetic examples. It makes no automatic retries. Running it again starts a new budget.

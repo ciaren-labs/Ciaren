@@ -102,15 +102,28 @@ class Confirmation(ClosedModel):
     proposal: str = Field(pattern=r"^[0-9a-f]{32}$")
 
 
+class GuidedAggregation(ClosedModel):
+    column: int
+    function: Literal["sum", "mean", "count"]
+
+
 class Step(ClosedModel):
     kind: Literal[
-        "limitRows", "sortRows", "dropNulls", "removeDuplicates", "selectColumns", "dropColumns", "filterRows"
+        "limitRows",
+        "sortRows",
+        "dropNulls",
+        "removeDuplicates",
+        "selectColumns",
+        "dropColumns",
+        "filterRows",
+        "groupByAggregate",
     ]
     operator: Literal["==", "!=", ">", ">=", "<", "<=", "isnull", "notnull"] | None = None
     value: int | float | bool | str | None = None
     columns: list[int] = Field(default_factory=list, max_length=32)
     count: int | None = Field(None, ge=1, le=1000000)
     ascending: bool | None = None
+    aggregations: list[GuidedAggregation] | None = Field(None, min_length=1, max_length=32)
 
 
 class Plan(ClosedModel):

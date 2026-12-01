@@ -205,7 +205,7 @@ async def preflight(db: AsyncSession, flow: Flow, body: Turn) -> Route | Reply:
     if any(n["type"] not in SAFE for n in nodes):
         return unsupported(
             "unsupported_node",
-            "Automatic edits are limited to file flows with supported cleaning steps.",
+            "Automatic edits are limited to file flows with supported transformations.",
             EDIT,
             supported=sorted(STEPS),
         )

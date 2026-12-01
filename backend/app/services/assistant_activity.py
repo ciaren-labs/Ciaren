@@ -158,6 +158,7 @@ def receipt(
         reversible = False
     for n in delta["changed"]:
         ref = digest(event, n["id"])
+        kind = n["type"]
         previous = old_nodes[n["id"]]["data"]["config"]
         current = n["data"]["config"]
         for field in sorted(previous.keys() | current.keys()):
@@ -170,13 +171,16 @@ def receipt(
                 continue
             if field not in FIELDS:
                 reversible = False
-                details.append({"action": "edit_field", "kind": n["type"], "field": "other settings"})
+                label = (
+                    field if kind == "groupByAggregate" and field in {"group_by", "aggregations"} else "other settings"
+                )
+                details.append({"action": "edit_field", "kind": kind, "field": label})
                 continue
             old, new = encoded(event, previous, field), encoded(event, current, field)
             details.append(
                 {
                     "action": "edit_field",
-                    "kind": n["type"],
+                    "kind": kind,
                     "field": field,
                     **({"before": old["literal"]} if "literal" in old else {}),
                     **({"after": new["literal"]} if "literal" in new else {}),

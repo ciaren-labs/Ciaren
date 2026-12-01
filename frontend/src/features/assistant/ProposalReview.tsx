@@ -1,9 +1,10 @@
 import type { Dataset } from "@/features/datasets/types";
 import type { GraphJson, GraphNode } from "@/features/flows/types";
-import type { Delta } from "./api";
+import type { Delta, Turn } from "./api";
 
 import { getNodeSummary } from "@/lib/nodeSummary";
 
+import { cn } from "@/lib/utils";
 import { FlowMap } from "./FlowMap";
 import { nodeMark } from "./nodePresentation";
 import { deltaCounts, summarize } from "./changeSummary";
@@ -23,6 +24,11 @@ function settings(node: GraphNode, datasets: Dataset[]) {
       return `Compare ${c.target_column} with ${c.prediction_column} · ${columns(c.metrics)}`;
     case "join":
       return `${c.how ?? "inner"} Join · key ${[c.on].flat().join(", ")}`;
+    case "groupByAggregate": {
+      const reducers = Object.entries(c.aggregations ?? {})
+        .map(([column, reducer]) => `${reducer}(${column})`);
+      return `Group by ${[c.group_by].flat().join(", ")} · ${reducers.join(", ")}`;
+    }
     case "conditionalColumn": {
       const rule = Array.isArray(c.rules) ? c.rules[0] : undefined;
       if (
@@ -299,5 +305,54 @@ export function ProposalReview({
         </>
       )}
     </section>
+  );
+}
+
+export function ProposalOptions({ drafts, selected, choose, busy, datasets }: {
+  datasets: Dataset[];
+  drafts: Turn[];
+  selected: Turn;
+  choose: (id: string) => void;
+  busy: boolean;
+}) {
+  // Surface settings that distinguish the options even when the requests and counts match.
+  const differentMessages = new Set(drafts.map((turn) => turn.reply!.message)).size > 1;
+  const descriptions = drafts.map(({ reply }) => {
+    const { added, changed } = reply!.delta!;
+    const nodes = [...added, ...changed];
+    return new Set(nodes.map((node) => {
+      const config = node.data.config;
+      // Guided drafts allocate a fresh output name for each proposal.
+      if (node.type === "fileOutput" && /^Flow result [a-f0-9]{12}$/.test(String(config.dataset_name))) {
+        return `${node.data.label} · ${String(config.format).toUpperCase()}`;
+      }
+      return `${node.data.label} · ${settings(node, datasets)}`;
+    }));
+  });
+  return (
+    <fieldset disabled={busy} className="mb-3 grid min-w-0 gap-1.5">
+      <legend className="mb-2 text-sm font-semibold">Compare proposals</legend>
+      {drafts.map((turn, i) => (
+        <label key={turn.id} className={cn(
+          "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-sm",
+          selected.id === turn.id ? "border-primary/60 bg-accent/50" : "border-border bg-card",
+        )}>
+          <input type="radio" id={`option-${turn.id}`} name={drafts[0].id} checked={selected.id === turn.id}
+            onChange={() => choose(turn.id)} className="mt-1 shrink-0 accent-primary" />
+          <span className="min-w-0 break-words">
+            <span className="block text-xs font-semibold text-primary">Option {i + 1}</span>
+            <span className="block font-medium">{turn.question}</span>
+            {differentMessages && (
+              <span className="block text-xs text-muted-foreground">{turn.reply!.message}</span>
+            )}
+            <span className="mt-1 block text-xs">{summarize(deltaCounts(turn.reply!.delta!, turn.base!))}</span>
+            {[...descriptions[i]].filter((text) => descriptions.some((other) => !other.has(text)))
+              .slice(0, 2).map((text) => (
+                <span key={text} className="mt-1 block border-l-2 border-primary/40 pl-2 text-xs">{text}</span>
+              ))}
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }

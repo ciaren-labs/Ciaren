@@ -2,21 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Mapping
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
+from ciaren_client._log_stream import log_stream_ended, parse_log_entry
+from ciaren_client._requests import revision_guard, supplied, transformation_filter, trigger_headers
 from ciaren_client._types import (
+    ActivityPage,
     AppSetting,
     CodeExport,
     Connection,
     ConnectionTestResult,
-    FileDialect,
     Dataset,
     DatasetVersion,
+    FileDialect,
     Flow,
     FlowMigrationResult,
     JsonDict,
@@ -117,9 +120,21 @@ class AsyncCiaren:
     # Datasets
     # ------------------------------------------------------------------
 
-    async def upload_dataset(self, path: str | Path, *, project_id: str | None = None) -> Dataset:
+    async def upload_dataset(
+        self,
+        path: str | Path,
+        *,
+        project_id: str | None = None,
+        delimiter: str | None = None,
+        encoding: str | None = None,
+        decimal: str | None = None,
+        sheet: str | int | None = None,
+    ) -> Dataset:
+        """Upload a file with optional CSV dialect or Excel sheet selection."""
         file_path = Path(path)
-        params = {"project_id": project_id} if project_id else None
+        params = supplied(
+            project_id=project_id or None, delimiter=delimiter, encoding=encoding, decimal=decimal, sheet=sheet
+        )
         with file_path.open("rb") as handle:
             r = await self._client.post(
                 "/api/datasets/upload",
@@ -159,13 +174,13 @@ class AsyncCiaren:
         return await self.get(f"/api/datasets/{dataset_id}/versions", params={"limit": limit, "offset": offset})
 
     async def get_dataset_schema(self, dataset_id: str, *, version: int | None = None) -> Any:
-        return await self.get(f"/api/datasets/{dataset_id}/schema", params={"version": version} if version else None)
+        return await self.get(f"/api/datasets/{dataset_id}/schema", params=supplied(version=version))
 
     async def get_dataset_sample(self, dataset_id: str, *, version: int | None = None) -> Any:
-        return await self.get(f"/api/datasets/{dataset_id}/sample", params={"version": version} if version else None)
+        return await self.get(f"/api/datasets/{dataset_id}/sample", params=supplied(version=version))
 
     async def get_dataset_profile(self, dataset_id: str, *, version: int | None = None) -> Any:
-        return await self.get(f"/api/datasets/{dataset_id}/profile", params={"version": version} if version else None)
+        return await self.get(f"/api/datasets/{dataset_id}/profile", params=supplied(version=version))
 
     async def download_dataset_version(
         self, dataset_id: str, version_number: int, path: str | Path | None = None
@@ -206,9 +221,8 @@ class AsyncCiaren:
         description: str | None = None,
         project_id: str | None = None,
     ) -> Flow:
-        return await self.post(
-            "/api/flows/import",
-            json={
+        return await self.import_flow_document(
+            {
                 "format": format,
                 "name": name,
                 "description": description,
@@ -217,14 +231,24 @@ class AsyncCiaren:
             },
         )
 
+    async def import_flow_document(self, document: Mapping[str, Any], *, project_id: str | None = None) -> Flow:
+        """Import an exported flow_document or a versioned .flow document into a project."""
+        return await self.post("/api/flows/import", json={**document, **supplied(project_id=project_id)})
+
+    async def list_flow_activity(self, flow_id: str, *, cursor: str | None = None) -> ActivityPage:
+        """Read one page of confirmed assistant changes, newest first."""
+        return await self.get(f"/api/assistant/flows/{flow_id}/activity", params=supplied(cursor=cursor))
+
     async def duplicate_flow(self, flow_id: str, *, name: str | None = None) -> Flow:
         return await self.post(f"/api/flows/{flow_id}/duplicate", params={"name": name} if name else None)
 
     async def get_flow(self, flow_id: str) -> Flow:
         return await self.get(f"/api/flows/{flow_id}")
 
-    async def update_flow(self, flow_id: str, **fields: Any) -> Flow:
-        return await self.put(f"/api/flows/{flow_id}", json=fields)
+    async def update_flow(
+        self, flow_id: str, *, expected_revision: str | datetime | None = None, **fields: Any
+    ) -> Flow:
+        return await self.put(f"/api/flows/{flow_id}", json={**fields, **revision_guard(expected_revision)})
 
     async def delete_flow(self, flow_id: str) -> None:
         await self.delete(f"/api/flows/{flow_id}")
@@ -281,15 +305,20 @@ class AsyncCiaren:
         if status:
             params["status"] = status
         if started_after:
-            params["started_after"] = started_after.isoformat() if isinstance(started_after, datetime) else started_after
+            params["started_after"] = (
+                started_after.isoformat() if isinstance(started_after, datetime) else started_after
+            )
         if started_before:
-            params["started_before"] = started_before.isoformat() if isinstance(started_before, datetime) else started_before
+            params["started_before"] = (
+                started_before.isoformat() if isinstance(started_before, datetime) else started_before
+            )
         return await self.get("/api/runs", params=params)
 
     async def create_run(
         self,
         flow_id: str,
         *,
+        expected_revision: str | datetime | None = None,
         input_dataset_id: str | None = None,
         engine: str | None = None,
         timeout_seconds: int | None = None,
@@ -298,6 +327,7 @@ class AsyncCiaren:
         return await self.post(
             f"/api/flows/{flow_id}/runs",
             json={
+                **revision_guard(expected_revision),
                 "input_dataset_id": input_dataset_id,
                 "engine": engine,
                 "timeout_seconds": timeout_seconds,
@@ -377,7 +407,7 @@ class AsyncCiaren:
         return await self.get("/api/ml/model-catalog")
 
     async def set_model_alias(self, model_name: str, version: str | int, alias: str) -> dict[str, Any]:
-        return await self.post(f"/api/ml/models/{model_name}/alias", json={"version": version, "alias": alias})
+        return await self.post(f"/api/ml/models/{model_name}/alias", json={"version": str(version), "alias": alias})
 
     async def clear_model_alias(self, model_name: str, alias: str) -> dict[str, Any]:
         return (await self.request("DELETE", f"/api/ml/models/{model_name}/alias/{alias}")).json()
@@ -471,8 +501,10 @@ class AsyncCiaren:
     async def list_catalog_categories(self) -> list[dict[str, Any]]:
         return await self.get("/api/catalog/categories")
 
-    async def list_transformations(self, *, include_ml: bool = True) -> Any:
-        return await self.get("/api/transformations", params={"include_ml": include_ml})
+    async def list_transformations(
+        self, *, include_ml: bool = True, category: Literal["etl", "ml"] | None = None
+    ) -> list[str]:
+        return await self.get("/api/transformations", params=transformation_filter(include_ml, category))
 
     async def preview_transformation(self, **payload: Any) -> Any:
         return await self.post("/api/transformations/preview", json=payload)
@@ -554,18 +586,11 @@ class AsyncCiaren:
     # Webhook trigger
     # ------------------------------------------------------------------
 
-    def _trigger_headers(self) -> dict[str, str]:
-        if self._secret is None:
-            raise ValueError(
-                "webhook_secret is required to call trigger(). "
-                "Pass it when constructing AsyncCiaren(webhook_secret=...)."
-            )
-        return {"X-Ciaren-Secret": self._secret}
-
     async def trigger(
         self,
         flow_id: str,
         *,
+        idempotency_key: str | None = None,
         engine: str | None = None,
         parameters: dict[str, Any] | None = None,
     ) -> Run:
@@ -581,7 +606,7 @@ class AsyncCiaren:
         r = await self._client.post(
             f"/api/flows/{flow_id}/trigger",
             json=body or None,
-            headers=self._trigger_headers(),
+            headers=trigger_headers(self._secret, idempotency_key),
         )
         r.raise_for_status()
         return r.json()
@@ -593,19 +618,13 @@ class AsyncCiaren:
     async def stream_logs(self, run_id: str) -> AsyncGenerator[dict[str, Any], None]:
         """Yield log entry dicts from GET /api/runs/{id}/logs/stream (SSE).
 
-        Yields each ``data:`` event payload as a dict. Stops after the
-        ``event: done`` frame arrives (that frame itself is not yielded).
+        Stops when the server sends ``event: done``. Raises ``TimeoutError``
+        if the server sends ``event: error`` after timing out.
         """
         async with self._client.stream("GET", f"/api/runs/{run_id}/logs/stream") as response:
             response.raise_for_status()
             async for line in response.aiter_lines():
                 if line.startswith("data:"):
-                    import json
-
-                    payload = line[len("data:"):].strip()
-                    try:
-                        yield json.loads(payload)
-                    except Exception:
-                        yield {"raw": payload}
-                elif line.startswith("event: done"):
+                    yield parse_log_entry(line)
+                elif log_stream_ended(line):
                     return

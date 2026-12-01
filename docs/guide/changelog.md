@@ -14,7 +14,20 @@ breaking changes may still happen between `0.x` releases.
 
 ## [Unreleased]
 
+### Added
+
+- Both Python SDK clients can import an exported or versioned flow document,
+  read saved assistant activity, set upload dialects and Excel sheets, and
+  require a saved revision when updating or running a flow. Webhook callers
+  can reuse a delivery's idempotency key when retrying.
+
 ### Fixed
+
+- The Python SDK applies ETL and ML catalog filters, preserves explicit
+  dataset version numbers, accepts integer model versions when assigning
+  aliases, and reports a server-side log wait timeout as `TimeoutError`.
+  Its response annotations now match the API for cancelled runs, schedule
+  state, upload options, connections and run drift.
 
 - **Diagnose column fix.** When the missing column is a column setting of the
   failing node, submitting the Build request that **Use** *column* fills in no
