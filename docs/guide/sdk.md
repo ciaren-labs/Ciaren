@@ -12,10 +12,13 @@ and an async client (`AsyncCiaren`), and depends only on `httpx`. The package is
 typed (it ships `py.typed`) and licensed under Apache-2.0. The current version
 is `0.5.0`; breaking changes are listed in the changelog.
 
-The SDK does not wrap the [Flow assistant](flow-assistant.md) endpoints, which
-belong to the editor. To build a flow without the editor, call `create_flow`
-with a graph you wrote or exported. To expose a read-only node catalog to your
-own agent, see [Connect your own agent to Ciaren](external-agent.md).
+The SDK can read the [Flow assistant’s saved activity](flow-assistant-activity.md).
+Use the editor to request, approve or reverse a proposal. From Python, use
+`create_flow` with a graph or `import_flow_document` with a portable flow.
+To expose a read-only node catalog to your own agent, see [Connect your own agent to Ciaren](external-agent.md).
+
+The new activity, import, upload, revision and webhook options in this guide
+are available in the source checkout after version `0.5.0`.
 
 ## Installation
 
@@ -34,11 +37,10 @@ pip install -e path/to/Ciaren/client
 ```python
 from ciaren_client import Ciaren
 
-client = Ciaren("http://localhost:8055", webhook_secret="my-secret")
-
-# Trigger a run and wait for it to complete
-run = client.trigger("your-flow-id")
-print(run["status"])  # "success" or "failed"
+with Ciaren("http://localhost:8055") as client:
+    flow = client.get_flow("your-flow-id")
+    run = client.create_run(flow["id"], expected_revision=flow["updated_at"])
+    print(run["status"])
 ```
 
 ::: info Webhook secret required for trigger()
@@ -82,13 +84,13 @@ with Ciaren("http://localhost:8055", webhook_secret="my-secret") as client:
 ### Methods
 
 The sync and async clients expose the same API. Async methods use the same
-names and are awaited.
+names. Await individual requests and use `async for` with `stream_logs`.
 
 | Area | Common methods |
 |---|---|
 | Projects | `list_projects`, `create_project`, `get_project`, `update_project`, `delete_project` |
 | Datasets | `upload_dataset`, `list_datasets`, `get_dataset`, `update_dataset`, `delete_dataset`, `restore_dataset`, `purge_expired_datasets`, `list_dataset_versions`, `download_dataset_version`, `get_dataset_schema`, `get_dataset_sample`, `get_dataset_profile`, `list_dataset_flows` |
-| Flows | `list_flows`, `create_flow`, `import_flow`, `get_flow`, `update_flow`, `delete_flow`, `duplicate_flow`, `migrate_flow_document`, `preview_flow`, `export_flow_python`, `list_flow_schedules`, `list_flow_ml_experiments` |
+| Flows | `list_flows`, `create_flow`, `import_flow`, `import_flow_document`, `get_flow`, `update_flow`, `delete_flow`, `duplicate_flow`, `migrate_flow_document`, `preview_flow`, `export_flow_python`, `list_flow_activity`, `list_flow_schedules`, `list_flow_ml_experiments` |
 | Runs | `create_run`, `list_runs`, `get_run`, `cancel_run`, `retry_run`, `download_run_output`, `stream_logs` |
 | Schedules | `create_schedule`, `list_schedules`, `get_schedule`, `update_schedule`, `delete_schedule`, `run_schedule_now`, `list_schedule_runs` |
 | Connections | `list_connections`, `create_connection`, `get_connection`, `update_connection`, `delete_connection`, `test_connection`, `test_connection_config`, `list_connection_providers`, `list_connection_tables`, `list_connection_objects`, `detect_connection_object_dialect`, `keyring_availability`, `store_keyring_secret`, `get_keyring_secret_status`, `delete_keyring_secret` |
@@ -108,10 +110,16 @@ projects = client.list_projects()
 #### Datasets
 
 ```python
-dataset = client.upload_dataset("sales.csv", project_id=project["id"])
+dataset = client.upload_dataset("sales.csv", project_id=project["id"], delimiter=";", decimal=",")
 schema = client.get_dataset_schema(dataset["id"])
 sample = client.get_dataset_sample(dataset["id"])
 ```
+
+Use `encoding` for a known text encoding and `sheet` for an Excel sheet name
+or zero-based index. If a sheet has a numeric name such as `"0"`, an exact
+name match takes precedence over the index. Omit the options to use server
+detection and the default sheet. Dataset and version responses expose the
+recorded `parse_options`.
 
 #### Flows
 
@@ -133,6 +141,36 @@ copy = client.duplicate_flow("flow-id", name="Sales Pipeline (copy)")
 
 # Validate/migrate a raw .flow document without persisting it
 result = client.migrate_flow_document(document_json)
+
+# Import a complete export. A versioned .flow document is accepted here too.
+copy = client.import_flow_document(export["flow_document"], project_id=project["id"])
+```
+
+The Python client keeps its historical `free_intermediates=True` export
+default. Pass `free_intermediates=False` to retain intermediate dataframes in
+the generated code, matching the default of a direct REST export.
+
+Use the flow’s exact `updated_at` value as `expected_revision` to protect a
+save or a run from concurrent edits. Once you save, use the revision returned
+by that save. A stale revision raises `httpx.HTTPStatusError` with status 409.
+Reload and review the newer flow before trying again.
+
+```python
+saved = client.update_flow(flow["id"], name="Reviewed sales", expected_revision=flow["updated_at"])
+run = client.create_run(saved["id"], expected_revision=saved["updated_at"])
+```
+
+Read confirmed assistant changes in pages, newest first. The cursor comes from
+the previous page and belongs to the same flow.
+
+```python
+page = client.list_flow_activity(flow["id"])
+while True:
+    for entry in page["entries"]:
+        print(entry["date"], entry["source"], entry["details"])
+    if page["next"] is None:
+        break
+    page = client.list_flow_activity(flow["id"], cursor=page["next"])
 ```
 
 #### Runs
@@ -187,8 +225,16 @@ client.cancel_run("run-id")
 
 ```python
 schedule = client.create_schedule("flow-id", "0 9 * * *", timezone="America/Bogota")
-client.run_schedule_now(schedule["id"])
+client.update_schedule(schedule["id"], is_enabled=False)
 ```
+
+The schedule response uses `is_enabled` and includes its `recent_runs`.
+
+#### Available transformations
+
+`list_transformations()` returns the installed transformation types. Pass
+`category="etl"` or its existing equivalent `include_ml=False` for ETL types.
+Use `category="ml"` for ML types available on the server.
 
 #### Connections
 
@@ -275,9 +321,13 @@ client.uninstall_plugin("community.hello")
 
 #### Webhook trigger
 
-`trigger(flow_id, *, engine=None, parameters=None)` starts a run via the
+`trigger(flow_id, *, engine=None, parameters=None, idempotency_key=None)` starts a run via the
 webhook endpoint. It blocks until the run reaches a terminal state and returns
 the full run dict. It raises `httpx.HTTPStatusError` on 4xx/5xx.
+
+For retryable deliveries, pass a nonblank `idempotency_key` of up to 255 characters from the incoming
+event. Reuse that key for retries of that delivery on the same flow to get the
+original run. Use a new key for each distinct delivery.
 
 ```python
 run = client.trigger(
@@ -291,8 +341,9 @@ if run["status"] != "success":
 
 #### Streaming logs
 
-Yield log entry dicts from the SSE stream of a run. Stops when the server sends
-the `done` event.
+`stream_logs` waits for the run to reach a terminal state, yields the stored log
+entries, and stops at the server's `done` event. If the server times out waiting
+for the run, iteration raises the built-in `TimeoutError` in both clients.
 
 ```python
 for entry in client.stream_logs("run-id"):

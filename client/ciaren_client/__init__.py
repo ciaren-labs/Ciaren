@@ -21,13 +21,15 @@ Async usage::
 from ciaren_client._async import AsyncCiaren
 from ciaren_client._sync import Ciaren
 from ciaren_client._types import (
+    ActivityEntry,
+    ActivityPage,
     AppSetting,
     CodeExport,
     Connection,
     ConnectionTestResult,
-    FileDialect,
     Dataset,
     DatasetVersion,
+    FileDialect,
     Flow,
     FlowDocument,
     FlowMigrationResult,
@@ -44,6 +46,8 @@ from ciaren_client._types import (
 __version__ = "0.5.0"
 
 __all__ = [
+    "ActivityEntry",
+    "ActivityPage",
     "AppSetting",
     "AsyncCiaren",
     "Ciaren",
