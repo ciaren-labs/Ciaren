@@ -46,8 +46,16 @@ A proposed fix goes through the same review and save path as Build. An old failu
 What Diagnose sends to the provider is listed in [What the assistant sends to the provider](flow-assistant-privacy.md#diagnose).
 
 ## Canvas tools
+## Canvas tools
 
 - **Check canvas** applies the editor's validation rules and links node-specific issues to their inspector.
-- **Explain selected node** shows the node's summary and a tip.
+- **Explain selected node** shows the node's summary, a usage tip, and a link to the **Ciaren node guide**.
 
-Both run in the browser without a provider and are on the opening screen of the Conversation tab, including when no key is set up.
+Both run locally on your device (marked **On device** in the panel) without a provider and appear on the **Conversation** tab, including when no API key is configured.
+
+### Try both tools without an API key
+
+1. **Check a canvas issue:** Open a flow and add a **Join / Merge** node from the palette without connecting its inputs. Choose **Assistant → Conversation → Check canvas**. The panel lists the validation messages—such as `Join / Merge: the "left" input is not connected.` and `Join / Merge: Provide a join key (or both left & right keys)`—with an **Inspect node** link under each item. Choose **Inspect node** to select that step on the canvas and open its settings.
+2. **Explain a selected node:** With **Join / Merge** (or another built-in node) selected on the canvas, choose **Explain selected node**. The panel shows a short summary (*"Combines two tables side-by-side on matching key columns — equivalent to SQL JOIN."*), a tip (*"Connect the two sources to the 'left' and 'right' handles on the node."*), and a **Ciaren node guide** link.
+
+A clean **Check canvas** result only verifies static editor rules (such as wired inputs and required fields); it does not guarantee a successful run once real data is loaded.
