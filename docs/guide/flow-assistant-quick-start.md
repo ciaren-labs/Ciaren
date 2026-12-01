@@ -67,7 +67,7 @@ Choose **Assistant → Guides** and ask **How do I connect the two inputs of a J
 
 ## How do I revert a saved change in activity history?
 
-To revert a saved assistant change, open the flow’s **Assistant → Activity** history, choose **Show details** on the entry if you want to read it, and choose **Preview reversal**. Review the inverse, then choose **Confirm reversal**. Reload the flow to see both the original save and the reversal. On this example’s otherwise unchanged canvas the four added nodes disappear.
+To revert a saved assistant change, open the flow’s **Assistant → Activity** history. Choose **View steps** on the entry to read the saved changes, then choose **Preview reversal**. Review the inverse, then choose **Confirm reversal**. Reload the flow to see both the original save and the reversal. On this example’s otherwise unchanged canvas the four added nodes disappear.
 
 A reversal creates a new saved revision. The **Undo** button in the editor toolbar changes your local canvas instead. Save or discard pending edits before previewing a reversal. If another editor changes a setting involved in the reversal, keep your local work, compare the saved version and review a fresh preview. Reversing a flow does not run it or remove earlier run results.
 

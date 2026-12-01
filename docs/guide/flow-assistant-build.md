@@ -46,6 +46,10 @@ The assistant works from the saved flow. While the canvas has unsaved edits, the
 
 A proposal opens with a one-sentence summary and up to four short notes. A map of the flow follows, then every added or updated node with its settings.
 
+To compare approaches, choose **Regenerate** or send a different request before applying. When both proposals use the same saved revision, **Compare proposals** shows their requests, change counts and differing node settings. Select an option to inspect its map, connections and full settings. For example, you can compare keeping the top two cities by total units with keeping just the top city. **Apply and save** saves only the selected option. Each proposal has its own expiry time. If a follow-up request fails, you can return to the earlier proposal while it is still valid.
+
+![Two proposed rankings with the different row limits shown before saving](/screenshots/assistant-proposal-options.png)
+
 - Each updated node lists every setting that changes. **All settings** lists every field of a new node.
 - Expand **Connections** to check the ports, or **Compare all settings** to inspect an existing node.
 - **Inspect on canvas** jumps to the node. Updated nodes are highlighted on the canvas while the proposal is open.

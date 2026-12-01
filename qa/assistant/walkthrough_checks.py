@@ -1,6 +1,7 @@
 """Sanitized acceptance checks shared by the live and recorded editor scenarios."""
 
 from playwright.sync_api import Error as BrowserError
+from playwright.sync_api import expect
 
 
 class Failed(Exception):
@@ -64,3 +65,14 @@ def check_profile(get, provider, model):
         == (provider, model, "configured", "env"),
         "Configured adapter, model or credential source did not match.",
     )
+
+
+def check_join_change(steps, before, after):
+    check_setting_change(steps, "Join / Merge", "Join type", before, after)
+
+
+def check_setting_change(steps, node, field, before, after):
+    setting = steps.get_by_role("listitem").filter(has_text=field)
+    expect(setting.get_by_text(node, exact=True)).to_be_visible()
+    expect(setting.get_by_role("term")).to_have_text(["Before", "After"])
+    expect(setting.get_by_role("definition")).to_have_text([before, after])

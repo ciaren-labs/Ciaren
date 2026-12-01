@@ -50,7 +50,7 @@ The assistant can use the datasets you select in the panel and those already on 
 
 ## How it checks its work
 
-The checks run on placeholder rows. Each input keeps its column names, types, row count (up to 200 rows), distinct-value counts and whether a column has nulls, but every value is generated. Each check previews at most 50,000 rows and 2 million cells per node within 15 seconds.
+Build with a tool-calling model checks its work on placeholder rows. Each input keeps its column names, types, row count (up to 200 rows), distinct-value counts and whether a column has nulls, but every value is generated. Each check previews at most 50,000 rows and 2 million cells per node within 15 seconds.
 
 - Types and wiring are checked before you see the proposal.
 - A value-dependent failure, such as text that does not parse as a date, appears when you run the flow. **Diagnose** can then look at it.
@@ -63,9 +63,11 @@ Because no check reads real values, its outcome cannot answer a guess about your
 
 Ciaren does not enable tool calling for the prelisted OpenCode Console models. With them, Build uses guided plans instead:
 
-- up to six basic cleaning steps (limit, sort, drop nulls, remove duplicates, select or drop columns and filter);
+- up to six steps on one dataset using Limit, Sort, Drop Nulls, Remove Duplicates, Select or Drop Columns, Filter and Group By;
 - the two-input Join, described in [Walkthroughs](flow-assistant-walkthroughs.md#join-two-datasets);
 - the three-CSV shipping regression, described in the same page.
+
+Group By can sum or average numeric columns and count non-null values. Use different columns for grouping and aggregation. For example, ask Build to group by `city`, sum `units`, sort the totals descending and keep the top two cities. The result keeps the grouping and aggregation columns under their original names. Ciaren checks grouping settings, wiring and column types before showing the proposal.
 
 A request for charts, models or other nodes is declined with a suggestion to choose a model with tool calling or to edit the canvas, or it returns no change. A model you type is assumed to support tool calling.
 

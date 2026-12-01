@@ -131,6 +131,62 @@ def edge(a, b):
     return {"id": f"e_{a}_out_{b}_in", "source": a, "target": b, "sourceHandle": "out", "targetHandle": "in"}
 
 
+async def test_guided_group_edit_records_setting_names_without_values(client, db_session, monkeypatch):
+    monkeypatch.setattr(get_settings(), "ASSISTANT_PROVIDER", "opencode")
+    old_group, new_group, amount = (f"{PRIVATE}-{suffix}" for suffix in ("old", "new", "amount"))
+    dataset = (
+        await client.post(
+            "/api/datasets/upload", files={"file": ("group.csv", f"{old_group},{new_group},{amount}\na,b,4\n")}
+        )
+    ).json()
+    graph = {
+        "nodes": [
+            node("source", "fileInput", dataset_id=dataset["id"], format="csv"),
+            node("group", "groupByAggregate", group_by=[old_group], aggregations={amount: "sum"}),
+            node("result", "fileOutput", dataset_name="Grouped", format="csv"),
+        ],
+        "edges": [edge("source", "group"), edge("group", "result")],
+    }
+    flow = (await client.post("/api/flows", json={"name": "Group edit", "graph_json": graph})).json()
+    complete = AsyncMock(
+        return_value={
+            "replace": 1,
+            "steps": [
+                {"kind": "groupByAggregate", "columns": [1], "aggregations": [{"column": 2, "function": "mean"}]}
+            ],
+        }
+    )
+    monkeypatch.setattr(assistant_provider, "complete", complete)
+    url = f"/api/assistant/flows/{flow['id']}"
+    body = {
+        "mode": "build",
+        "provider": "opencode",
+        "question": "Change to the second grouping and take the mean.",
+        "revision": flow["updated_at"],
+    }
+    draft = await client.post(url + "/turn", json=body)
+    assert draft.status_code == 200, draft.text
+    context = complete.await_args.args[2]
+    assert context["nodes"][1]["columns"] == [0, 2]
+    assert PRIVATE not in json.dumps(context)
+    saved = await client.post(url + "/apply", json={"proposal": draft.json()["proposal"]})
+    assert saved.status_code == 200, saved.text
+
+    (entry,) = (await client.get(url + "/activity")).json()["entries"]
+    assert entry["details"] == [
+        {"action": "edit_field", "kind": "groupByAggregate", "field": "aggregations"},
+        {"action": "edit_field", "kind": "groupByAggregate", "field": "group_by"},
+    ]
+    assert entry["state"] == "recorded"
+    raw = await db_session.get(AssistantActivity, entry["id"])
+    assert PRIVATE not in json.dumps([raw.details, raw.inverse])
+    assert raw.inverse["updates"] == []
+    preview = await client.post(
+        url + "/activity/" + entry["id"] + "/preview", json={"revision": saved.json()["revision"]}
+    )
+    assert preview.status_code == 409
+
+
 async def test_manual_wiring_private_identifiers_and_independent_edits(db_session):
     a, b, c = node(PRIVATE, "fileInput"), node("b", "fileOutput"), node("c", "limitRows", n=1)
     original = {"nodes": [a, b], "edges": [edge(a["id"], "b")]}

@@ -129,6 +129,7 @@ class ProviderResponse:
 
 
 DEEPSEEK = "https://api.deepseek.com/chat/completions"
+OPENCODE = "https://opencode.ai/inference/openai/v1/chat/completions"
 
 
 def _chat(message, finish):
@@ -222,18 +223,43 @@ def showcase_reply(body):
     return _chat({"content": "", "tool_calls": [call]}, "tool_calls")
 
 
-class ShowcaseProviderResponse(ProviderResponse):
-    def __init__(self, url, *, json, headers, allow_redirects):
+def guided_reply(body):
+    request = loads(body["messages"][1]["content"])
+    assert body["model"] == "minimax-m3" and "tools" not in body
+    assert request["mode"] == "build"
+    if request["nodes"]:
+        assert request["question"] == "Change the existing Limit Rows step to keep one city."
+        limit = next(node for node in request["nodes"] if node["type"] == "limitRows")
+        answer = {"replace": limit["index"], "steps": [{"kind": "limitRows", "count": 1}]}
+        return _chat({"content": dumps(answer)}, "stop")
+    count = {
+        "Sum units by city, sort largest first and keep two cities.": 2,
+        "Sum units by city, sort largest first and keep one city.": 1,
+    }[request["question"]]
+    answer = {
+        "steps": [
+            {"kind": "groupByAggregate", "columns": [0], "aggregations": [{"column": 1, "function": "sum"}]},
+            {"kind": "sortRows", "columns": [1], "ascending": False},
+            {"kind": "limitRows", "count": count},
+        ]
+    }
+    return _chat({"content": dumps(answer)}, "stop")
+
+
+class ChatProviderResponse(ProviderResponse):
+    def __init__(self, reply, *, json, headers, allow_redirects):
         assert not allow_redirects and headers["Authorization"] == "Bearer synthetic-editor-key"
         self.body = json
         self.content = self
+        self.reply = reply
 
     async def iter_chunked(self, size):
-        yield dumps(showcase_reply(self.body)).encode()
+        yield dumps(self.reply(self.body)).encode()
 
 
 def provider_post(url, **kwargs):
-    return (ShowcaseProviderResponse if url == DEEPSEEK else ProviderResponse)(url, **kwargs)
+    reply = {DEEPSEEK: showcase_reply, OPENCODE: guided_reply}.get(url)
+    return ChatProviderResponse(reply, **kwargs) if reply else ProviderResponse(url, **kwargs)
 
 
 # An E2E synchronisation point in the actual compute thread. Tests can edit the
@@ -252,6 +278,12 @@ def controlled_compute(self, *args, **kwargs):
     return execute(self, *args, **kwargs)
 
 
+class FixtureServer(uvicorn.Server):
+    async def on_tick(self, counter):
+        # Let the interpreter serving the fixture exit, even behind a Windows venv launcher.
+        return Path("shutdown-fixture").is_file() or await super().on_tick(counter)
+
+
 if __name__ == "__main__":
     keychain = Keychain()
     with (
@@ -263,4 +295,4 @@ if __name__ == "__main__":
             side_effect=provider_post,
         ),
     ):
-        uvicorn.run(app, host="127.0.0.1", port=int(sys.argv[1]), log_level="warning")
+        FixtureServer(uvicorn.Config(app, host="127.0.0.1", port=int(sys.argv[1]), log_level="warning")).run()

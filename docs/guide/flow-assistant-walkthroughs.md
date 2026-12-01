@@ -30,7 +30,7 @@ Duplicate keys can multiply rows. With null keys on both sides, pandas can match
 
 1. Order 104 has no matching SKU in the catalog. An inner Join drops that order even though the run succeeds. In **Build**, ask to keep every order, including those without a catalog match.
 2. Inspect the highlighted **Join / Merge**. The proposal changes `inner` to `left` and keeps the key and both inputs. Choose **Apply and save** when the preview matches your intent. Use **Run** separately to regenerate the CSV.
-3. Open **Activity**, expand **Show details** on the saved change and select **Preview reversal**. The inverse shows `left → inner`. **Confirm reversal** adds an entry and preserves a later, unrelated sort edit. The next run uses the restored Join.
+3. Open **Activity**, expand **View steps** on the saved change and select **Preview reversal**. The inverse shows `left → inner`. **Confirm reversal** adds an entry and preserves a later, unrelated sort edit. The next run uses the restored Join.
 
 Diagnose is for runs that failed. When the latest run succeeded but rows are missing, describe the repair in Build as above. The recording uses the packaged editor, the synthetic orders audit and a simulated provider response. The canvas, validation, saves and history use the real application.
 

@@ -168,6 +168,7 @@ export function ProposalCard({
   latest,
   datasets,
   disabled,
+  dirty,
   busy,
   inspectNode,
   apply,
@@ -179,6 +180,7 @@ export function ProposalCard({
   latest: boolean;
   datasets: Dataset[];
   disabled: boolean;
+  dirty: boolean;
   busy: boolean;
   inspectNode: (id: string) => void;
   apply: () => void;
@@ -192,7 +194,7 @@ export function ProposalCard({
   const expired = live && seconds === 0;
   const draft = reply.reason && DRAFTS.has(reply.reason) ? REASONS[reply.reason] : undefined;
   const status = turn.outcome
-    ? { applied: "Saved", discarded: "Discarded", superseded: "Replaced by a newer request" }[
+    ? { applied: "Saved", discarded: "Discarded", superseded: "Earlier flow revision" }[
         turn.outcome
       ]
     : expired
@@ -276,7 +278,6 @@ export function ProposalCard({
           </ol>
         </details>
       )}
-      {!!reply.usage?.calls && <UsageLine usage={reply.usage} />}
       {live ? (
         <>
           {disabled && (
@@ -284,6 +285,7 @@ export function ProposalCard({
               This flow is disabled. Re-enable it to apply the proposal.
             </p>
           )}
+          {dirty && <p className="text-xs text-muted-foreground">Save or discard your canvas edits before applying.</p>}
           {/* The primary action spans the card; the rest share even columns, so the
               buttons line up at both dock widths. */}
           <div role="group" aria-label="Proposal actions" className="grid gap-2">
@@ -292,7 +294,7 @@ export function ProposalCard({
             ) : (
               <Button
                 size="sm"
-                disabled={busy || disabled}
+                disabled={busy || disabled || dirty}
                 onClick={() => {
                   if (checkExpiry() > 0) apply();
                 }}

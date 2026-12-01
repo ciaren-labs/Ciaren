@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, History, RotateCcw } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  History,
+  Link2,
+  Minus,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Unlink2,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Flow, GraphJson } from "@/features/flows/types";
 import { getNodeTypeDef } from "@/features/flows/editor/nodeCatalog";
@@ -18,58 +29,160 @@ import {
   type ReversalPreview,
 } from "./api";
 import { factCounts, summarize } from "./changeSummary";
+import { nodeMark } from "./nodePresentation";
 
-type Preview = ReversalPreview;
-const label = (kind?: string) =>
-  (kind && getNodeTypeDef(kind)?.label) || kind || "node";
 const kicker = {
   build: "Proposal saved",
   diagnose: "Repair saved",
   revert: "Reversal",
 };
 
-function Details({ facts }: { facts: Fact[] }) {
+const stepMark: Partial<
+  Record<string, { label: string; Icon: LucideIcon; tone: string }>
+> = {
+  add_node: { label: "Add", Icon: Plus, tone: "bg-success/10 text-success" },
+  remove_node: {
+    label: "Remove",
+    Icon: Minus,
+    tone: "bg-destructive/10 text-destructive",
+  },
+  edit_field: {
+    label: "Update setting",
+    Icon: Pencil,
+    tone: "bg-muted text-primary",
+  },
+  connect: { label: "Connect", Icon: Link2, tone: "bg-info/10 text-info" },
+  disconnect: {
+    label: "Disconnect",
+    Icon: Unlink2,
+    tone: "bg-destructive/10 text-destructive",
+  },
+};
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function StepNode({ kind, port }: { kind?: string; port?: string }) {
+  const { Icon, color } = nodeMark(kind ?? "");
   return (
-    <ul className="space-y-1.5 border-l-2 border-border pl-3 text-sm">
-      {facts.map((f, i) => {
-        if (f.action === "edit_field")
-          return (
-            <li key={i}>
-              {label(f.kind)} · {f.field}
-              {f.before !== undefined && f.after !== undefined ? (
-                <span className="ml-2 inline-flex items-center gap-1.5 font-mono text-xs">
-                  <span className="rounded bg-muted px-1.5 py-0.5 line-through">
-                    {String(f.before)}
-                  </span>
-                  {" → "}
-                  <span className="rounded bg-accent px-1.5 py-0.5 font-semibold text-accent-foreground">
-                    {String(f.after)}
-                  </span>
-                </span>
-              ) : (
-                <span className="text-muted-foreground">
-                  {" "}
-                  · setting changed
-                </span>
-              )}
-            </li>
-          );
-        if (f.kind)
-          return (
-            <li key={i}>
-              {f.action === "add_node" ? "Add" : "Remove"} {label(f.kind)}
-            </li>
-          );
+    <span className="inline-flex max-w-full min-w-0 items-start gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-xs">
+      <Icon aria-hidden className={`mt-0.5 size-3 shrink-0 ${color}`} />
+      <span className="min-w-0 wrap-anywhere">
+        <span className="block font-medium">
+          {(kind && getNodeTypeDef(kind)?.label) || kind || "Node"}
+        </span>
+        {port && <span className="block text-muted-foreground">{port}</span>}
+      </span>
+    </span>
+  );
+}
+
+function fieldLabel(kind?: string, field?: string) {
+  switch (field) {
+    case "how":
+      if (kind === "join") return "Join type";
+      if (kind === "dropNulls") return "Drop when";
+      return "Mode";
+    case "on":
+      return "Join key";
+    case "n":
+      return "Number of rows";
+    case "ascending":
+      return "Sort order";
+    default:
+      return field ? capitalize(field.replace(/_/g, " ")) : "Setting";
+  }
+}
+
+function recordedValue(field: string | undefined, value: unknown) {
+  switch (typeof value) {
+    case "boolean":
+      if (field === "ascending") return value ? "Ascending" : "Descending";
+      return String(value);
+    case "number":
+    case "string":
+      return String(value);
+    default:
+      return undefined;
+  }
+}
+
+function SettingChange({ fact }: { fact: Fact }) {
+  const before = recordedValue(fact.field, fact.before);
+  const after = recordedValue(fact.field, fact.after);
+  return (
+    <>
+      <p className="text-sm font-medium">{fieldLabel(fact.kind, fact.field)}</p>
+      {before === undefined && after === undefined ? (
+        <p className="text-xs text-muted-foreground">Values not recorded</p>
+      ) : (
+        <dl className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <div className="flex max-w-full flex-wrap items-center gap-1.5">
+            <dt className="text-muted-foreground">Before</dt>
+            <dd className="wrap-anywhere rounded-md bg-muted px-1.5 py-0.5">
+              {before ?? "Value not recorded"}
+            </dd>
+          </div>
+          <div className="flex max-w-full flex-wrap items-center gap-1.5">
+            <dt className="flex items-center gap-2 text-muted-foreground">
+              <ArrowRight aria-hidden className="size-3.5 shrink-0" />
+              After
+            </dt>
+            <dd className="wrap-anywhere rounded-md bg-accent px-1.5 py-0.5 font-semibold text-accent-foreground">
+              {after ?? "Value not recorded"}
+            </dd>
+          </div>
+        </dl>
+      )}
+    </>
+  );
+}
+
+function ChangeSteps({ facts, name }: { facts: Fact[]; name: string }) {
+  return (
+    <ol
+      role="list"
+      aria-label={name}
+      className="divide-y divide-border border-y border-border"
+    >
+      {facts.map((fact, i) => {
+        const mark = Object.prototype.hasOwnProperty.call(stepMark, fact.action)
+          ? stepMark[fact.action]
+          : undefined;
+        const { Icon, tone, label } = mark ?? {
+          Icon: History,
+          tone: "bg-muted text-muted-foreground",
+          label: "Change details unavailable",
+        };
+        const connection =
+          fact.action === "connect" || fact.action === "disconnect";
+        const inputPort =
+          fact.port === "in" ? "Input" : fact.port && `${capitalize(fact.port)} input`;
+        const outputPort = fact.source_port && `${capitalize(fact.source_port)} output`;
         return (
-          <li key={i}>
-            {f.action === "connect" ? "Connect" : "Disconnect"} {label(f.from)}{" "}
-            → {label(f.to)}
-            {f.source_port && ` · ${f.source_port} output`}
-            {f.port && f.port !== "in" ? ` · ${f.port} input` : ""}
+          <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 py-2.5">
+            <span className={`grid size-8 place-items-center rounded-md ${tone}`}>
+              <Icon aria-hidden className="size-4" />
+            </span>
+            <div className="min-w-0 space-y-1.5">
+              <p className="text-xs font-semibold">{label}</p>
+              {connection ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <StepNode kind={fact.from} port={outputPort} />
+                  <span className="inline-flex max-w-full min-w-0 items-center gap-1.5">
+                    <ArrowRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="sr-only"> to </span>
+                    <StepNode kind={fact.to} port={inputPort} />
+                  </span>
+                </div>
+              ) : (
+                mark && <StepNode kind={fact.kind} />
+              )}
+              {fact.action === "edit_field" && <SettingChange fact={fact} />}
+            </div>
           </li>
         );
       })}
-    </ul>
+    </ol>
   );
 }
 
@@ -106,7 +219,7 @@ export function Activity({
   });
   const dirty = useFlowEditorStore((s) => s.dirty);
   const [preview, setPreview] = useState<
-    Preview & {
+    ReversalPreview & {
       id: string;
       revision: string;
       snapshot: string;
@@ -124,14 +237,19 @@ export function Activity({
     };
   }, []);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const reviewTrigger = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (preview) reviewHeading.current?.focus();
+    else {
+      reviewTrigger.current?.focus();
+      reviewTrigger.current = null;
+    }
   }, [preview]);
   useEffect(() => {
     if (notice) status.current?.focus();
   }, [notice]);
-  async function review(id: string) {
+  async function review(id: string, trigger: HTMLButtonElement) {
     if (useFlowEditorStore.getState().dirty || disabled || pending) return;
     const session = useFlowEditorStore.getState().sessionId;
     const snapshot = JSON.stringify(current());
@@ -140,8 +258,10 @@ export function Activity({
     setPending(true);
     try {
       const response = await previewReversal(flowId, id, revision);
-      if (alive.current)
+      if (alive.current) {
+        reviewTrigger.current = trigger;
         setPreview({ ...response, id, revision, snapshot, session });
+      }
     } catch (e) {
       if (alive.current)
         setError(e instanceof Error ? e.message : "Preview failed.");
@@ -234,7 +354,7 @@ export function Activity({
           {error}
         </p>
       )}
-      {preview ? (
+      {preview && (
         <section
           aria-label="Reversal preview"
           className="space-y-4 rounded-xl border border-primary/40 bg-accent/40 p-4 shadow-sm"
@@ -246,7 +366,7 @@ export function Activity({
             />
             Review reversal
           </h4>
-          <Details facts={preview.details} />
+          <ChangeSteps facts={preview.details} name="Reversal steps" />
           <p className="text-sm text-muted-foreground">
             Adds a reversal to this flow’s activity.
           </p>
@@ -266,8 +386,9 @@ export function Activity({
             </Button>
           </div>
         </section>
-      ) : (
-        <>
+      )}
+      <div hidden={preview !== undefined}>
+        <div className="grid gap-4">
           {feed.isPending ? (
             <p role="status">Loading activity…</p>
           ) : feed.isError ? (
@@ -321,12 +442,12 @@ export function Activity({
                       )}
                     </div>
                   </div>
-                  <details className="my-3 text-sm">
-                    <summary className="flex min-h-8 cursor-pointer items-center font-medium">
-                      Show details
+                  <details className="mt-1 text-sm">
+                    <summary className="flex min-h-11 w-fit cursor-pointer items-center rounded-sm pr-2 font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                      View steps ({entry.details.length})
                     </summary>
-                    <div className="mt-2">
-                      <Details facts={entry.details} />
+                    <div className="mb-3">
+                      <ChangeSteps facts={entry.details} name="Saved change steps" />
                     </div>
                   </details>
                   {entry.state === "available" ? (
@@ -334,7 +455,7 @@ export function Activity({
                       variant="outline"
                       size="sm"
                       disabled={pending || dirty || disabled}
-                      onClick={() => void review(entry.id)}
+                      onClick={(event) => void review(entry.id, event.currentTarget)}
                     >
                       <RotateCcw aria-hidden className="size-3.5" />
                       Preview reversal
@@ -363,8 +484,8 @@ export function Activity({
               Load older changes
             </Button>
           )}
-        </>
-      )}
+        </div>
+      </div>
     </div>
   );
 }

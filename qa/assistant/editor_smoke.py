@@ -23,6 +23,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 
 from playwright.sync_api import expect, sync_playwright
+from walkthrough_checks import check_join_change
 
 ROOT = Path(__file__).resolve().parents[2]
 KEY = "synthetic-editor-key"
@@ -519,9 +520,9 @@ def run(base, shots, work, *, python=DEFAULT_PYTHON, legacy=None):
         dialog.get_by_role("button", name="Check canvas").click()
         expect(dialog.get_by_text("Canvas checks passed.", exact=False)).to_be_visible()
         activity.click()
-        repair = dialog.get_by_role("listitem").filter(has=page.get_by_role("heading", name="Saved repair"))
+        repair = dialog.get_by_role("listitem").filter(has=page.get_by_text(re.compile(r"^Repair saved ·")))
         repair.locator("summary").click()
-        expect(repair.get_by_text("inner → left")).to_be_visible()
+        check_join_change(repair.get_by_role("list", name="Saved change steps"), "inner", "left")
         page.screenshot(path=shots / "history-desktop.png")
         page.set_viewport_size({"width": 390, "height": 844})
         expect(repair.get_by_role("button", name="Preview reversal")).to_be_in_viewport()
@@ -530,7 +531,7 @@ def run(base, shots, work, *, python=DEFAULT_PYTHON, legacy=None):
         runs = len(get("/runs"))
         repair.get_by_role("button", name="Preview reversal").click()
         expect(dialog.get_by_role("heading", name="Review reversal")).to_be_focused()
-        expect(dialog.get_by_text("left → inner")).to_be_visible()
+        check_join_change(dialog.get_by_role("list", name="Reversal steps"), "left", "inner")
         page.screenshot(path=shots / "reversal-preview.png")
         dialog.get_by_role("button", name="Cancel reversal").click()
         assert get(path)["graph_json"] == saved and len(get("/assistant" + path + "/activity")["entries"]) == 2
@@ -556,9 +557,9 @@ def run(base, shots, work, *, python=DEFAULT_PYTHON, legacy=None):
         button.click()
         activity.click()
         expect(repair.get_by_text("Already reverted")).to_be_visible()
-        reversed_card = dialog.get_by_role("listitem").filter(has=page.get_by_role("heading", name="Reverted change"))
+        reversed_card = dialog.get_by_role("listitem").filter(has=page.get_by_text(re.compile(r"^Reversal ·")))
         reversed_card.locator("summary").click()
-        expect(reversed_card.get_by_text("left → inner")).to_be_visible()
+        check_join_change(reversed_card.get_by_role("list", name="Saved change steps"), "left", "inner")
         page.screenshot(path=shots / "reverted.png")
         rows = get("/assistant" + path + "/activity")["entries"]
         assert [x["source"] for x in rows] == ["revert", "diagnose", "build"]
@@ -752,7 +753,7 @@ def serve(work, env, python):
             raise TimeoutError("Ciaren did not become ready")
         yield base
     finally:
-        proc.terminate()
+        (work / "shutdown-fixture").touch()
         try:
             proc.wait(timeout=15)
         except subprocess.TimeoutExpired:
@@ -762,7 +763,13 @@ def serve(work, env, python):
 
 def fixture_env(work):
     env = {k: v for k, v in os.environ.items() if k in {"PATH", "LANG", "SYSTEMROOT", "TMPDIR"}}
-    env.update(HOME=str(work), CIAREN_SEED_DEMO="false", CIAREN_SCHEDULER_ENABLED="false", CIAREN_ML_ENABLED="false")
+    env.update(
+        HOME=str(work),
+        USERPROFILE=str(work),
+        CIAREN_SEED_DEMO="false",
+        CIAREN_SCHEDULER_ENABLED="false",
+        CIAREN_ML_ENABLED="false",
+    )
     return env
 
 

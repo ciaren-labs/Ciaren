@@ -1,4 +1,6 @@
 import json
+from csv import DictReader
+from io import StringIO
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -292,6 +294,103 @@ async def test_review_apply_replay_export_and_diagnosis(client, enabled, db_sess
     assert r.json()["delta"]["changed"][0]["data"]["config"]["n"] == 2
     await client.put(f"/api/flows/{flow['id']}", json={"name": "Concurrent rename"})
     assert (await client.post(url + "/apply", json={"proposal": r.json()["proposal"]})).status_code == 409
+
+
+@pytest.fixture
+async def guided_ranking(client, enabled, monkeypatch):
+    monkeypatch.setattr(enabled, "ASSISTANT_PROVIDER", "opencode")
+    flow = (await client.post("/api/flows", json={"name": "Rank cities"})).json()
+    data = f"city,units,internal_note\nQuito,1,{ROW}\nQuito,2,x\nQuito,3,x\nOslo,4,x\nOslo,4,x\nLima,9,x\nLyon,1,x\n"
+    dataset = (await client.post("/api/datasets/upload", files={"file": ("sales.csv", data)})).json()
+    body = {"mode": "build", "provider": "opencode", "revision": flow["updated_at"], "dataset_id": dataset["id"]}
+    return flow, body
+
+
+@pytest.mark.parametrize(
+    ("function", "frame_engine", "expected"),
+    [
+        ("sum", "pandas", [("Lima", 9), ("Oslo", 8)]),
+        ("sum", "polars", [("Lima", 9), ("Oslo", 8)]),
+        ("mean", "polars", [("Lima", 9), ("Oslo", 4)]),
+        ("count", "pandas", [("Quito", 3), ("Oslo", 2)]),
+    ],
+)
+async def test_guided_group_plan_applies_and_runs(
+    client, guided_ranking, monkeypatch, function, frame_engine, expected
+):
+    flow, body = guided_ranking
+    column = 2 if function == "count" else 1
+    result_column = "internal_note" if function == "count" else "units"
+    filters = [{"kind": "filterRows", "columns": [column], "operator": ">", "value": 1}] if function == "count" else []
+    steps = [
+        {"kind": "groupByAggregate", "columns": [0], "aggregations": [{"column": column, "function": function}]},
+        *filters,
+        {"kind": "sortRows", "columns": [column], "ascending": False},
+        {"kind": "limitRows", "count": 2},
+    ]
+    complete = AsyncMock(return_value={"steps": steps})
+    monkeypatch.setattr(assistant_provider, "complete", complete)
+    flow_url = f"/api/flows/{flow['id']}"
+    assistant_url = f"/api/assistant/flows/{flow['id']}"
+    question = f"Group by column 0 and {function} column {column}."
+    if filters:
+        question += " Keep counts above 1."
+    r = await client.post(assistant_url + "/turn", json={**body, "question": question + " Keep the top two."})
+    assert r.status_code == 200, r.text
+    reply = r.json()
+    provider_context = complete.await_args.args[2]
+    assert "groupByAggregate" in provider_context["catalog"]
+    assert not any(secret in repr(provider_context) for secret in (ROW, "city", "units", "internal_note", "sales.csv"))
+    expected_types = ["fileInput", *(step["kind"] for step in steps), "fileOutput"]
+    assert [node["type"] for node in reply["delta"]["added"]] == expected_types
+    assert (await client.get(flow_url)).json()["graph_json"] == flow["graph_json"]
+
+    apply = await client.post(assistant_url + "/apply", json={"proposal": reply["proposal"]})
+    assert apply.status_code == 200, apply.text
+    saved = (await client.get(flow_url)).json()["graph_json"]
+    assert saved == apply.json()["graph"]
+    out = saved["nodes"][-1]
+    run = await client.post(flow_url + "/runs", json={"engine": frame_engine})
+    assert run.status_code == 201 and run.json()["status"] == "success", run.text
+    result = await client.get(f"/api/runs/{run.json()['id']}/output", params={"node_id": out["id"]})
+    assert result.status_code == 200, result.text
+    rows = DictReader(StringIO(result.text))
+    assert rows.fieldnames == ["city", result_column]
+    assert [(row["city"], float(row[result_column])) for row in rows] == expected
+
+
+@pytest.mark.parametrize(
+    ("columns", "aggregations", "after", "detail"),
+    [
+        ([0], [{"column": 1, "function": "unavailable"}], [], "supported proposal"),
+        ([0], [{"column": 3, "function": "sum"}], [], "unavailable column"),
+        ([0], [{"column": 0, "function": "count"}], [], "distinct columns"),
+        ([0], [{"column": 2, "function": "mean"}], [], "failed Ciaren validation"),
+        (
+            [0],
+            [{"column": 1, "function": "sum"}],
+            [{"kind": "sortRows", "columns": [2]}],
+            "failed Ciaren validation",
+        ),
+    ],
+)
+async def test_guided_group_plan_rejects_invalid_settings(
+    client, guided_ranking, monkeypatch, columns, aggregations, after, detail
+):
+    flow, body = guided_ranking
+    monkeypatch.setattr(
+        assistant_provider,
+        "complete",
+        AsyncMock(
+            return_value={
+                "steps": [{"kind": "groupByAggregate", "columns": columns, "aggregations": aggregations}, *after]
+            }
+        ),
+    )
+    r = await client.post(f"/api/assistant/flows/{flow['id']}/turn", json={**body, "question": "Rank totals by city."})
+    assert r.status_code == 400 and detail in r.json()["detail"], r.text
+    assert "proposal" not in r.json()
+    assert (await client.get(f"/api/flows/{flow['id']}")).json()["graph_json"] == flow["graph_json"]
 
 
 @pytest.mark.parametrize(

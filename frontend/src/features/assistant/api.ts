@@ -171,6 +171,7 @@ export interface Turn {
   reply?: Reply;
   error?: string;
   base?: GraphJson;
+  revision: string;
   session?: number;
   expiresAt?: number;
   outcome?: "applied" | "discarded" | "superseded";
