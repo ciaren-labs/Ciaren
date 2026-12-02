@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   BookOpen,
+  Check,
+  Copy,
   Database,
   GitPullRequest,
   History,
@@ -138,6 +140,7 @@ export function AssistantPanel({
   const [applying, setApplying] = useState(false);
   const [saving, setSaving] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [copiedTurnId, setCopiedTurnId] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast>();
   const [toastPaused, setToastPaused] = useState(false);
   const mlEnabled = useMlEnabled();
@@ -154,6 +157,7 @@ export function AssistantPanel({
   const composerFocused = useRef(false);
   const headerButton = useRef<HTMLButtonElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
+  const copiedTurnTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const cancelButton = useRef<HTMLButtonElement | null>(null);
   // Where focus goes after the next render: "composer", "cancel" or an element id.
@@ -161,6 +165,9 @@ export function AssistantPanel({
   const setFocusNext = (target: string) => {
     focusNext.current = target;
   };
+  useEffect(() => () => {
+    if (copiedTurnTimeout.current !== null) clearTimeout(copiedTurnTimeout.current);
+  }, []);
   const latestRevision = useRef(revision);
   useEffect(() => {
     latestRevision.current = revision;
@@ -561,6 +568,22 @@ export function AssistantPanel({
     setQuestion(prompt);
     setFocusNext("composer");
   }
+  async function copyPrompt(turn: Turn) {
+    try {
+      if (!navigator.clipboard?.writeText) return;
+      await navigator.clipboard.writeText(turn.question);
+    } catch {
+      return;
+    }
+
+    setCopiedTurnId(turn.id);
+    setAnnouncement("Prompt copied");
+    if (copiedTurnTimeout.current !== null) clearTimeout(copiedTurnTimeout.current);
+    copiedTurnTimeout.current = setTimeout(() => {
+      setCopiedTurnId(null);
+      copiedTurnTimeout.current = null;
+    }, 2000);
+  }
   async function act(turn: Turn, suggestion: Suggestion) {
     const again = (inputs = turn.inputs, at?: string) =>
       void generate(turn.question, turn.mode, inputs, at);
@@ -831,7 +854,20 @@ export function AssistantPanel({
                 {turns.flatMap((turn) => [
                   <li key={`${turn.id}-q`} className="assistant-request">
                     <span className="sr-only">You asked: </span>
-                    {turn.question}
+                    <span className="block whitespace-pre-wrap">{turn.question}</span>
+                    <button
+                      type="button"
+                      aria-label={copiedTurnId === turn.id ? "Copied prompt" : "Copy prompt"}
+                      onClick={() => void copyPrompt(turn)}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {copiedTurnId === turn.id ? (
+                        <Check aria-hidden="true" className="size-3.5" />
+                      ) : (
+                        <Copy aria-hidden="true" className="size-3.5" />
+                      )}
+                      {copiedTurnId === turn.id ? "Copied" : "Copy"}
+                    </button>
                     {turn.inputs.answers?.map((a, i) => (
                       <span key={i} className="assistant-request__answer">
                         <span className="sr-only">You chose: </span>

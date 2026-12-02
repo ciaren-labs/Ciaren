@@ -252,6 +252,71 @@ describe("conversation thread (AC-U2)", () => {
       "Answer 2",
     ]);
   });
+
+  it("copies only the original multiline prompt and announces success", async () => {
+    const prompt = "Train a model\nusing the latest orders";
+    const asked = {
+      message: "Which column is the target?",
+      reason: "needs_choice",
+      ask: "Choose the target column",
+      choices: [{ label: "churn", reply: "c2: churn" }],
+    };
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), {
+      clipboard: { writeText },
+    }));
+    routes["POST /api/assistant/flows/f1/turn"] = () => asked;
+    setup();
+    await ask(prompt);
+    const choices = await screen.findByRole("group", { name: "Which column is the target?" });
+    routes["POST /api/assistant/flows/f1/turn"] = () => ({ message: "Training proposal ready." });
+    fireEvent.click(within(choices).getByRole("button", { name: "churn" }));
+    await screen.findByText("Training proposal ready.");
+
+    const request = within(screen.getByRole("list", { name: "Conversation" })).getAllByRole("listitem")[0];
+    expect(request.querySelector(".whitespace-pre-wrap")?.textContent).toBe(prompt);
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.click(within(request).getByRole("button", { name: "Copy prompt" }));
+        await Promise.resolve();
+      });
+
+      expect(writeText).toHaveBeenCalledWith(prompt);
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(within(request).getByRole("button", { name: "Copied prompt" })).toHaveTextContent("Copied");
+      expect(screen.getByText("Prompt copied")).toHaveAttribute("aria-live", "polite");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1999);
+      });
+      expect(within(request).getByRole("button", { name: "Copied prompt" })).toHaveTextContent("Copied");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(within(request).getByRole("button", { name: "Copy prompt" })).toHaveTextContent("Copy");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not announce success when copying the prompt fails", async () => {
+    const prompt = "Keep 100 rows";
+    const writeText = vi.fn().mockRejectedValue(new Error("Clipboard unavailable"));
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), {
+      clipboard: { writeText },
+    }));
+    routes["POST /api/assistant/flows/f1/turn"] = () => ({ message: "Answer" });
+    setup();
+    await ask(prompt);
+    await screen.findByText("Answer");
+
+    const request = within(screen.getByRole("list", { name: "Conversation" })).getAllByRole("listitem")[0];
+    fireEvent.click(within(request).getByRole("button", { name: "Copy prompt" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(prompt));
+    expect(within(request).getByRole("button", { name: "Copy prompt" })).toHaveTextContent("Copy");
+    expect(screen.queryByText("Prompt copied")).not.toBeInTheDocument();
+  });
 });
 
 describe("proposal card (AC-U3, AC-U6)", () => {
