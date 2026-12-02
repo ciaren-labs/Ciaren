@@ -1,8 +1,6 @@
 """Semantic equivalence between execute() and the generated code, per engine.
 
-``test_transformation_codegen`` proves every emitter's output *compiles*; this
-harness proves it computes the **same frame** as running the node through the
-engine backend. For each ``CODEGEN_CASES`` entry we:
+For each ``CODEGEN_CASES`` entry we:
 
 1. build suitable input frame(s),
 2. run the node via ``execute`` on the pandas / polars backend,
@@ -411,6 +409,7 @@ def _vars_for(inputs: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
 def test_pandas_codegen_matches_execute(case_id: str) -> None:
     node_type, config = _CASE_BY_ID[case_id]
     t = get_transformation(node_type)
+    t.validate_config(config)
     frames = {h: build() for h, build in _CASE_INPUTS[case_id].items()}
 
     expected = t.execute(PandasEngine(), {h: f.copy() for h, f in frames.items()}, config)["out"]

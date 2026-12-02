@@ -52,20 +52,6 @@ function renderEdge(overrides: Partial<EdgeProps> = {}) {
 }
 
 describe("FlowEdge hover-delete button", () => {
-  it("removes the edge from the store when clicked", async () => {
-    const user = userEvent.setup();
-    useFlowEditorStore.getState().reset();
-    useFlowEditorStore.getState().setGraph(
-      [node("a"), node("b")],
-      [{ id: "e1", source: "a", target: "b" }],
-    );
-    renderEdge();
-
-    await user.click(screen.getByRole("button", { name: "Delete edge" }));
-
-    expect(useFlowEditorStore.getState().edges).toHaveLength(0);
-  });
-
   it("shows an undoable toast when deleted", async () => {
     const user = userEvent.setup();
     useFlowEditorStore.getState().reset();
@@ -78,12 +64,13 @@ describe("FlowEdge hover-delete button", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete edge" }));
 
+    expect(useFlowEditorStore.getState().edges).toHaveLength(0);
     const [t] = useToastStore.getState().toasts;
     expect(t).toMatchObject({ variant: "success", title: "Connection deleted" });
     expect(t.action?.label).toBe("Undo");
 
     t.action?.onClick?.();
-    expect(useFlowEditorStore.getState().edges).toHaveLength(1);
+    expect(useFlowEditorStore.getState().edges).toMatchObject([{ id: "e1", source: "a", target: "b" }]);
   });
 
   it("shows no toast if the edge was already removed by the time Delete is clicked", async () => {
@@ -115,14 +102,6 @@ describe("FlowEdge hover-delete button", () => {
     expect(wrapper.className).toContain("pointer-events-auto");
   });
 
-  it("is hidden (opacity-0, pointer-events-none) when neither selected nor hovered", () => {
-    renderEdge();
-    const button = screen.getByRole("button", { name: "Delete edge" });
-    const wrapper = button.parentElement as HTMLElement;
-    expect(wrapper.className).toContain("opacity-0");
-    expect(wrapper.className).toContain("pointer-events-none");
-  });
-
   it("reveals the button on hovering the invisible hit-path, and hides it again on mouse-leave", () => {
     const { container } = renderEdge();
     const button = screen.getByRole("button", { name: "Delete edge" });
@@ -130,6 +109,7 @@ describe("FlowEdge hover-delete button", () => {
     const hitPath = container.querySelector("path.cursor-pointer") as SVGPathElement;
     expect(wrapper.className).toContain("opacity-0");
 
+    expect(wrapper.className).toContain("pointer-events-none");
     fireEvent.mouseEnter(hitPath);
     expect(wrapper.className).toContain("opacity-100");
     expect(wrapper.className).toContain("pointer-events-auto");
