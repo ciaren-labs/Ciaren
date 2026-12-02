@@ -46,7 +46,6 @@ A proposed fix goes through the same review and save path as Build. An old failu
 What Diagnose sends to the provider is listed in [What the assistant sends to the provider](flow-assistant-privacy.md#diagnose).
 
 ## Canvas tools
-## Canvas tools
 
 - **Check canvas** applies the editor's validation rules and links node-specific issues to their inspector.
 - **Explain selected node** shows the node's summary, a usage tip, and a link to the **Ciaren node guide**.
@@ -59,3 +58,4 @@ Both run locally on your device (marked **On device** in the panel) without a pr
 2. **Explain a selected node:** With **Join / Merge** (or another built-in node) selected on the canvas, choose **Explain selected node**. The panel shows a short summary (*"Combines two tables side-by-side on matching key columns — equivalent to SQL JOIN."*), a tip (*"Connect the two sources to the 'left' and 'right' handles on the node."*), and a **Ciaren node guide** link.
 
 A clean **Check canvas** result only verifies static editor rules (such as wired inputs and required fields); it does not guarantee a successful run once real data is loaded.
+
