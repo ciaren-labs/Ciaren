@@ -54,8 +54,7 @@ Both run locally on your device (marked **On device** in the panel) without a pr
 
 ### Try both tools without an API key
 
-1. **Check a canvas issue:** Open a flow and add a **Join / Merge** node from the palette without connecting its inputs. Choose **Assistant → Conversation → Check canvas**. The panel lists the validation messages—such as `Join / Merge: the "left" input is not connected.` and `Join / Merge: Provide a join key (or both left & right keys)`—with an **Inspect node** link under each item. Choose **Inspect node** to select that step on the canvas and open its settings.
-2. **Explain a selected node:** With **Join / Merge** (or another built-in node) selected on the canvas, choose **Explain selected node**. The panel shows a short summary (*"Combines two tables side-by-side on matching key columns — equivalent to SQL JOIN."*), a tip (*"Connect the two sources to the 'left' and 'right' handles on the node."*), and a **Ciaren node guide** link.
+1. **Check a canvas issue:** Open a flow and add a **Join / Merge** node from the palette without connecting its inputs. Choose **Assistant → Conversation → Check canvas**. The panel lists the validation messages, such as `Join / Merge: the "left" input is not connected.` and `Join / Merge: Provide a join key (or both left & right keys)`, with an **Inspect node** link under each item. Choose **Inspect node** to select that step on the canvas and open its settings.
+2. **Explain a selected node:** With **Join / Merge** (or another built-in node) selected on the canvas, choose **Explain selected node**. The panel shows a short summary (*"Combines two tables side-by-side on matching key columns (equivalent to SQL JOIN)."*), a tip (*"Connect the two sources to the 'left' and 'right' handles on the node."*), and a **Ciaren node guide** link.
 
 A clean **Check canvas** result only verifies static editor rules (such as wired inputs and required fields); it does not guarantee a successful run once real data is loaded.
-
