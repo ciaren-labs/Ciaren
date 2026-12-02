@@ -31,7 +31,7 @@ FIXTURES = {
     "combineColumns": {"columns": ["a", "b"], "new_column": "ab"},
     "coalesceColumns": {"columns": ["a", "b"], "new_column": "ab"},
     "replaceValues": {"column": "a"},
-    "stringTransform": {"column": "a", "find": "x", "width": 4},
+    "stringTransform": {"column": "a", "find": "x", "width": 4, "pattern": "([A-Z]+)"},
     "calculatedColumn": {"column_name": "c", "expression": "a * 2"},
     "splitColumn": {"column": "a", "into": ["x", "y"]},
     "mapValues": {"column": "a", "mapping": {"x": 1}},

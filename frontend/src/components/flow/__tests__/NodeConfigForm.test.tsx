@@ -336,6 +336,25 @@ describe("NodeConfigForm", () => {
     expect(screen.getByText("Fill character")).toBeInTheDocument();
   });
 
+  it("shows regex extraction fields with a default capture group", () => {
+    const onChange = vi.fn();
+    renderForm({
+      type: "stringTransform",
+      config: { column: "a", operation: "regex_extract" },
+      columns: ["a"],
+      onChange,
+    });
+
+    const pattern = screen.getByRole("textbox", { name: "Pattern" });
+    const group = screen.getByRole("spinbutton", { name: "Capture group" });
+    expect(group).toHaveValue(1);
+    fireEvent.change(pattern, { target: { value: "([A-Z]+)-(\\d+)" } });
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ pattern: "([A-Z]+)-(\\d+)" }),
+    );
+    expect(screen.getByRole("button", { name: "Extract with regex" })).toBeInTheDocument();
+  });
+
   it("offers left and right strip string operations", () => {
     renderForm({
       type: "stringTransform",

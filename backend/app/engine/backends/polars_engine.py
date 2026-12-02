@@ -381,6 +381,8 @@ class PolarsEngine:
         width: int | None = None,
         fill_char: str = " ",
         side: str = "left",
+        pattern: str | None = None,
+        group: int = 1,
     ) -> pl.DataFrame:
         s = pl.col(column).cast(pl.Utf8).str
         expr: pl.Expr
@@ -403,6 +405,8 @@ class PolarsEngine:
             expr = s.len_chars()
         elif operation == "replace":
             expr = s.replace_all(str(find), str(replace_with), literal=True)
+        elif operation == "regex_extract":
+            expr = s.extract(cast(str, pattern), group)
         elif operation == "pad":
             w = cast(int, width)
             expr = s.pad_end(w, fill_char) if side == "right" else s.pad_start(w, fill_char)

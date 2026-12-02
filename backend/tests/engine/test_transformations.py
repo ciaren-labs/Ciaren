@@ -192,6 +192,29 @@ def test_string_transform_invalid_op(engine, df):
 
 
 @pytest.mark.parametrize(
+    "config, message",
+    [
+        ({"column": "s", "operation": "regex_extract"}, "requires a non-empty 'pattern'"),
+        ({"column": "s", "operation": "regex_extract", "pattern": ""}, "requires a non-empty 'pattern'"),
+        ({"column": "s", "operation": "regex_extract", "pattern": 7}, "'pattern' must be a string"),
+        ({"column": "s", "operation": "regex_extract", "pattern": "("}, "'pattern' is invalid"),
+        ({"column": "s", "operation": "regex_extract", "pattern": "(?=x)(x)"}, "look-around"),
+        ({"column": "s", "operation": "regex_extract", "pattern": r"(x)\1"}, "backreferences"),
+        ({"column": "s", "operation": "regex_extract", "pattern": "(x)", "group": 0}, "capture group"),
+        ({"column": "s", "operation": "regex_extract", "pattern": "(x)", "group": 2}, "capture group"),
+        ({"column": "s", "operation": "regex_extract", "pattern": "(x)", "group": True}, "integer"),
+    ],
+)
+def test_string_transform_regex_extract_validation(config, message):
+    with pytest.raises(ValueError) as exc_info:
+        get_transformation("stringTransform").validate_config(config)
+    error = str(exc_info.value)
+    assert error.startswith("stringTransform")
+    assert message in error
+    assert error.endswith(".")
+
+
+@pytest.mark.parametrize(
     "node_type,config",
     [
         ("dropColumns", {}),

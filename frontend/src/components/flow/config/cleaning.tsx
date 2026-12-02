@@ -370,6 +370,7 @@ export function renderCleaningConfig(
         len: "Count chars",
         replace: "Find & Replace",
         pad: "Pad width",
+        regex_extract: "Extract with regex",
       };
       return (
         <>
@@ -421,6 +422,30 @@ export function renderCleaningConfig(
                   <option value="left">Left</option>
                   <option value="right">Right</option>
                 </Select>
+              </Field>
+            </>
+          )}
+          {op === "regex_extract" && (
+            <>
+              <Field
+                label="Pattern"
+                error={errors.pattern}
+                help="Use syntax supported by both Python and Polars; look-around and backreferences are not supported."
+              >
+                <Input
+                  aria-label="Pattern"
+                  value={c.pattern ?? ""}
+                  onChange={(e) => set({ pattern: e.target.value })}
+                />
+              </Field>
+              <Field label="Capture group" error={errors.group} help="Capture groups are numbered from 1.">
+                <Input
+                  aria-label="Capture group"
+                  type="number"
+                  min={1}
+                  value={c.group ?? 1}
+                  onChange={(e) => set({ group: Number(e.target.value) })}
+                />
               </Field>
             </>
           )}

@@ -107,12 +107,14 @@ export const NODE_DOCS: Record<string, NodeDoc> = {
       { name: "Column", desc: "A text column to transform." },
       {
         name: "Operation",
-        desc: "Lowercase / Uppercase / Strip whitespace / Title Case / Capitalize / String length / Find & Replace / Pad to width.",
+        desc: "Lowercase / Uppercase / Strip whitespace / Title Case / Capitalize / String length / Find & Replace / Pad to width / Extract a regex capture group.",
       },
     ],
+    example: "In code: use regex_extract with pattern ([A-Z]+)-(\\d+) and group 2 to keep the numeric suffix.",
     tips: [
       "Use 'Strip whitespace' before comparisons to avoid invisible-space mismatches.",
       "'String length' produces a numeric column counting characters per row.",
+      "Regex extraction requires a capture group and supports Rust-compatible regex syntax; look-around and backreferences are not supported.",
     ],
   },
   calculatedColumn: {

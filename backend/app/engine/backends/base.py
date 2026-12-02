@@ -76,6 +76,8 @@ class EngineBackend(Protocol):
         width: int | None = None,
         fill_char: str = " ",
         side: str = "left",
+        pattern: str | None = None,
+        group: int = 1,
     ) -> AnyFrame: ...
     # -- New nodes (Phase 3) -------------------------------------------
     def sample_rows(self, df: AnyFrame, n: int | None, frac: float | None, seed: int | None) -> AnyFrame: ...

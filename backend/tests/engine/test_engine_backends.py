@@ -596,6 +596,24 @@ def test_string_replace(engine_name: str) -> None:
 
 
 @pytest.mark.parametrize("engine_name", ENGINES)
+@pytest.mark.parametrize(
+    "pattern,group,expected",
+    [
+        (r"[A-Z]+-(\d+)", 1, ["1042", "7"]),
+        (r"([A-Z]+)-(\d+)", 1, ["ORD", "INV"]),
+        (r"([A-Z]+)-(\d+)", 2, ["1042", "7"]),
+    ],
+    ids=["single-group-default", "multi-group-first", "multi-group-second"],
+)
+def test_string_regex_extract(engine_name: str, pattern: str, group: int, expected: list[str]) -> None:
+    engine = get_engine(engine_name)
+    frame = _make(engine_name, {"s": ["ORD-1042", "INV-7", "manual", None]})
+    out = _pdf(engine, engine.string_transform(frame, "s", "regex_extract", pattern=pattern, group=group))
+    assert out["s"].tolist()[:2] == expected
+    assert out["s"].isna().tolist() == [False, False, True, True]
+
+
+@pytest.mark.parametrize("engine_name", ENGINES)
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_string_pad(engine_name: str, side: str) -> None:
     engine = get_engine(engine_name)

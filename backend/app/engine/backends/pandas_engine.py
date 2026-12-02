@@ -309,6 +309,8 @@ class PandasEngine:
         width: int | None = None,
         fill_char: str = " ",
         side: str = "left",
+        pattern: str | None = None,
+        group: int = 1,
     ) -> pd.DataFrame:
         accessor = df[column].astype("string").str
         result: Any
@@ -330,6 +332,8 @@ class PandasEngine:
             result = accessor.len()
         elif operation == "replace":
             result = accessor.replace(cast(str, find), cast(str, replace_with), regex=False)
+        elif operation == "regex_extract":
+            result = accessor.extract(cast(str, pattern), expand=True).iloc[:, group - 1]
         elif operation == "pad":
             result = accessor.pad(cast(int, width), side=cast(Any, side), fillchar=fill_char)
         else:

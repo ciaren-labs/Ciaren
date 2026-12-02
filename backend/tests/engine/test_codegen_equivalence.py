@@ -122,6 +122,10 @@ def _text_special() -> pd.DataFrame:
     return pd.DataFrame({"a": ["z.b", "zxb", "x5", None, "5 stars"]})
 
 
+def _regex_codes() -> pd.DataFrame:
+    return pd.DataFrame({"a": ["ORD-1042", "INV-7", "manual", None]})
+
+
 def _wide() -> pd.DataFrame:
     return pd.DataFrame({"id": [1, 2], "x": [3.0, 4.0], "y": [5.0, 6.0]})
 
@@ -290,6 +294,8 @@ _CASE_INPUTS: dict[str, dict[str, Any]] = {
     "str_lstrip": {"in": _text_with_surrounding_spaces},
     "str_rstrip": {"in": _text_with_surrounding_spaces},
     "str_replace": {"in": _text},
+    "str_regex_extract_single": {"in": _regex_codes},
+    "str_regex_extract_multi": {"in": _regex_codes},
     "str_pad_right": {"in": _text},
     "str_pad_left": {"in": _text},
     "outlier_iqr_drop": {"in": _num},

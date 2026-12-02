@@ -163,6 +163,14 @@ class StringTransform(NodeConfig):
     find: Annotated[str, Field(max_length=160)] | None = None
     replace: Annotated[str, Field(max_length=160)] | None = None
     width: int | None = Field(None, ge=1, le=1024)
+    pattern: str | None = None
+    group: int = Field(1, ge=1)
+
+    @model_validator(mode="after")
+    def _regex_extract_pattern(self) -> "StringTransform":
+        if self.operation == "regex_extract" and not self.pattern:
+            raise ValueError("Regex extraction requires a non-empty pattern.")
+        return self
 
 
 class CalculatedColumn(NodeConfig):

@@ -56,6 +56,7 @@ export const stringOperations = [
   "len",
   "replace",
   "pad",
+  "regex_extract",
 ] as const;
 
 // Operations needing extra inputs, so the form can render them conditionally.
@@ -357,6 +358,8 @@ export const nodeConfigSchemas: Record<string, z.ZodTypeAny> = {
       width: z.coerce.number().int().min(1).optional(),
       fill_char: z.string().optional(),
       side: z.enum(["left", "right"]).optional(),
+      pattern: z.string().optional(),
+      group: z.coerce.number().int().min(1, "Group must be at least 1").optional(),
     })
     .superRefine((cfg, ctx) => {
       if (cfg.operation === "replace" && !cfg.find) {
@@ -371,6 +374,13 @@ export const nodeConfigSchemas: Record<string, z.ZodTypeAny> = {
           code: z.ZodIssueCode.custom,
           path: ["width"],
           message: "Target width is required",
+        });
+      }
+      if (cfg.operation === "regex_extract" && !cfg.pattern) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["pattern"],
+          message: "Regular expression is required",
         });
       }
     }),

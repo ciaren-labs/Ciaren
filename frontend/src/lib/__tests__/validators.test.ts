@@ -248,6 +248,8 @@ describe("stringTransform", () => {
     accepts("stringTransform", { column: "a", operation: "replace", find: "x", replace_with: "y" }));
   it("accepts pad with width", () =>
     accepts("stringTransform", { column: "a", operation: "pad", width: 5, side: "left" }));
+  it("accepts regex extraction with a pattern and optional group", () =>
+    accepts("stringTransform", { column: "a", operation: "regex_extract", pattern: "(x)", group: 1 }));
   it("rejects a missing column", () =>
     rejects("stringTransform", { column: "", operation: "lower" }, "column"));
   it("rejects a bad operation", () =>
@@ -256,6 +258,10 @@ describe("stringTransform", () => {
     rejects("stringTransform", { column: "a", operation: "replace" }, "find"));
   it("rejects pad without width (superRefine)", () =>
     rejects("stringTransform", { column: "a", operation: "pad" }, "width"));
+  it("rejects regex extraction without a pattern", () =>
+    rejects("stringTransform", { column: "a", operation: "regex_extract" }, "pattern"));
+  it("rejects a regex extraction group below one", () =>
+    rejects("stringTransform", { column: "a", operation: "regex_extract", pattern: "(x)", group: 0 }, "group"));
 });
 
 describe("calculatedColumn", () => {

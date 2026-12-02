@@ -1,8 +1,49 @@
 # SPDX-License-Identifier: AGPL-3.0-only
+import re
 from typing import Any
 
 from app.engine.backends.base import AnyFrame, EngineBackend
 from app.engine.transformations.base import BaseTransformation, pd_assign_args
+
+
+def _rust_regex_unsupported_construct(pattern: str) -> str | None:
+    in_character_class = False
+    class_can_close = False
+    index = 0
+    while index < len(pattern):
+        char = pattern[index]
+        if char == "\\":
+            if (
+                not in_character_class
+                and index + 1 < len(pattern)
+                and pattern[index + 1] in "123456789"
+            ):
+                return "backreferences"
+            if in_character_class:
+                class_can_close = False
+            index += 2
+            continue
+        if in_character_class:
+            if class_can_close and char == "^":
+                index += 1
+                continue
+            if char == "]" and not class_can_close:
+                in_character_class = False
+            else:
+                class_can_close = False
+            index += 1
+            continue
+        if char == "[":
+            in_character_class = True
+            class_can_close = True
+            index += 1
+            continue
+        if pattern.startswith(("(?=", "(?!", "(?<=", "(?<!"), index):
+            return "look-around assertions"
+        if pattern.startswith("(?P=", index):
+            return "backreferences"
+        index += 1
+    return None
 
 
 class ReplaceValuesTransformation(BaseTransformation):
@@ -59,7 +100,7 @@ class StringTransformTransformation(BaseTransformation):
         "capitalize": ("capitalize", None),
         "len": ("len", "len_chars()"),
     }
-    _VALID_OPS = set(_SIMPLE_OPS) | {"replace", "pad"}
+    _VALID_OPS = set(_SIMPLE_OPS) | {"replace", "pad", "regex_extract"}
 
     def validate_config(self, config: dict[str, Any]) -> None:
         if not config.get("column"):
@@ -71,6 +112,37 @@ class StringTransformTransformation(BaseTransformation):
             raise ValueError("stringTransform 'replace' requires a 'find' value.")
         if op == "pad" and not isinstance(config.get("width"), int):
             raise ValueError("stringTransform 'pad' requires an integer 'width'.")
+        if op == "regex_extract":
+            pattern = config.get("pattern")
+            if pattern is None or pattern == "":
+                raise ValueError("stringTransform 'regex_extract' requires a non-empty 'pattern'.")
+            if not isinstance(pattern, str):
+                raise ValueError(
+                    "stringTransform 'regex_extract' 'pattern' must be a string, "
+                    f"got {type(pattern).__name__}."
+                )
+            try:
+                compiled = re.compile(pattern)
+            except re.error as exc:
+                detail = str(exc).rstrip(".")
+                raise ValueError(f"stringTransform 'regex_extract' 'pattern' is invalid: {detail}.") from exc
+            unsupported = _rust_regex_unsupported_construct(pattern)
+            if unsupported:
+                raise ValueError(
+                    "stringTransform 'regex_extract' 'pattern' must not use "
+                    f"{unsupported}, which Polars does not support."
+                )
+            group = config.get("group", 1)
+            if not isinstance(group, int) or isinstance(group, bool):
+                raise ValueError(
+                    "stringTransform 'regex_extract' 'group' must be an integer capture group number, "
+                    f"got {group!r}."
+                )
+            if group < 1 or group > compiled.groups:
+                raise ValueError(
+                    "stringTransform 'regex_extract' 'group' must select a capture group "
+                    f"from 1 to {compiled.groups}, got {group}."
+                )
 
     def execute(
         self, engine: EngineBackend, inputs: dict[str, AnyFrame], config: dict[str, Any]
@@ -84,6 +156,8 @@ class StringTransformTransformation(BaseTransformation):
             width=config.get("width"),
             fill_char=config.get("fill_char", " "),
             side=config.get("side", "left"),
+            pattern=config.get("pattern"),
+            group=config.get("group", 1),
         )
         return {"out": result}
 
@@ -97,6 +171,9 @@ class StringTransformTransformation(BaseTransformation):
             call = f"{accessor}.{method}()"
         elif op == "replace":
             call = f"{accessor}.replace({config['find']!r}, {config.get('replace_with', '')!r})"
+        elif op == "regex_extract":
+            group = config.get("group", 1) - 1
+            call = f"{accessor}.extract({config['pattern']!r}, expand=True).iloc[:, {group}]"
         else:  # pad
             side = config.get("side", "left")
             call = f"{accessor}.pad({config['width']!r}, side={side!r}, fillchar={config.get('fill_char', ' ')!r})"
@@ -114,6 +191,8 @@ class StringTransformTransformation(BaseTransformation):
             expr = f"{base}.{self._SIMPLE_OPS[op][1]}"
         elif op == "replace":
             expr = f"{base}.replace_all({config['find']!r}, {config.get('replace_with', '')!r}, literal=True)"
+        elif op == "regex_extract":
+            expr = f"{base}.extract({config['pattern']!r}, {config.get('group', 1)})"
         else:  # pad
             method = "pad_end" if config.get("side") == "right" else "pad_start"
             expr = f"{base}.{method}({config['width']!r}, {config.get('fill_char', ' ')!r})"

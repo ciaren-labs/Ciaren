@@ -133,6 +133,16 @@ CODEGEN_CASES = [
     ("str_rstrip", "stringTransform", {"column": "a", "operation": "rstrip"}),
     ("str_replace", "stringTransform", {"column": "a", "operation": "replace", "find": "x", "replace_with": "y"}),
     (
+        "str_regex_extract_single",
+        "stringTransform",
+        {"column": "a", "operation": "regex_extract", "pattern": r"[A-Z]+-(\d+)"},
+    ),
+    (
+        "str_regex_extract_multi",
+        "stringTransform",
+        {"column": "a", "operation": "regex_extract", "pattern": r"([A-Z]+)-(\d+)", "group": 2},
+    ),
+    (
         "str_pad_right",
         "stringTransform",
         {"column": "a", "operation": "pad", "width": 5, "side": "right", "fill_char": "0"},
