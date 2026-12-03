@@ -253,7 +253,7 @@ describe("conversation thread (AC-U2)", () => {
     ]);
   });
 
-  it("copies only the original multiline prompt and announces success", async () => {
+  it("copies the original multiline prompt and re-announces consecutive successes", async () => {
     const prompt = "Train a model\nusing the latest orders";
     const asked = {
       message: "Which column is the target?",
@@ -261,7 +261,12 @@ describe("conversation thread (AC-U2)", () => {
       ask: "Choose the target column",
       choices: [{ label: "churn", reply: "c2: churn" }],
     };
-    const writeText = vi.fn().mockResolvedValue(undefined);
+    let resolveSecondCopy: (() => void) | undefined;
+    const writeText = vi.fn()
+      .mockResolvedValueOnce(undefined)
+      .mockImplementationOnce(() => new Promise<void>((resolve) => {
+        resolveSecondCopy = resolve;
+      }));
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), {
       clipboard: { writeText },
     }));
@@ -286,13 +291,24 @@ describe("conversation thread (AC-U2)", () => {
       expect(writeText).toHaveBeenCalledTimes(1);
       expect(within(request).getByRole("button", { name: "Copied prompt" })).toHaveTextContent("Copied");
       expect(screen.getByText("Prompt copied")).toHaveAttribute("aria-live", "polite");
+
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(1999);
+        fireEvent.click(within(request).getByRole("button", { name: "Copied prompt" }));
+        await Promise.resolve();
       });
-      expect(within(request).getByRole("button", { name: "Copied prompt" })).toHaveTextContent("Copied");
+      expect(writeText).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText("Prompt copied")).not.toBeInTheDocument();
+
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(1);
+        resolveSecondCopy?.();
+        await Promise.resolve();
       });
+      expect(screen.getByText("Prompt copied")).toHaveAttribute("aria-live", "polite");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      expect(screen.queryByText("Prompt copied")).not.toBeInTheDocument();
       expect(within(request).getByRole("button", { name: "Copy prompt" })).toHaveTextContent("Copy");
     } finally {
       vi.useRealTimers();

@@ -569,6 +569,7 @@ export function AssistantPanel({
     setFocusNext("composer");
   }
   async function copyPrompt(turn: Turn) {
+    setAnnouncement("");
     try {
       if (!navigator.clipboard?.writeText) return;
       await navigator.clipboard.writeText(turn.question);
@@ -581,6 +582,7 @@ export function AssistantPanel({
     if (copiedTurnTimeout.current !== null) clearTimeout(copiedTurnTimeout.current);
     copiedTurnTimeout.current = setTimeout(() => {
       setCopiedTurnId(null);
+      setAnnouncement("");
       copiedTurnTimeout.current = null;
     }, 2000);
   }
