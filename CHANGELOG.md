@@ -10,6 +10,12 @@ breaking changes may still happen between `0.x` releases.
 
 ## [0.6.0] - 2026-12-09
 
+This release publishes a Docker image for every release tag, hardens the local
+API, plugin installs, connectors and exports, and turns off MLflow usage
+telemetry. No database upgrade is needed. A deployment reached by a non-local
+hostname without `CIAREN_API_TOKEN` must list that hostname in
+`CIAREN_TRUSTED_HOSTS`; see the upgrade note under Security.
+
 ### Added
 
 - Both Python SDK clients can import an exported or versioned flow document,
