@@ -28,7 +28,7 @@ the database, uploads, run outputs, and MLflow data across container restarts,
 and `127.0.0.1` keeps the unauthenticated API off your network.
 
 Release images for `linux/amd64` and `linux/arm64` are published to the GitHub
-Container Registry starting with the first release after 0.5.0. `latest` is the
+Container Registry starting with 0.6.0. `latest` is the
 newest final release; pin a version tag such as
 `ghcr.io/ciaren-labs/ciaren:<version>` for anything you depend on.
 

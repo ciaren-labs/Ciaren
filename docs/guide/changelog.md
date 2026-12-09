@@ -14,6 +14,8 @@ breaking changes may still happen between `0.x` releases.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
 ### Added
 
 - Both Python SDK clients can import an exported or versioned flow document,

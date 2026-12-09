@@ -10,15 +10,12 @@ search: sdk python client ciaren-client trigger run stream logs async httpx
 separately from the Ciaren application, provides a synchronous client (`Ciaren`)
 and an async client (`AsyncCiaren`), and depends only on `httpx`. The package is
 typed (it ships `py.typed`) and licensed under Apache-2.0. The current version
-is `0.5.0`; breaking changes are listed in the changelog.
+is `0.6.0`; breaking changes are listed in the changelog.
 
 The SDK can read the [Flow assistant’s saved activity](flow-assistant-activity.md).
 Use the editor to request, approve or reverse a proposal. From Python, use
 `create_flow` with a graph or `import_flow_document` with a portable flow.
 To expose a read-only node catalog to your own agent, see [Connect your own agent to Ciaren](external-agent.md).
-
-The new activity, import, upload, revision and webhook options in this guide
-are available in the source checkout after version `0.5.0`.
 
 ## Installation
 

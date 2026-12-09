@@ -12,8 +12,8 @@ authors:
 repository-code: "https://github.com/ciaren-labs/Ciaren"
 url: "https://ciaren.com"
 license: AGPL-3.0-only
-version: 0.4.1
-date-released: "2026-11-28"
+version: 0.6.0
+date-released: "2026-12-09"
 keywords:
   - data-engineering
   - etl

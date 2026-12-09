@@ -113,8 +113,8 @@ ciaren serve
 For repeatable evaluation, pin the release version:
 
 ```bash
-uvx ciaren@0.5.0 serve
-python -m pip install "ciaren==0.5.0"
+uvx ciaren@0.6.0 serve
+python -m pip install "ciaren==0.6.0"
 ```
 
 ### Try Ciaren in your browser
@@ -131,8 +131,7 @@ docker run -p 127.0.0.1:8055:8055 -v ciaren-data:/data ghcr.io/ciaren-labs/ciare
 ```
 
 Release images for `linux/amd64` and `linux/arm64` are published to GHCR
-starting with the first release after 0.5.0. To run the checked-out source
-instead, or before that release:
+starting with 0.6.0. To run the checked-out source instead:
 
 ```bash
 git clone https://github.com/ciaren-labs/Ciaren.git
@@ -395,8 +394,8 @@ file):
   title   = {Ciaren},
   url     = {https://github.com/ciaren-labs/Ciaren},
   license = {AGPL-3.0-only},
-  version = {0.5.0},
-  date    = {2026-11-29}
+  version = {0.6.0},
+  date    = {2026-12-09}
 }
 ```
 
@@ -413,7 +412,7 @@ Other open-source projects by the same author:
 
 ## Project Status
 
-- Latest release: `0.5.0` (first public release was `0.1.0`); see the
+- Latest release: `0.6.0` (first public release was `0.1.0`); see the
   [CHANGELOG](CHANGELOG.md) for what's included and for breaking changes.
 - Pin a version in production and read the changelog before upgrading.
 

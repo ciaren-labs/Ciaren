@@ -40,7 +40,7 @@ Open `http://localhost:8055`.
 runs `ciaren serve`. Ciaren needs Python 3.12+; if no compatible interpreter is
 installed, uv downloads one. The database and data directory are created in the
 directory where you run the command, as with a pip install. To pin a version,
-run `uvx ciaren@0.5.0 serve`.
+run `uvx ciaren@0.6.0 serve`.
 
 ## PyPI package with pip
 
@@ -59,7 +59,7 @@ database and seeds a **Demo project** with sample datasets and example flows.
 ![The one-process layout: browser, ciaren serve, database, and data directory](/illustrations/guide/architecture.svg)
 
 To pin a version for repeatable tutorials or CI, use
-`python -m pip install "ciaren==0.5.0"`.
+`python -m pip install "ciaren==0.6.0"`.
 
 ### Optional extras
 
@@ -84,8 +84,8 @@ keeps app data in a Docker volume. You need no local Python or Node.js.
 docker run -p 127.0.0.1:8055:8055 -v ciaren-data:/data ghcr.io/ciaren-labs/ciaren
 ```
 
-Release images are published to the GitHub Container Registry starting with the
-first release after 0.5.0. To build the checked-out source instead:
+Release images are published to the GitHub Container Registry starting with
+0.6.0. To build the checked-out source instead:
 
 ```bash
 git clone https://github.com/ciaren-labs/Ciaren.git
@@ -108,7 +108,7 @@ covers extras, persistence, and production settings.
 Open [codespaces.new/ciaren-labs/Ciaren](https://codespaces.new/ciaren-labs/Ciaren?quickstart=1)
 (or the **Open in GitHub Codespaces** badge in the README) and create the
 codespace. The setup in `.devcontainer/` installs the released Ciaren package from
-PyPI (currently 0.5.0), starts `ciaren serve` on port 8055 in the codespace
+PyPI (currently 0.6.0), starts `ciaren serve` on port 8055 in the codespace
 terminal, and opens the editor in a new tab with the **Demo project** loaded. The
 first start takes about two minutes. On a development branch whose version is not
 on PyPI yet, the setup builds the editor from the checkout instead, which needs
