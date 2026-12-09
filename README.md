@@ -84,7 +84,7 @@ editor, so there is no separate frontend package.
 | `uvx ciaren serve` | Latest PyPI release | Saved on the Connections page |
 | `pip install ciaren` | Latest PyPI release | Saved on the Connections page |
 | GitHub Codespaces | Latest PyPI release | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
-| Docker from a checkout | The checked-out source | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
+| Docker image | Latest release, or the checked-out source with Compose | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Source checkout (below) | The current source | Saved on the Connections page |
 
 ### Run With uv (One Line)
@@ -127,12 +127,20 @@ free GitHub Codespaces hours. Nothing to install.
 ### Run With Docker
 
 ```bash
+docker run -p 127.0.0.1:8055:8055 -v ciaren-data:/data ghcr.io/ciaren-labs/ciaren
+```
+
+Release images for `linux/amd64` and `linux/arm64` are published to GHCR
+starting with the first release after 0.5.0. To run the checked-out source
+instead, or before that release:
+
+```bash
 git clone https://github.com/ciaren-labs/Ciaren.git
 cd Ciaren
 docker compose up --build
 ```
 
-Open `http://localhost:8055`. A container has no OS keychain, so give the
+Open `http://localhost:8055`. Data lives in the `ciaren-data` volume. A container has no OS keychain, so give the
 assistant its provider key through a server secret instead of the Connections
 page. See [Deployment and credentials](docs/guide/flow-assistant.md#deployment-and-credentials).
 

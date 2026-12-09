@@ -20,7 +20,7 @@ the [REST API](/api/rest-api).
 | --- | --- |
 | [uv](#recommended-one-line-with-uv) (recommended) | **[uv](https://docs.astral.sh/uv/getting-started/installation/)**. It downloads Python 3.12+ if needed |
 | [pip](#pypi-package-with-pip) | **Python 3.12+** ([download](https://www.python.org/downloads/)) |
-| [Docker](#alternative-docker) | **Docker** with Compose, and **Git** to clone the repository |
+| [Docker](#alternative-docker) | **Docker**. Compose and **Git** only to build from a checkout |
 | [GitHub Codespaces](#no-install-github-codespaces) | A **GitHub account**. Nothing is installed locally |
 | [From source](#run-from-source) | **Python 3.12+**, **Node.js** (see [Install from source](/guide/install-from-source)), and **Git** |
 
@@ -77,8 +77,15 @@ and the [ML Quick Start](/guide/ml-quickstart) covers `ml`.
 
 ## Alternative: Docker
 
-Docker builds the backend and the editor, serves them at one URL, and keeps app
-data in a Docker volume. You need no local Python or Node.js.
+The Docker image bundles the backend and the editor, serves them at one URL, and
+keeps app data in a Docker volume. You need no local Python or Node.js.
+
+```bash
+docker run -p 127.0.0.1:8055:8055 -v ciaren-data:/data ghcr.io/ciaren-labs/ciaren
+```
+
+Release images are published to the GitHub Container Registry starting with the
+first release after 0.5.0. To build the checked-out source instead:
 
 ```bash
 git clone https://github.com/ciaren-labs/Ciaren.git
@@ -86,7 +93,7 @@ cd Ciaren
 docker compose up --build
 ```
 
-Compose publishes the editor/API on `127.0.0.1` only. For remote access, explicitly
+Both commands publish the editor/API on `127.0.0.1` only. For remote access, explicitly
 override the published host address and pass `CIAREN_API_TOKEN` into the container;
 use an authenticated TLS reverse proxy or a private network. Changing the host
 binding alone exposes the default unauthenticated API.
@@ -135,7 +142,7 @@ build flows manually without a key.
 - **PyPI.** `uvx ciaren serve` and `python -m pip install ciaren` include the
   keychain support that lets you save a key on the **Connections** page. The steps are in the
   [AI quick start](/guide/flow-assistant-quick-start#open-an-editor-with-assistant).
-- **Docker.** `docker compose up --build` includes the assistant. A container has
+- **Docker.** The image includes the assistant. A container has
   no OS keychain, so supply the key through a server secret. See
   [Deployment and credentials](/guide/flow-assistant-server#deployment-and-credentials).
 - **Keys.** Add one under **Connections → Assistant API keys**. Ciaren stores it in

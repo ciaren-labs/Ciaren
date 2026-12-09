@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 
 # ─── Stage 1: Build the frontend ─────────────────────────────────────────────
-FROM node:22-alpine AS frontend-builder
+# The bundle is plain JS/CSS, so a multi-platform build runs this stage once on
+# the build host instead of under emulation for each target platform.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-builder
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci

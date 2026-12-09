@@ -20,14 +20,34 @@ Python 3.13, the backend packages, and the built editor.
 ## Quick start
 
 ```bash
+docker run -p 127.0.0.1:8055:8055 -v ciaren-data:/data ghcr.io/ciaren-labs/ciaren
+```
+
+Open [http://localhost:8055](http://localhost:8055). The `ciaren-data` volume keeps
+the database, uploads, run outputs, and MLflow data across container restarts,
+and `127.0.0.1` keeps the unauthenticated API off your network.
+
+Release images for `linux/amd64` and `linux/arm64` are published to the GitHub
+Container Registry starting with the first release after 0.5.0. `latest` is the
+newest final release; pin a version tag such as
+`ghcr.io/ciaren-labs/ciaren:<version>` for anything you depend on.
+
+### With Compose
+
+```bash
 git clone https://github.com/ciaren-labs/Ciaren.git
 cd Ciaren
 
-# build and start (SQLite, no extras; the first build takes about 3 minutes)
+# pull the release image and start (SQLite, no extras)
+docker compose up
+
+# or build the checked-out source (the first build takes about 3 minutes)
 docker compose up --build
 ```
 
-Open [http://localhost:8055](http://localhost:8055).
+`docker compose up` builds the checkout when the published image cannot be
+pulled. A local build replaces the pulled `latest` tag on your machine until you
+run `docker compose pull`. Set `CIAREN_IMAGE_TAG=<version>` to pin a release.
 
 On every start, the entrypoint runs `ciaren db upgrade` before it starts the
 server, so the first boot takes a few extra seconds.
@@ -115,7 +135,8 @@ Set `CIAREN_ASSISTANT_ENABLED=false` to turn it off.
 ## Optional extras
 
 Extras are installed at **build time** through the `EXTRAS` build argument, a
-comma-separated list. scikit-learn, MLflow, and joblib ship in every image, so the
+comma-separated list. The published image has no extras, so these need a build
+from a checkout. scikit-learn, MLflow, and joblib ship in every image, so the
 ML nodes work with no extra. `EXTRAS` adds:
 
 | Extra | Adds |
@@ -157,7 +178,8 @@ fails with "Data source name not found and no default driver specified."
 CIAREN_PORT=9000 docker compose up
 ```
 
-Without Compose, publish a different host port: `docker run -p 9000:8055 ciaren:latest`.
+Without Compose, publish a different host port:
+`docker run -p 127.0.0.1:9000:8055 -v ciaren-data:/data ghcr.io/ciaren-labs/ciaren`.
 
 ## Data persistence
 
@@ -205,7 +227,7 @@ docker run --rm \
   -e CIAREN_DATABASE_URL=sqlite+aiosqlite:////data/ciaren.db \
   -v ciaren-data:/data \
   --entrypoint ciaren \
-  ciaren:latest info
+  ghcr.io/ciaren-labs/ciaren info
 ```
 
 ## Build the image yourself
@@ -231,9 +253,9 @@ image small.
   replacement, and back it up. It holds the database and every uploaded file.
 - **Set `CIAREN_CORS_ORIGINS`** only if a page on another origin calls the API.
   It is not needed when the editor and API share a port.
-- **Pin the image tag.** Build with a version tag such as
-  `docker build -t ciaren:0.5.0 .` and use it instead of `latest` in production
-  compose files.
+- **Pin the image tag.** Use a release tag such as
+  `ghcr.io/ciaren-labs/ciaren:<version>` (`CIAREN_IMAGE_TAG=<version>` with
+  Compose) instead of `latest` in production.
 - **Run behind a reverse proxy** such as nginx, Caddy, or Traefik for TLS. The
   image does not terminate TLS. See [Production deployment](/guide/production-deployment#reverse-proxy-and-origins).
 

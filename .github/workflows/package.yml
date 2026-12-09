@@ -38,6 +38,11 @@ jobs:
     uses: ./.github/workflows/backend-tests.yml
     secrets: inherit
 
+  release-image-tests:
+    name: Release Docker build and smoke test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    uses: ./.github/workflows/docker.yml
+
   build-server:
     name: Build server wheel (ciaren)
     runs-on: ubuntu-latest
@@ -245,3 +250,63 @@ jobs:
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist
+
+  publish-image:
+    name: Publish Docker image to GHCR
+    # Only after the same release is on PyPI (publish-server already waits for
+    # both builds and the backend matrix) and the image passed its smoke test,
+    # so every published image tag matches a PyPI release.
+    needs: [publish-server, release-image-tests]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && github.repository == 'ciaren-labs/Ciaren'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image tags
+        id: tags
+        env:
+          GIT_TAG: ${{ github.ref_name }}
+        # A pre-release tag (e.g. "0.6.0-rc.1") is published under its own tag
+        # only; :latest moves for final releases.
+        run: |
+          image=ghcr.io/ciaren-labs/ciaren
+          tags="$image:$GIT_TAG"
+          case "$GIT_TAG" in
+            *-*) ;;
+            *) tags="$tags,$image:latest" ;;
+          esac
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push (linux/amd64, linux/arm64)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/ciaren-labs/Ciaren
+            org.opencontainers.image.version=${{ github.ref_name }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          # No build cache: a published release image is built from the tag alone.

@@ -1,8 +1,13 @@
 # Ciaren — Visual ETL Builder
 #
 # Quick start:
-#   docker compose up --build
+#   docker compose up            # pull the published release image
 #   open http://localhost:8055
+#
+# Compose pulls ghcr.io/ciaren-labs/ciaren and builds this checkout instead when
+# that image cannot be pulled. `docker compose up --build` always builds the
+# checkout; the local build then replaces the pulled tag until the next
+# `docker compose pull`. Pin a release with CIAREN_IMAGE_TAG=<version>.
 #
 # To enable optional feature bundles, pass EXTRAS at build time:
 #   EXTRAS=ml docker compose build          # ML nodes (scikit-learn, XGBoost, MLflow)
@@ -22,7 +27,7 @@ services:
         # Comma-separated optional extras: ml, postgres, mysql, mongo, s3, gcs,
         # azure, signing, all-connectors, all
         EXTRAS: ${EXTRAS:-}
-    image: ciaren:latest
+    image: ghcr.io/ciaren-labs/ciaren:${CIAREN_IMAGE_TAG:-latest}
     ports:
       - "127.0.0.1:${CIAREN_PORT:-8055}:8055"
     volumes:
