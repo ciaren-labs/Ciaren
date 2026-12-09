@@ -7,6 +7,8 @@ POST       /api/connections/{id}/test
 GET        /api/connections/{id}/tables
 """
 
+import sys
+
 import pandas as pd
 import pytest
 from httpx import AsyncClient
@@ -23,6 +25,9 @@ def _seed_sqlite(path: str) -> None:
     conn.write_table(spec, df, "users", None, "replace")
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows resolves '..' before links, so the driver and the check already agree"
+)
 def test_sqlite_uses_the_confined_canonical_file(tmp_path, monkeypatch):
     """The driver must open the same file whose resolved path was authorized."""
     from app.core.config import get_settings
@@ -32,12 +37,7 @@ def test_sqlite_uses_the_confined_canonical_file(tmp_path, monkeypatch):
     child.mkdir(parents=True)
     outside = tmp_path / "outside"
     outside.mkdir()
-    try:
-        (outside / "alias").symlink_to(child, target_is_directory=True)
-    except OSError as exc:
-        if getattr(exc, "winerror", None) == 1314:
-            pytest.skip("Windows requires Developer Mode or symlink privilege for this filesystem fixture")
-        raise
+    (outside / "alias").symlink_to(child, target_is_directory=True)
     _seed_sqlite(str(allowed / "warehouse.db"))
     connector = get_connector(get_provider("sqlite"))
     connector.write_table(
@@ -446,6 +446,15 @@ async def test_unknown_secret_scheme_rejected(client: AsyncClient):
     assert r.status_code == 422
 
 
+@pytest.fixture
+def odbc_drivers(monkeypatch):
+    """Stand in for pyodbc, which lists the ODBC drivers installed on the host."""
+    import types
+
+    installed = ["ODBC Driver 18 for SQL Server", "SQL Server Native Client 11.0"]
+    monkeypatch.setitem(sys.modules, "pyodbc", types.SimpleNamespace(drivers=lambda: installed))
+
+
 @pytest.mark.parametrize(
     ("option", "expected"),
     [
@@ -456,7 +465,7 @@ async def test_unknown_secret_scheme_rejected(client: AsyncClient):
         ("TrustServerCertificate", "Accepted driver attributes"),
     ],
 )
-def test_sql_option_names_cannot_inject_driver_attributes(monkeypatch, option, expected):
+def test_sql_option_names_cannot_inject_driver_attributes(monkeypatch, odbc_drivers, option, expected):
     from sqlalchemy.dialects.mssql.pyodbc import MSDialect_pyodbc
 
     from app.connectors.base import ConnectorError
@@ -479,7 +488,7 @@ def test_sql_option_names_cannot_inject_driver_attributes(monkeypatch, option, e
         SqlConnector().test_connection(spec)
 
 
-def test_sql_options_cannot_override_target():
+def test_sql_options_cannot_override_target(odbc_drivers):
     """Driver options that redirect the connection (host/odbc_connect/…) are
     refused — they would bypass the SSRF guard, which only checks spec.host."""
     from app.connectors.base import ConnectorError
@@ -491,10 +500,25 @@ def test_sql_options_cannot_override_target():
         {"port": "9999"},
         {"service": "other-target"},  # psycopg: loads the target from pg_service.conf
         {"read_default_file": "/tmp/evil.cnf"},  # pymysql: option file with host/creds
+        {"local_infile": "1"},  # pymysql: lets the server read files on this host
+        {"Failover_Partner": "evil"},  # ODBC: a second target
+        {"failover partner": "evil"},
+        {"FILEDSN": "\\\\attacker\\share\\x.dsn"},  # ODBC: target from a DSN file
+        {"SaveFile": "C:\\Users\\x.dsn"},  # ODBC: writes a file on this host
+        {"servername": "other"},  # FreeTDS: target from freetds.conf
+        {"proxy_host": "internal"},  # snowflake: a proxy for the whole process
+        {"sslkeylogfile": "/tmp/keys"},  # libpq: writes TLS secrets to any path
     ):
         spec = ConnectionSpec(provider="postgresql", host="db.example.com", database="d", options=options)
         with pytest.raises(ConnectorError, match="not allowed"):
             SqlConnector()._url(spec)
+    for driver in ("/tmp/evil.so", "C:\\evil\\driver.dll", "libevil"):
+        spec = ConnectionSpec(provider="mssql", host="db.example.com", database="d", options={"driver": driver})
+        with pytest.raises(ConnectorError, match="installed ODBC driver"):
+            SqlConnector()._url(spec)
+    for driver in ("SQL Server Native Client 11.0", "odbc driver 18 for sql server"):
+        spec = ConnectionSpec(provider="mssql", host="db.example.com", database="d", options={"driver": driver})
+        assert SqlConnector()._url(spec).query["driver"] == driver
     # Benign driver options still pass through.
     spec = ConnectionSpec(provider="postgresql", host="db.example.com", database="d", options={"sslmode": "require"})
     assert SqlConnector()._url(spec).query["sslmode"] == "require"

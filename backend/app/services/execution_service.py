@@ -30,7 +30,7 @@ from app.engine.cancellation import (
 )
 from app.engine.executor import FlowExecutor, RunResult
 from app.engine.graph import GraphValidationError, validate_graph, validate_node_configs
-from app.engine.node_kinds import FILE_OUTPUT_TYPE, output_source_type
+from app.engine.node_kinds import output_source_type
 from app.engine.parameters import ParameterError, apply_parameters
 from app.engine.process_pool import (
     defer_pool_recycle,
@@ -44,12 +44,12 @@ from app.plugin_api.events import EventBus, Hook
 from app.schemas.run import FlowRunCreate, FlowRunRead, FlowRunSummary, NodeDrift, RunDrift
 from app.services.dataset_resolver import build_dataset_paths
 from app.services.dataset_service import DatasetService, run_start_lock
+from app.services.flow_revision import claim_revision, require_loaded_revision
 from app.services.sql_resolver import materialize_sql_inputs, push_sql_outputs
 from app.services.storage_resolver import materialize_storage_inputs, push_storage_outputs
 
 logger = logging.getLogger("ciaren.execution")
 
-_OUTPUT_TYPE_MAP = {"csvOutput": "csv", "excelOutput": "excel", "parquetOutput": "parquet"}
 # StrEnum members compare equal to their str value, so this works for `x in ...`
 # checks against the raw EXECUTION_MODE setting string.
 _EXECUTION_MODES = tuple(ExecutionMode)
@@ -91,11 +91,17 @@ def compute_node_drift(
         rows = result.get("rows") if result else None
         return rows if isinstance(rows, int) else None
 
+    def _ran(result: dict[str, Any]) -> bool:
+        # Results stored before node status was recorded have no "status" key.
+        return bool(result.get("status", "success") == "success")
+
     nodes: list[NodeDrift] = []
     for node_id, cur in cur_by_id.items():
         prev = prev_by_id.get(node_id)
         if prev is None:
             continue  # reported in nodes_added below
+        if not (_ran(prev) and _ran(cur)):
+            continue  # a node a failed run never reached has no schema to compare
         prev_cols = _cols(prev)
         cur_cols = _cols(cur)
         columns_added = sorted(cur_cols - prev_cols)
@@ -139,6 +145,8 @@ class ExecutionService:
         webhook_idempotency_key: str | None = None,
     ) -> FlowRunRead:
         flow = await self._get_flow(flow_id)
+        # The snapshot below must be the graph of the revision claimed under the lock.
+        require_loaded_revision(flow.updated_at, data.expected_revision)
 
         if flow.is_disabled:
             raise ValidationError("This flow is disabled and cannot be run.")
@@ -203,9 +211,14 @@ class ExecutionService:
         # timeout/cancel paths use it to tell a queued task (safely cancellable,
         # no pool recycle needed) from one already hogging a worker.
         cf_future: Any = None
+        resolved_versions: list[dict[str, Any]] | None = None
 
         try:
             async with run_start_lock:
+                # Claim the client's revision under the lock: the conditional UPDATE
+                # takes SQLite's writer lock, so claiming first and then waiting here
+                # could block another holder that needs to write until it times out.
+                await claim_revision(self.db, flow_id, data.expected_revision)
                 # Deletion can win while this request prepares its graph snapshot.
                 # Read current rows, even on a database using a repeatable-read snapshot.
                 flow_row = await self.db.execute(select(Flow.project_id).where(Flow.id == flow_id).with_for_update())
@@ -263,6 +276,10 @@ class ExecutionService:
             # The MLflow connection is the source of truth for the tracking URI;
             # resolve it here (DB available) and carry it into the off-loop worker.
             tracking_uri = await self._resolve_tracking_uri()
+            if data.expected_revision is not None:
+                # Release metadata reads before off-loop work. In particular,
+                # autoflush must not hold a SQLite writer lock during compute.
+                await self.db.commit()
             ctx_data: dict[str, Any] = {
                 "flow_id": flow_id,
                 "run_id": run.id,
@@ -380,11 +397,9 @@ class ExecutionService:
                             config = node.get("data", {}).get("config", {})
                             dataset_name = (config.get("dataset_name") or "").strip()
                             if dataset_name:
-                                node_type = node.get("type", "")
-                                if node_type == FILE_OUTPUT_TYPE:
-                                    src_type = output_source_type(node_type, config)
-                                else:
-                                    src_type = _OUTPUT_TYPE_MAP.get(node_type, "csv")
+                                # The local copy's format: the fileOutput format, or
+                                # Parquet for the SQL/storage outputs.
+                                src_type = output_source_type(node.get("type", ""), config)
                                 try:
                                     # Savepoint so a DB-level failure (e.g. an
                                     # IntegrityError while flushing the new dataset

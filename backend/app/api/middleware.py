@@ -12,7 +12,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from starlette._utils import get_route_path
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.core.auth import verify_api_token, verify_webhook_secret
+from app.core.auth import is_webhook_trigger, verify_api_token, verify_webhook_secret
 from app.core.config import get_settings
 from app.core.csrf import verify_browser_request
 
@@ -43,7 +43,7 @@ class APIIngressMiddleware:
             await verify_api_token(request)
             verify_browser_request(request)
             route_path = get_route_path(scope)
-            if request.method == "POST" and route_path.startswith("/api/flows/") and route_path.endswith("/trigger"):
+            if is_webhook_trigger(route_path, request.method):
                 verify_webhook_secret(request.headers.get("X-Ciaren-Secret"))
             limit = get_settings().max_upload_bytes
             if request.headers.get("Content-Type", "").partition(";")[0].strip().lower() == "multipart/form-data":
@@ -75,6 +75,11 @@ class APIIngressMiddleware:
 
 
 def register_middleware(app: FastAPI, settings: object) -> None:
+    from app.api.assistant_limit import AssistantBodyLimit
+
+    # Added first, so it runs inside the ingress guard: auth, origin and the
+    # global body limit are checked before the assistant body is buffered.
+    app.add_middleware(AssistantBodyLimit)
     # The outer CORS middleware also covers responses rejected at ingress.
     app.add_middleware(APIIngressMiddleware)
     app.add_middleware(
@@ -90,6 +95,8 @@ def register_middleware(app: FastAPI, settings: object) -> None:
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next: object) -> Response:
         response: Response = await call_next(request)  # type: ignore[operator]
+        if request.url.path.startswith("/api/assistant/"):
+            response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"

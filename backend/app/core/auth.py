@@ -16,6 +16,7 @@ compared in constant time.
 from __future__ import annotations
 
 import hmac
+import re
 
 from fastapi import HTTPException, Request
 from starlette._utils import get_route_path
@@ -73,9 +74,19 @@ def _is_exempt(path: str, method: str) -> bool:
     # behind the token gate.
     if path == "/api/settings/webhook" and method == "GET":
         return True
-    if path.startswith("/api/flows/") and path.endswith("/trigger"):
-        return True
-    return False
+    return is_webhook_trigger(path, method)
+
+
+_WEBHOOK_TRIGGER = re.compile(r"/api/flows/[^/]+/trigger")
+
+
+def is_webhook_trigger(path: str, method: str) -> bool:
+    """Whether a request is the webhook trigger, which authenticates with its secret.
+
+    Only ``POST`` on the exact route: any other method or a path that merely ends
+    in ``/trigger`` stays behind the token gate.
+    """
+    return method == "POST" and _WEBHOOK_TRIGGER.fullmatch(path) is not None
 
 
 def _presented_token(request: Request) -> str | None:

@@ -371,14 +371,15 @@ def test_edited_code_file_is_refused_at_load(src, tmp_path):
     assert "code changed on disk" in result.errors[0].error
 
 
-def test_added_code_file_is_refused_at_load(src, tmp_path):
+@pytest.mark.parametrize("name", ["extra.py", "extra.pyw"])
+def test_added_code_file_is_refused_at_load(src, tmp_path, name):
     """Dropping a NEW code file into the install dir also changes the digest —
     the file set is part of the baseline, not just the bytes of known files."""
     pkg = package.pack_directory(src, tmp_path / "p.ciarenplugin")
     install_dir = tmp_path / "i"
     res = install_ciarenplugin(pkg, install_dir=install_dir)
     _approve()
-    (res.location / "extra.py").write_text("EVIL = True\n", encoding="utf-8")
+    (res.location / name).write_text("EVIL = True\n", encoding="utf-8")
     result = _load(install_dir)
     assert result.loaded == []
     assert len(result.errors) == 1

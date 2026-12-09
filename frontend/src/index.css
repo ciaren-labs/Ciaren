@@ -209,3 +209,339 @@
 .react-flow__attribution {
   display: none;
 }
+
+/* Flow assistant. Tokens only: the mast is a brand wash, not a dark banner,
+   so the same rules hold in light and dark themes. */
+.assistant-mast {
+  color: hsl(var(--foreground));
+  border-bottom: 1px solid hsl(var(--border));
+  background-color: hsl(var(--brand-50));
+  background-image: radial-gradient(hsl(var(--primary) / .16) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+.dark .assistant-mast {
+  background-color: hsl(var(--accent) / .55);
+  background-image: radial-gradient(hsl(var(--primary) / .22) 1px, transparent 1px);
+}
+.assistant-mast__mark {
+  color: hsl(var(--primary-foreground));
+  background: linear-gradient(135deg, hsl(var(--brand-500)), hsl(var(--brand-700)));
+  box-shadow: 0 1px 2px hsl(var(--brand-900) / .25);
+}
+.dark .assistant-mast__mark {
+  background: linear-gradient(135deg, hsl(var(--brand-400)), hsl(var(--brand-600)));
+}
+.assistant-mast__sub {
+  color: hsl(var(--muted-foreground));
+}
+.assistant-card {
+  display: grid;
+  gap: .75rem;
+  padding: 1rem;
+  border: 1px solid hsl(var(--border));
+  border-left: 2px solid hsl(var(--primary));
+  border-radius: .75rem;
+  background: hsl(var(--card));
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / .05);
+}
+/* Grid items default to their content's width, so a wide flow map or a long dataset
+   name widened the narrow dock instead of scrolling or wrapping inside it. */
+.assistant-panel .grid > *,
+.assistant-card > * {
+  min-width: 0;
+}
+/* Flex summaries lose the native disclosure marker, so the panel draws one chevron for all. */
+.assistant-panel summary {
+  list-style: none;
+}
+.assistant-panel summary::-webkit-details-marker {
+  display: none;
+}
+.assistant-panel summary::after {
+  content: "";
+  flex-shrink: 0;
+  width: .375rem;
+  height: .375rem;
+  margin-left: .5rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: .7;
+  transform: translateY(-1px) rotate(-45deg);
+  transition: transform .15s;
+}
+.assistant-panel details[open] > summary::after {
+  transform: translateY(-2px) rotate(45deg);
+}
+.assistant-card--muted {
+  border-left-color: hsl(var(--muted-foreground) / .5);
+}
+.assistant-card--destructive {
+  border-left-color: hsl(var(--destructive));
+}
+.assistant-request {
+  justify-self: end;
+  max-width: 85%;
+  padding: .5rem .875rem;
+  border-radius: .75rem .75rem .25rem .75rem;
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+/* Unsaved edits: a quiet dot on Save, and a short pulse when something needs a save. */
+.save-dirty-dot {
+  position: absolute;
+  /* Inside the button: the toolbar row scrolls horizontally and clips overflow. */
+  top: .1875rem;
+  right: .1875rem;
+  width: .5rem;
+  height: .5rem;
+  border: 1.5px solid hsl(var(--primary));
+  border-radius: 999px;
+  background: hsl(38 92% 50%);
+  animation: save-dot 2.4s ease-in-out infinite;
+}
+.save-nudge {
+  animation: save-nudge .8s ease-out 2;
+}
+@keyframes save-dot {
+  50% { transform: scale(.75); opacity: .7; }
+}
+@keyframes save-nudge {
+  0% { box-shadow: 0 0 0 0 hsl(38 92% 50% / .55); }
+  100% { box-shadow: 0 0 0 .5rem hsl(38 92% 50% / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .save-dirty-dot,
+  .save-nudge {
+    animation: none;
+  }
+  .save-nudge {
+    box-shadow: 0 0 0 2px hsl(38 92% 50%);
+  }
+}
+.assistant-save-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .375rem .625rem;
+  border-radius: .5rem;
+  background: hsl(38 92% 50% / .1);
+  font-size: .75rem;
+}
+.assistant-request__answer {
+  display: block;
+  margin-top: .25rem;
+  font-weight: 600;
+}
+.assistant-request__answer::before {
+  content: "→ ";
+  font-weight: 400;
+}
+.assistant-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: .5rem;
+}
+.assistant-choice {
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: .625rem;
+  background: hsl(var(--background));
+  font-size: .8125rem;
+  font-weight: 500;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition: border-color .15s, background-color .15s;
+}
+.assistant-choice:hover:not(:disabled) {
+  border-color: hsl(var(--primary) / .6);
+  background: hsl(var(--accent));
+}
+.assistant-choice:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.assistant-choice:disabled {
+  cursor: default;
+  opacity: .6;
+}
+.assistant-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: .25rem .75rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background: hsl(var(--background));
+  font-size: .75rem;
+  font-weight: 500;
+  text-align: left;
+}
+.assistant-chip:hover {
+  border-color: hsl(var(--primary) / .6);
+  background: hsl(var(--accent));
+}
+.assistant-chip:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.assistant-field {
+  display: grid;
+  gap: .25rem;
+  min-width: 0;
+  font-size: .75rem;
+  font-weight: 500;
+}
+.assistant-dataset-chip {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: .375rem;
+  min-height: 2rem;
+  padding: .25rem .75rem;
+  border: 1px solid hsl(var(--primary) / .3);
+  border-radius: .5rem;
+  background: hsl(var(--accent) / .5);
+  font-size: .8125rem;
+}
+/* One row: each later step draws the connector that leads to it, and the connector
+   fills when that step starts. Labels keep one weight so a step change never reflows. */
+.assistant-steps {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-size: .75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: hsl(var(--muted-foreground));
+}
+.assistant-steps li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .375rem;
+}
+.assistant-steps li + li {
+  flex: 1;
+}
+.assistant-steps li + li::before {
+  content: "";
+  flex: 1;
+  min-width: .5rem;
+  height: 2px;
+  margin-right: .125rem;
+  border-radius: 999px;
+  background: linear-gradient(hsl(var(--primary)), hsl(var(--primary))) left / 0 100% no-repeat,
+    hsl(var(--muted-foreground) / .3);
+  transition: background-size .5s ease-out;
+}
+.assistant-steps li[data-done]::before,
+.assistant-steps li[aria-current="step"]::before {
+  background-size: 100% 100%;
+}
+.assistant-steps li[aria-current="step"],
+.assistant-steps li[data-done] {
+  color: hsl(var(--foreground));
+}
+.assistant-steps__dot {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: .875rem;
+  height: .875rem;
+  border: 1.5px solid hsl(var(--muted-foreground) / .45);
+  border-radius: 50%;
+  background: hsl(var(--card));
+  color: hsl(var(--primary-foreground));
+}
+.assistant-steps li[data-done] .assistant-steps__dot {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+}
+.assistant-steps li[aria-current="step"] .assistant-steps__dot {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary) / .2);
+  animation: assistant-pulse 1.6s ease-out infinite;
+}
+@keyframes assistant-pulse {
+  0% { box-shadow: 0 0 0 0 hsl(var(--primary) / .45); }
+  100% { box-shadow: 0 0 0 .4rem hsl(var(--primary) / 0); }
+}
+.assistant-toast {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: .375rem .375rem .375rem .875rem;
+  transform: translateX(-50%);
+  border: 1px solid hsl(var(--border));
+  border-left: 2px solid hsl(var(--primary));
+  border-radius: .75rem;
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1);
+}
+@media (max-width: 639px) {
+  .assistant-toast {
+    flex-wrap: wrap;
+  }
+}
+/* A long flow scrolls inside the map. The covers scroll with the content and hide the
+   edge shadows at either end, so a shadow marks only the side that has more to see. */
+.assistant-map {
+  --map-bg: color-mix(in srgb, hsl(var(--accent)) 50%, hsl(var(--card)));
+  background:
+    linear-gradient(to right, var(--map-bg) 40%, transparent) left / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--map-bg) 40%, transparent) right / 2rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, hsl(var(--foreground) / .16), transparent) left / .75rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, hsl(var(--foreground) / .16), transparent) right / .75rem 100% no-repeat scroll,
+    radial-gradient(hsl(var(--primary) / .19) 1px, transparent 1px) 0 0 / 10px 10px local,
+    var(--map-bg);
+}
+.assistant-mode[aria-pressed="true"] {
+  background: hsl(var(--accent));
+  border-color: hsl(var(--primary) / .7);
+  color: hsl(var(--accent-foreground));
+  box-shadow: inset 0 -2px hsl(var(--primary) / .65);
+}
+.assistant-event::before {
+  content: "";
+  position: absolute;
+  top: 1.4rem;
+  left: -1.4rem;
+  width: .65rem;
+  height: .65rem;
+  border-radius: 50%;
+  background: hsl(var(--primary));
+  border: 2px solid hsl(var(--background));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-steps__dot {
+    animation: none !important;
+  }
+  /* `*` does not match pseudo-elements, so the connector fill is listed here. */
+  .assistant-steps li::before,
+  .assistant-panel summary::after {
+    transition: none;
+  }
+  .assistant-panel * {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
+
+.react-flow__node.assistant-review-node {
+  outline: 3px solid hsl(var(--primary));
+  outline-offset: 4px;
+  border-radius: .7rem;
+  box-shadow: 0 0 0 9px hsl(var(--primary) / .14);
+}

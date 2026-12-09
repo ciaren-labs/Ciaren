@@ -15,10 +15,10 @@ def _multi_output_graph() -> dict:
     route each sourceHandle to its own variable, not collapse to a single 'out'."""
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "sp", "type": "trainTestSplit", "data": {"config": {"seed": 1, "test_size": 0.2}}},
-            {"id": "o1", "type": "csvOutput", "data": {"config": {"path": "train.csv"}}},
-            {"id": "o2", "type": "csvOutput", "data": {"config": {"path": "test.csv"}}},
+            {"id": "o1", "type": "fileOutput", "data": {"config": {"path": "train.csv"}}},
+            {"id": "o2", "type": "fileOutput", "data": {"config": {"path": "test.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "sp"},
@@ -42,7 +42,7 @@ def _wide_graph(dataset_id: str = "ds1") -> dict:
     """An input feeding a chain that exercises many node types."""
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
             {"id": "ren", "type": "renameColumns", "data": {"config": {"mapping": {"a": "alpha"}}}},
             {
@@ -60,7 +60,7 @@ def _wide_graph(dataset_id: str = "ds1") -> dict:
                 "type": "groupByAggregate",
                 "data": {"config": {"group_by": ["alpha"], "aggregations": {"x2": "sum"}}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "drop"},
@@ -89,7 +89,7 @@ def test_polars_codegen_is_valid_and_uses_polars() -> None:
 def test_polars_codegen_fill_strategy_and_filter_ops() -> None:
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "fill",
                 "type": "fillNulls",
@@ -105,7 +105,7 @@ def test_polars_codegen_fill_strategy_and_filter_ops() -> None:
                 "type": "filterRows",
                 "data": {"config": {"column": "b", "operator": "in", "value": "x, y"}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "fill"},
@@ -115,19 +115,20 @@ def test_polars_codegen_fill_strategy_and_filter_ops() -> None:
         ],
     }
     code = PolarsCodeGenerator().generate(graph, {"ds1": "in.csv"})
-    assert "fill_null(strategy='mean')" in code
+    assert "pl.col(c).fill_null(pl.col(c).mean()) for c in ['a'] if _nulls[c][0]" in code
     assert ".is_between(1, 9)" in code
     assert ".is_in(['x', 'y'])" in code
+    assert "_filter_value" not in code  # non-numeric text needs no runtime typing
     compile(code, "<generated-polars-fill>", "exec")
 
 
 def test_polars_join_and_concat() -> None:
     graph = {
         "nodes": [
-            {"id": "l", "type": "csvInput", "data": {"config": {"dataset_id": "L"}}},
-            {"id": "r", "type": "csvInput", "data": {"config": {"dataset_id": "R"}}},
+            {"id": "l", "type": "fileInput", "data": {"config": {"dataset_id": "L"}}},
+            {"id": "r", "type": "fileInput", "data": {"config": {"dataset_id": "R"}}},
             {"id": "j", "type": "join", "data": {"config": {"on": "id", "how": "outer"}}},
-            {"id": "o", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "o", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "l", "target": "j", "targetHandle": "left"},
@@ -144,10 +145,10 @@ def test_polars_join_and_concat() -> None:
 def _concat_graph() -> dict:
     return {
         "nodes": [
-            {"id": "a", "type": "csvInput", "data": {"config": {"dataset_id": "A"}}},
-            {"id": "b", "type": "csvInput", "data": {"config": {"dataset_id": "B"}}},
+            {"id": "a", "type": "fileInput", "data": {"config": {"dataset_id": "A"}}},
+            {"id": "b", "type": "fileInput", "data": {"config": {"dataset_id": "B"}}},
             {"id": "cat", "type": "concatRows", "data": {"config": {}}},
-            {"id": "o", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "o", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "a", "target": "cat"},
@@ -173,7 +174,7 @@ def test_polars_concat_matches_engine_relaxed_schema(tmp_path: Path) -> None:
 def _date_chain_graph() -> dict:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "D"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "D"}}},
             {"id": "p", "type": "parseDates", "data": {"config": {"columns": ["s", "e"]}}},
             {
                 "id": "d",
@@ -181,7 +182,7 @@ def _date_chain_graph() -> dict:
                 "data": {"config": {"start_column": "s", "end_column": "e", "unit": "days", "new_column": "diff"}},
             },
             {"id": "x", "type": "extractDateParts", "data": {"config": {"column": "e", "parts": ["year"]}}},
-            {"id": "o", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "o", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "p"},
@@ -229,13 +230,13 @@ def test_polars_lazy_uses_scan_and_collect() -> None:
 def _pivot_graph() -> dict:
     return {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "pv",
                 "type": "pivot",
                 "data": {"config": {"index": "region", "columns": "product", "values": "amount", "aggfunc": "sum"}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "pv"},
@@ -257,9 +258,9 @@ def test_polars_lazy_materializes_eager_only_pivot() -> None:
 def test_polars_lazy_materializes_eager_only_sample() -> None:
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "s", "type": "sampleRows", "data": {"config": {"n": 1, "seed": 7}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "s"},
@@ -281,14 +282,14 @@ def test_polars_aggregation_runs_end_to_end(tmp_path: Path, lazy: bool) -> None:
     )
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {"id": "flt", "type": "filterRows", "data": {"config": {"column": "amount", "operator": ">", "value": 2}}},
             {
                 "id": "grp",
                 "type": "groupByAggregate",
                 "data": {"config": {"group_by": ["region"], "aggregations": {"amount": "sum"}}},
             },
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": "out.csv"}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": "out.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in", "target": "flt"},
@@ -301,12 +302,14 @@ def test_polars_aggregation_runs_end_to_end(tmp_path: Path, lazy: bool) -> None:
     pd.testing.assert_frame_equal(out, pd.DataFrame({"region": regions, "amount": [8] * len(regions)}))
 
 
-def test_polars_lazy_pivot_runs_end_to_end(tmp_path: Path) -> None:
+@pytest.mark.parametrize("lazy", [False, True], ids=["eager", "lazy"])
+def test_polars_pivot_runs_end_to_end(tmp_path: Path, lazy: bool) -> None:
     (tmp_path / "in.csv").write_text("region,product,amount\nN,x,2\nN,y,3\nS,x,5\n")
     graph = _pivot_graph()
-    code = PolarsCodeGenerator().generate(graph, {"ds1": "in.csv"}, lazy=True)
+    code = PolarsCodeGenerator().generate(graph, {"ds1": "in.csv"}, lazy=lazy)
     out = _run(code, tmp_path)
     by_region = {row["region"]: row for _, row in out.iterrows()}
     assert by_region["N"]["x"] == 2
     assert by_region["N"]["y"] == 3
     assert by_region["S"]["x"] == 5
+    assert pd.isna(by_region["S"]["y"])  # S has no y rows: null, not a 0 sum

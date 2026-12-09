@@ -33,7 +33,7 @@ async def test_metrics_returns_ml_nodes(client: AsyncClient, db_session) -> None
     run_id = await _run_with_results(
         db_session,
         [
-            {"node_id": "in1", "type": "csvInput", "status": "success"},  # no ML fields
+            {"node_id": "in1", "type": "fileInput", "status": "success"},  # no ML fields
             {
                 "node_id": "tr",
                 "type": "mlTrainClassifier",
@@ -60,7 +60,7 @@ async def test_metrics_empty_for_non_ml_run(client: AsyncClient, db_session) -> 
     run_id = await _run_with_results(
         db_session,
         [
-            {"node_id": "in1", "type": "csvInput", "status": "success"},
+            {"node_id": "in1", "type": "fileInput", "status": "success"},
             {"node_id": "drop", "type": "dropNulls", "status": "success"},
         ],
     )

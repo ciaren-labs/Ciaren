@@ -34,6 +34,7 @@ def _app_table_names() -> set[str]:
     # Importing the models registers them on Base.metadata.
     from app.db.models import (  # noqa: F401
         app_setting,
+        assistant_key,
         connection,
         dataset,
         dataset_version,
@@ -57,6 +58,31 @@ def make_alembic_config() -> "Config":
     # any logging that echoes the config agree on the target database.
     cfg.set_main_option("sqlalchemy.url", get_settings().DATABASE_URL)
     return cfg
+
+
+# Revision stamped on a legacy ``create_all`` schema. Later migrations are additive
+# and idempotent and create the tables they introduce; the startup ``create_all``
+# creates any older table the schema lacks.
+_LEGACY_HEAD = "c9d0e1f2a3b4"
+# Column types that a migration after the legacy head converts (MySQL ``fsp=6``).
+_LEGACY_TYPE_FIXES = {("flows", "updated_at")}
+
+
+def _tolerated_difference(diff: object, existing_tables: set[str]) -> bool:
+    """Whether a schema difference is safe to adopt and fix by later migrations.
+
+    A missing table is created whole, with all its constraints, and nonunique lookup
+    indexes do not change schema integrity. Any other difference on an existing
+    table blocks adoption.
+    """
+    if isinstance(diff, list):
+        return all(op[0] == "modify_type" and (op[2], op[3]) in _LEGACY_TYPE_FIXES for op in diff)
+    kind, obj = diff[0], diff[1]  # type: ignore[index]
+    if kind == "add_table":
+        return True
+    if kind in ("add_index", "remove_index"):
+        return obj.table.name not in existing_tables or not obj.unique
+    return False
 
 
 def _inspect_state(url: str) -> tuple[bool, bool]:
@@ -85,12 +111,10 @@ def _inspect_state(url: str) -> tuple[bool, bool]:
                                 "include_name": lambda name, kind, parent_names: kind != "table" or name in app_tables
                             },
                         )
-                        # Nonunique lookup indexes do not change schema integrity;
-                        # older migrations may omit one present in model metadata.
                         differences = [
                             diff
                             for diff in compare_metadata(context, Base.metadata)
-                            if not (diff[0] in ("add_index", "remove_index") and not diff[1].unique)
+                            if not _tolerated_difference(diff, names)
                         ]
                         # Alembic autogenerate does not compare primary keys.
                         primary_keys_match = all(
@@ -102,7 +126,8 @@ def _inspect_state(url: str) -> tuple[bool, bool]:
                         if differences or not primary_keys_match:
                             raise ValueError(
                                 "Existing schema differs from the current models; cannot adopt it automatically. "
-                                "Back up the database and migrate it from its actual revision before retrying."
+                                "Back up the database, then make its tables match the current models or move "
+                                "the data to a new database before retrying."
                             )
                     return has_version, has_tables
 
@@ -117,11 +142,13 @@ def upgrade(revision: str = "head") -> bool:
     """Apply migrations up to ``revision``. Safe to re-run.
 
     If the database already has the application tables but no ``alembic_version``
-    row, adopt it only if its reflected schema matches the current models,
-    including constraints. ``create_all`` does not update existing tables, and
-    startup's additive column DDL does not install constraints. A historical
-    schema therefore needs migration from its known revision, not a head stamp.
-    Returns ``True`` when a matching existing schema was adopted.
+    row, it was bootstrapped by the startup ``create_all`` path before migrations
+    were managed. Adopt it only if every existing table matches the current models,
+    including constraints: ``create_all`` does not update existing tables, and
+    startup's additive column DDL does not install constraints. Tables the schema
+    lacks are tolerated: the additive migrations after the stamped legacy revision
+    create the tables they introduce, and startup's ``create_all`` creates older ones.
+    Returns ``True`` when an existing schema was adopted.
     """
     from alembic import command
 
@@ -132,7 +159,9 @@ def upgrade(revision: str = "head") -> bool:
 
     adopted = False
     if not has_version and has_tables:
-        command.stamp(cfg, "head")
+        # Legacy create_all installations can predate the activity table.
+        # Replay the idempotent additive migrations after the last legacy head.
+        command.stamp(cfg, _LEGACY_HEAD)
         adopted = True
 
     command.upgrade(cfg, revision)

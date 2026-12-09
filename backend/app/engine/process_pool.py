@@ -111,16 +111,24 @@ _worker_plugin_generation: int | None = None
 
 
 def _init_worker(plugin_generation: int) -> None:
-    """Load plugins, deferring a concurrent publication to the first task."""
+    """Drop assistant keys, then load plugins, deferring a concurrent publication to the first task."""
     global _worker_plugin_generation
+    from app.core.config import drop_assistant_keys
     from app.core.exceptions import ConflictError
     from app.plugins import get_registry
 
+    # Flow code runs here and never needs a provider credential.
+    drop_assistant_keys()
     _worker_plugin_generation = None
     try:
         get_registry()
     except ConflictError:
         logger.info("Plugin publication in progress; worker will retry before execution.")
+        return
+    except Exception:  # noqa: BLE001 - an initializer error would break the whole pool
+        # Leave the generation unset: the first task retries the load and fails
+        # closed on its own if the plugins still cannot be loaded.
+        logger.warning("Plugin load in worker failed; the next task will retry it.", exc_info=True)
         return
     _worker_plugin_generation = plugin_generation
 

@@ -79,6 +79,54 @@ test("the lint command accepts valid Markdown and ignores dependency/build/run f
   assert.equal(result.status, 0, result.output);
 });
 
+function runEmDashGuard(files) {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "ciaren-docs-dashes-"));
+  try {
+    fs.mkdirSync(path.join(repo, "docs"));
+    for (const [relative, content] of Object.entries(files)) {
+      const file = path.join(repo, relative);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, content);
+    }
+    const result = spawnSync(
+      process.execPath,
+      [path.join(docs, "scripts", "check-em-dashes.js"), path.join(repo, "docs"), repo],
+      { encoding: "utf8", timeout: 30000 },
+    );
+    if (result.error) throw result.error;
+    return { status: result.status, output: result.stdout + result.stderr };
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+}
+
+const changelog = (latest) =>
+  `---\ntitle: Changelog\n---\n\n## [Unreleased]\n\n## [0.2.0]\n\n${latest}\n\n## [0.1.0]\n\nOld release — history.\n`;
+
+for (const [where, files] of [
+  ["a docs page", { "docs/guide/page.md": "# Page\n\nA flow — a graph.\n" }],
+  ["frontmatter", { "docs/page.md": "---\ntitle: A — B\n---\n\n# Page\n" }],
+  ["the root README", { "README.md": "# Ciaren\n\nLocal — first.\n" }],
+  ["CONTRIBUTING", { "CONTRIBUTING.md": "# Contributing\n\nTests — always.\n" }],
+  ["the latest changelog release", { "docs/guide/changelog.md": changelog("- Fixed — a bug.") }],
+]) {
+  test(`the em dash guard rejects an em dash in ${where}`, () => {
+    const result = runEmDashGuard(files);
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /Found 1 em dash line/);
+  });
+}
+
+test("the em dash guard ignores code, agent runs and released changelog history", () => {
+  const result = runEmDashGuard({
+    "docs/guide/page.md": "# Page\n\nRun `ciaren — x`.\n\n```text\nstatus — ok\n```\n\n~~~\n— tilde fence\n~~~\n",
+    "docs/agent-runs/run.md": "# Run\n\nInternal — notes.\n",
+    "docs/guide/changelog.md": changelog("- Fixed a bug."),
+    "README.md": "# Ciaren\n\nLocal-first.\n",
+  });
+  assert.equal(result.status, 0, result.output);
+});
+
 test("the format command formats a nested Markdown page", () => {
   const result = runInFixture(
     "format",

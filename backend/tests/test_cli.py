@@ -382,7 +382,9 @@ def test_db_upgrade_adopts_create_all_schema(
             finally:
                 engine.dispose()
         con = sqlite3.connect(db)
-        con.execute("DROP TABLE IF EXISTS alembic_version")
+        con.execute("DROP TABLE IF EXISTS alembic_version")  # simulate an older create_all-only DB
+        con.execute("DROP TABLE assistant_activity")
+        con.execute("DROP TABLE assistant_keys")
         con.execute(
             "CREATE TABLE unrelated_application (value TEXT, external_id INTEGER REFERENCES unrelated_missing(id))"
         )
@@ -394,7 +396,7 @@ def test_db_upgrade_adopts_create_all_schema(
         _clear_settings_cache()
     out = capsys.readouterr().out.lower()
     assert "adopted" in out
-    assert "alembic_version" in _table_names(db)
+    assert {"alembic_version", "assistant_activity", "assistant_keys"} <= _table_names(db)
     assert "unrelated_application" in _table_names(db)
 
 

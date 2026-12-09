@@ -1,9 +1,7 @@
 """Branch coverage for transformation code generation and config validation.
 
-Every transformation emits both pandas (``to_python_code``) and polars
-(``to_polars_code``) source. These tests drive each node's generators across all
-their branches and assert the emitted code is at least syntactically valid, plus
-exercise the ``validate_config`` rejection paths that the happy-path tests skip.
+The equivalence tests execute the configurations below on pandas and Polars.
+This module also covers rejection paths and specific export regressions.
 """
 
 import pytest
@@ -77,6 +75,9 @@ CODEGEN_CASES = [
     ("fill_mode_with_empty", "fillNulls", {"strategy": "mode"}),
     ("fill_mode", "fillNulls", {"strategy": "mode", "columns": ["a"]}),
     ("fill_mode_multimodal", "fillNulls", {"strategy": "mode", "columns": ["a"]}),
+    # all-columns constant on mixed dtypes: only columns the value converts to
+    ("fill_const_text_mixed", "fillNulls", {"value": "x"}),
+    ("fill_const_num_mixed", "fillNulls", {"value": 0}),
     # reshape / compute
     ("groupby", "groupByAggregate", {"group_by": ["a"], "aggregations": {"b": "sum"}}),
     # A widened aggfunc (var) whose polars run-path/export previously disagreed
@@ -95,8 +96,22 @@ CODEGEN_CASES = [
     # (parse strings, cast already-temporal columns), and the input dtype depends
     # on upstream nodes — so each node gets a string-input AND a datetime-input
     # case, and the emitters must reproduce the dispatch in the generated code.
-    ("dateparts", "extractDateParts", {"column": "d", "parts": ["year", "month", "day", "weekday", "hour"]}),
-    ("dateparts_str", "extractDateParts", {"column": "a", "parts": ["year", "month", "day", "weekday", "hour"]}),
+    (
+        "dateparts",
+        "extractDateParts",
+        {
+            "column": "d",
+            "parts": ["year", "month", "day", "weekday", "hour", "quarter", "week", "day_of_year", "minute"],
+        },
+    ),
+    (
+        "dateparts_str",
+        "extractDateParts",
+        {
+            "column": "a",
+            "parts": ["year", "month", "day", "weekday", "hour", "quarter", "week", "day_of_year", "minute"],
+        },
+    ),
     ("parse_dates", "parseDates", {"columns": ["a"]}),
     ("parse_dates_fmt", "parseDates", {"columns": ["a"], "format": "%Y-%m-%d", "errors": "raise"}),
     ("parse_dates_datetime", "parseDates", {"columns": ["d"]}),
@@ -313,17 +328,6 @@ CODEGEN_CASES = [
 ]
 
 
-@pytest.mark.parametrize("node_type,config", [(c[1], c[2]) for c in CODEGEN_CASES], ids=[c[0] for c in CODEGEN_CASES])
-def test_codegen_branches_compile(node_type: str, config: dict) -> None:
-    t = get_transformation(node_type)
-    t.validate_config(config)
-    in_vars, out_vars = _vars(node_type)
-    py = t.to_python_code(in_vars, out_vars, config)
-    pl_code = t.to_polars_code(in_vars, out_vars, config)
-    compile(py, "<pandas>", "exec")
-    compile(pl_code, "<polars>", "exec")
-
-
 @pytest.mark.parametrize("separator", ["\n", "\r", "\0"])
 def test_ml_evaluate_omitted_metric_remains_comment_text(separator: str) -> None:
     import ast
@@ -382,13 +386,16 @@ def test_extract_date_parts_parameterized_column_stays_a_reference() -> None:
     """A CodeRef column must compose into the derived column names as source
     (``datecol + '_' + 'year'``), not freeze the variable's *name* into a
     literal ``datecol_year`` column (audit catch)."""
+    import pandas as pd
+
     from app.engine.codegen_params import CodeRef
 
     t = get_transformation("extractDateParts")
     code = t.to_python_code({"in": "df"}, {"out": "out_df"}, {"column": CodeRef("datecol"), "parts": ["year"]})
-    assert "datecol + '_' + 'year'" in code
-    assert "datecol_year" not in code
-    compile(code, "<pandas>", "exec")
+    scope = {"pd": pd, "df": pd.DataFrame({"ordered": pd.to_datetime(["2020-04-05"])}), "datecol": "ordered"}
+    exec(code, scope)
+    assert list(scope["out_df"].columns) == ["ordered", "ordered_year"]
+    assert scope["out_df"]["ordered_year"].tolist() == [2020]
 
 
 def test_filter_codegen_unknown_operator_raises() -> None:

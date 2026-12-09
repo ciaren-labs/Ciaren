@@ -2,7 +2,7 @@
 import copy
 import logging
 import re
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, select
@@ -13,6 +13,7 @@ from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.db.models.flow import DISABLED_BY_DATASET, DISABLED_BY_PROJECT, DISABLED_MANUAL, Flow
 from app.db.models.project import Project
 from app.db.models.run import FlowRun
+from app.engine.graph import REMOVED_FILE_NODE_HINT, REMOVED_FILE_NODE_TYPES
 from app.engine.node_kinds import INPUT_TYPES as _INPUT_TYPES
 from app.engine.node_kinds import OUTPUT_TYPES as _OUTPUT_TYPES
 from app.engine.parameters import ParameterError, validate_parameter_specs
@@ -35,6 +36,7 @@ from app.schemas.flow import (
     FlowUpdate,
 )
 from app.services.dataset_service import LIVE_RUN_STATUSES, run_start_lock
+from app.services.flow_revision import claim_revision, next_revision
 from app.services.project_service import ProjectService
 
 # Config keys that bind a node to *this* environment (a specific uploaded dataset,
@@ -294,10 +296,12 @@ class FlowService:
             clean_nodes.append(clean)
 
         if unknown:
-            raise ValidationError(
-                f"Unknown node types not available on this server: {sorted(unknown)}. "
-                "Install the matching extra (e.g. [ml]) or edit the document."
+            advice = (
+                REMOVED_FILE_NODE_HINT
+                if unknown <= REMOVED_FILE_NODE_TYPES
+                else "Install the matching extra (e.g. [ml]) or edit the document."
             )
+            raise ValidationError(f"Unknown node types not available on this server: {sorted(unknown)}. {advice}")
 
         clean_edges: list[dict[str, Any]] = []
         for edge in graph.get("edges", []) or []:
@@ -320,8 +324,9 @@ class FlowService:
         return FlowRead.model_validate(flow)
 
     async def update(self, flow_id: str, data: FlowUpdate) -> FlowRead:
+        await claim_revision(self.db, flow_id, data.expected_revision)
         flow = await self._get_or_raise(flow_id)
-        updates = data.model_dump(exclude_unset=True)
+        updates = data.model_dump(exclude_unset=True, exclude={"expected_revision"})
         if "graph_json" in updates:
             self._validate_parameters(updates["graph_json"])
         # A move to another project must point at a real one — with SQLite FK
@@ -364,10 +369,13 @@ class FlowService:
                 flow.disabled_by_project_id = moved_to_project_id
         # Explicit timestamp: SQLite's onupdate fires but doesn't reflect until refresh,
         # and SQLite's second-level resolution means tests may see the same value.
-        flow.updated_at = datetime.now(UTC).replace(tzinfo=None)
+        flow.updated_at = next_revision(flow.updated_at)
+        # Return this writer's snapshot. Refreshing after commit could return the
+        # *next* writer's revision and let a pre-run save authorize the wrong graph.
+        await self.db.flush()
+        saved = FlowRead.model_validate(flow)
         await self.db.commit()
-        await self.db.refresh(flow)
-        return FlowRead.model_validate(flow)
+        return saved
 
     async def delete(self, flow_id: str) -> None:
         """Delete a flow along with its run history and schedules.

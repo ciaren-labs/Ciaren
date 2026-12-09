@@ -260,9 +260,9 @@ def test_reduce_export_prefix_is_literal(tmp_path, monkeypatch, dialect, paramet
     config = {"prefix": prefix, "n_components": 1, "seed": 0}
     graph = {
         "nodes": [
-            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds"}}},
+            {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "ds"}}},
             {"id": "pca", "type": "reduceDimensions", "data": {"config": config}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {"path": str(output)}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {"path": str(output)}}},
         ],
         "edges": [{"source": "in", "target": "pca"}, {"source": "pca", "target": "out"}],
     }

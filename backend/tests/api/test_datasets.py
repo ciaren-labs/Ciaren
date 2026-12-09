@@ -81,6 +81,27 @@ async def test_upload_excel(client: AsyncClient) -> None:
     assert body["name"] == "data.xlsx"
 
 
+async def test_upload_excel_keeps_text_cells_as_text(client: AsyncClient) -> None:
+    from openpyxl import Workbook
+
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    sheet.append(["zip", "code", "country"])
+    sheet.append(["02134", 2134, "NA"])  # "NA" is a country code, not a missing value
+    sheet.append(["10001", 10001, None])  # an empty cell stays null
+    sheet["B2"].number_format = "00000"  # displays 02134, stays a number
+    buf = io.BytesIO()
+    book.save(buf)
+    body = await _upload(client, buf.getvalue(), "codes.xlsx", "application/vnd.ms-excel")
+    schema = {c["name"]: c["type"] for c in body["column_schema"]}
+    assert schema == {"zip": "string", "code": "integer", "country": "string"}
+    assert body["data_sample"] == [
+        {"zip": "02134", "code": 2134, "country": "NA"},
+        {"zip": "10001", "code": 10001, "country": None},
+    ]
+
+
 async def test_upload_parquet(client: AsyncClient) -> None:
     body = await _upload(client, _parquet(), "data.parquet", "application/octet-stream")
     assert body["source_type"] == "parquet"
@@ -487,8 +508,8 @@ async def test_patch_dataset_disable_cascades_to_flows(client: AsyncClient) -> N
     up = await _upload(client, _csv(), "sales.csv")
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": up["id"]}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": up["id"]}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }
@@ -504,8 +525,8 @@ async def test_patch_dataset_disable_cascades_to_flows(client: AsyncClient) -> N
 async def _flow_using(client: AsyncClient, dataset_id: str, name: str = "f") -> dict:
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }

@@ -1,9 +1,10 @@
 ---
 title: "Train Regression Models with MLflow"
-description: "Train regressors in Ciaren with fitted preprocessing and MLflow artifacts. Learn model wires, regression metrics, limits, and runnable pandas or Polars exports."
+description: "Train regression models in Ciaren with fitted preprocessing and MLflow artifacts: model wires, metrics, limits and runnable pandas or Polars exports."
+search: train regressor regression model fit mlflow sklearn scikit-learn preprocessing
 ---
 
-# Train Regressor — `mlTrainRegressor`
+# Train Regressor: `mlTrainRegressor`
 
 Fit a final regression model to predict a numeric target.
 
@@ -116,8 +117,6 @@ The Train configuration is:
 
 ```python
 import pandas as pd
-import joblib
-import mlflow.sklearn
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.impute import SimpleImputer
@@ -127,34 +126,36 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.preprocessing import StandardScaler
 
 df_customers = pd.read_csv('customers.csv')
-df_1, df_2 = train_test_split(df_customers, test_size=0.25, random_state=42)
-df_1 = df_1.reset_index(drop=True)
-df_2 = df_2.reset_index(drop=True)
-_features = ['tenure', 'support_calls']
-_X = df_1[_features]
-_numeric = [c for c in _features if pd.api.types.is_numeric_dtype(_X[c])]
-_categorical = [c for c in _features if c not in _numeric]
-_transformers = []
-if _numeric:
-    _transformers.append(('num', Pipeline([('impute', SimpleImputer(strategy='median')), ('scale', StandardScaler())]), _numeric))
-if _categorical:
-    _transformers.append(('cat', Pipeline([('impute', SimpleImputer(strategy='most_frequent')), ('encode', OneHotEncoder(handle_unknown='ignore'))]), _categorical))
-_preprocessor = ColumnTransformer(_transformers, remainder='drop')
-_y = df_1['monthly_charges']
-df_3 = Pipeline([('preprocessor', _preprocessor), ('model', RandomForestRegressor(n_estimators=20, random_state=42))])
-df_3.fit(_X, _y)
-df_4 = df_2.copy()
-_model_features = list(getattr(df_3, 'feature_names_in_', df_2.columns))
-df_4['prediction'] = df_3.predict(df_2[_model_features])
-df_4.to_csv('train-regressor.csv', index=False)
+df_train, df_test = train_test_split(df_customers, test_size=0.25, random_state=42)
+df_train = df_train.reset_index(drop=True)
+df_test = df_test.reset_index(drop=True)
+features = ['tenure', 'support_calls']
+_numeric = [c for c in features if pd.api.types.is_numeric_dtype(df_train[c])]
+_categorical = [c for c in features if c not in _numeric]
+_preprocessor = ColumnTransformer([
+    ('num', Pipeline([
+        ('impute', SimpleImputer(strategy='median')),
+        ('scale', StandardScaler()),
+    ]), _numeric),
+    ('cat', Pipeline([
+        ('impute', SimpleImputer(strategy='most_frequent')),
+        ('encode', OneHotEncoder(handle_unknown='ignore')),
+    ]), _categorical),
+])
+model = Pipeline([
+    ('preprocessor', _preprocessor),
+    ('model', RandomForestRegressor(n_estimators=20, random_state=42)),
+])
+model.fit(df_train[features], df_train['monthly_charges'])
+df_predictions = df_test.copy()
+df_predictions['prediction'] = model.predict(df_test[features])
+df_predictions.to_csv('train-regressor.csv', index=False)
 ```
 
 ### polars
 
 ```python
 import polars as pl
-import joblib
-import mlflow.sklearn
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestRegressor
@@ -165,32 +166,32 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.preprocessing import StandardScaler
 
 df_customers = pl.read_csv('customers.csv')
-_eager_1 = df_customers.to_pandas()
-_eager_2, _eager_3 = train_test_split(_eager_1, test_size=0.25, random_state=42)
-_eager_2 = _eager_2.reset_index(drop=True)
-_eager_3 = _eager_3.reset_index(drop=True)
-df_1 = pl.from_pandas(_eager_2)
-df_2 = pl.from_pandas(_eager_3)
-_eager_4 = df_1.to_pandas()
-_features = ['tenure', 'support_calls']
-_X = _eager_4[_features]
-_numeric = [c for c in _features if pd.api.types.is_numeric_dtype(_X[c])]
-_categorical = [c for c in _features if c not in _numeric]
-_transformers = []
-if _numeric:
-    _transformers.append(('num', Pipeline([('impute', SimpleImputer(strategy='median')), ('scale', StandardScaler())]), _numeric))
-if _categorical:
-    _transformers.append(('cat', Pipeline([('impute', SimpleImputer(strategy='most_frequent')), ('encode', OneHotEncoder(handle_unknown='ignore'))]), _categorical))
-_preprocessor = ColumnTransformer(_transformers, remainder='drop')
-_y = _eager_4['monthly_charges']
-_eager_5 = Pipeline([('preprocessor', _preprocessor), ('model', RandomForestRegressor(n_estimators=20, random_state=42))])
-_eager_5.fit(_X, _y)
-_eager_6 = df_2.to_pandas()
-_eager_7 = _eager_6.copy()
-_model_features = list(getattr(_eager_5, 'feature_names_in_', _eager_6.columns))
-_eager_7['prediction'] = _eager_5.predict(_eager_6[_model_features])
-df_3 = pl.from_pandas(_eager_7)
-df_3.write_csv('train-regressor.csv')
+df_customers_pd = df_customers.to_pandas()
+df_train, df_test = train_test_split(df_customers_pd, test_size=0.25, random_state=42)
+df_train = df_train.reset_index(drop=True)
+df_test = df_test.reset_index(drop=True)
+features = ['tenure', 'support_calls']
+_numeric = [c for c in features if pd.api.types.is_numeric_dtype(df_train[c])]
+_categorical = [c for c in features if c not in _numeric]
+_preprocessor = ColumnTransformer([
+    ('num', Pipeline([
+        ('impute', SimpleImputer(strategy='median')),
+        ('scale', StandardScaler()),
+    ]), _numeric),
+    ('cat', Pipeline([
+        ('impute', SimpleImputer(strategy='most_frequent')),
+        ('encode', OneHotEncoder(handle_unknown='ignore')),
+    ]), _categorical),
+])
+model = Pipeline([
+    ('preprocessor', _preprocessor),
+    ('model', RandomForestRegressor(n_estimators=20, random_state=42)),
+])
+model.fit(df_train[features], df_train['monthly_charges'])
+df_predictions_pd = df_test.copy()
+df_predictions_pd['prediction'] = model.predict(df_test[features])
+df_predictions = pl.from_pandas(df_predictions_pd)
+df_predictions.write_csv('train-regressor.csv')
 ```
 
 ## Tips and common mistakes

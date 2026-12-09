@@ -1,8 +1,6 @@
-import { ExternalLink, Github } from "lucide-react";
-
-const WEBSITE_URL = "https://www.ciaren.com";
-const REPO_URL = "https://github.com/ciaren-labs/Ciaren";
-const DOCS_URL = "https://ciaren.com/docs/latest";
+import { ExternalLink } from "lucide-react";
+import { siGithub } from "simple-icons";
+import { DOCS_URL, REPO_URL, WEBSITE_URL } from "@/lib/links";
 
 export function AppFooter() {
   return (
@@ -28,7 +26,14 @@ export function AppFooter() {
           rel="noopener noreferrer"
           className="flex items-center gap-1 transition-colors hover:text-foreground"
         >
-          <Github className="h-3.5 w-3.5" /> GitHub
+          <svg
+            viewBox="0 0 24 24"
+            className="h-3.5 w-3.5 fill-current"
+            aria-hidden="true"
+          >
+            <path d={siGithub.path} />
+          </svg>{" "}
+          GitHub
         </a>
         <a
           href={DOCS_URL}

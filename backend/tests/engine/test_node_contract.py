@@ -1,6 +1,6 @@
 """A mandatory structural contract for every registered transformation node.
 
-Per-node *behavior* is covered elsewhere (``test_transformation_codegen.py`` drives
+Per-node *behavior* is covered elsewhere (``test_codegen_equivalence.py`` drives
 each node's pandas/polars codegen branches; ``test_demo_seed.py`` executes real
 flows end-to-end on both engines; ``test_polars_lazy_safety.py`` covers lazy
 materialization). What was only ever *spot-checked* — on join, concat, and the
@@ -146,17 +146,16 @@ def test_has_catalog_metadata_with_a_real_label(node_type: str) -> None:
     assert isinstance(meta.default_config, dict)
 
 
-@pytest.mark.parametrize("node_type", _TYPES)
+@pytest.mark.parametrize("node_type", [node_type for node_type in _TYPES if is_ml_node(node_type)])
 def test_ml_nodes_are_categorized_ml(node_type: str) -> None:
-    if is_ml_node(node_type):
-        assert NODE_META_BY_TYPE[node_type].category == "ml"
+    assert NODE_META_BY_TYPE[node_type].category == "ml"
 
 
-@pytest.mark.parametrize("node_type", _TYPES)
+@pytest.mark.parametrize(
+    "node_type", [name for name in _TYPES if isinstance(get_transformation(name), EmitsNodeMetadata)]
+)
 def test_metadata_emitter_flag_is_consistent(node_type: str) -> None:
-    t = get_transformation(node_type)
-    if isinstance(t, EmitsNodeMetadata):
-        assert t.emits_metadata is True
+    assert get_transformation(node_type).emits_metadata is True
 
 
 # ---------------------------------------------------------------------------

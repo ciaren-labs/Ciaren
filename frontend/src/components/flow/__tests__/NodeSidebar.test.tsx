@@ -35,7 +35,7 @@ describe("NodeSidebar parameter affordance", () => {
       selectedNodeId: "n1",
       nodes: [{
         id: "n1",
-        type: "csvOutput",
+        type: "fileOutput",
         position: { x: 0, y: 0 },
         data: { label: "Out", config: { dataset_name: "clean" } },
       }],
@@ -56,7 +56,7 @@ describe("NodeSidebar parameter affordance", () => {
       nodes: [
         {
           id: "n1",
-          type: "csvOutput",
+          type: "fileOutput",
           position: { x: 0, y: 0 },
           data: { label: "Out", config: { dataset_name: "{{ out }}", extra: "{{ missing }}" } },
         },
@@ -80,7 +80,7 @@ describe("NodeSidebar parameter affordance", () => {
       nodes: [
         {
           id: "n1",
-          type: "csvOutput",
+          type: "fileOutput",
           position: { x: 0, y: 0 },
           data: { label: "Out", config: { dataset_name: "clean" } },
         },
@@ -120,7 +120,7 @@ describe("NodeSidebar parameter affordance", () => {
       nodes: [
         {
           id: "n1",
-          type: "csvOutput",
+          type: "fileOutput",
           position: { x: 0, y: 0 },
           data: { label: "Out", config: { dataset_name: "{{ out }}" } },
         },

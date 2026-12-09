@@ -136,7 +136,7 @@ async def test_purge_expired_with_completed_run_sets_input_null(client: AsyncCli
     would block the purge) or dangling (the pre-enforcement behavior)."""
     ds = await _upload(client)
     graph = {
-        "nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}}],
+        "nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}}],
         "edges": [],
     }
     flow = (await client.post("/api/flows", json={"name": "f-purge", "graph_json": graph})).json()
@@ -166,8 +166,8 @@ async def test_run_with_purged_file_gives_clear_error(client: AsyncClient, db_se
     ds = await _upload(client)
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": ds["id"]}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": ds["id"]}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }

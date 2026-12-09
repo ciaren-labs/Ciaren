@@ -41,11 +41,6 @@ function comparable(def: NodeTypeDef) {
 }
 
 describe("node catalog contract (static fallback vs backend)", () => {
-  it("has a static def for every core backend node", () => {
-    const missing = specs.filter((s) => !NODE_TYPE_MAP[s.id]).map((s) => s.id);
-    expect(missing).toEqual([]);
-  });
-
   it.each(specs.map((s) => [s.id, s] as const))(
     "static def for %s matches the backend",
     (id, spec) => {

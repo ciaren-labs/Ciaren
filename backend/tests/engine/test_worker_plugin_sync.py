@@ -77,6 +77,23 @@ def test_failed_sync_is_retried_on_the_next_task(monkeypatch, tmp_path) -> None:
     assert process_pool._worker_plugin_generation == 6
 
 
+def test_worker_initializer_failure_defers_to_the_task(monkeypatch, tmp_path) -> None:
+    """An initializer exception would break the whole process pool; the load is
+    retried on the first task instead, which fails closed on its own."""
+
+    def _boom() -> None:
+        raise OSError("plugin state unreadable")
+
+    monkeypatch.setattr("app.plugins.get_registry", _boom)
+    monkeypatch.setattr("app.plugins.reset_registry", lambda: None)
+    monkeypatch.setattr("app.core.config.drop_assistant_keys", lambda: None)
+
+    process_pool._init_worker(3)
+    assert process_pool._worker_plugin_generation is None
+    with pytest.raises(OSError, match="plugin state unreadable"):
+        run_graph_in_process({}, {}, tmp_path, "pandas", plugin_generation=3)
+
+
 def test_worker_retries_initialization_after_publication_lock(tmp_path, monkeypatch):
     import json
     import subprocess
@@ -105,9 +122,9 @@ csv = root / 'input.csv'
 csv.write_text('a\\n1\\n')
 graph = {
     'nodes': [
-        {'id':'in', 'type':'csvInput', 'data':{'config':{'dataset_id':'ds'}}},
+        {'id':'in', 'type':'fileInput', 'data':{'config':{'dataset_id':'ds'}}},
         {'id':'greet', 'type':'hello.greeting', 'data':{'config':{}}},
-        {'id':'out', 'type':'csvOutput', 'data':{'config':{}}},
+        {'id':'out', 'type':'fileOutput', 'data':{'config':{}}},
     ],
     'edges': [{'id':'a','source':'in','target':'greet'}, {'id':'b','source':'greet','target':'out'}],
 }
@@ -158,8 +175,8 @@ def test_run_graph_in_process_syncs_before_executing(tmp_path: Path, monkeypatch
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "out1"}],
     }

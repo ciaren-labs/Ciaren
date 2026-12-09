@@ -17,12 +17,14 @@ ever imported*; it does not constrain what the code does once it runs.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -39,18 +41,36 @@ STATE_FILENAME = "plugin_state.json"
 STATE_ENV_VAR = "CIAREN_PLUGIN_STATE_FILE"
 _operation_lock = threading.RLock()
 _held_locks = threading.local()
+# A plugin operation (install, gate change, registry load) holds the lock for a
+# moment; a bounded wait lets worker and CLI loads queue instead of failing with
+# 409. Callers on the event loop never wait: that would stall every request.
+_LOCK_WAIT_SECONDS = 5.0
+_LOCK_POLL_SECONDS = 0.05
+_BUSY = "Another plugin operation is in progress; retry the request."
+
+
+def _on_event_loop() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
 
 
 @contextmanager
 def plugin_state_lock(path: Path | None = None) -> Iterator[None]:
     """Serialize publication, gating and state writes across threads/processes.
 
-    Contention fails closed rather than blocking an API worker indefinitely.
-    The persistent lock file must not be removed while another process uses it.
+    Off the event loop, contention waits up to ``_LOCK_WAIT_SECONDS``; on it,
+    contention fails at once. Either way it fails closed rather than blocking
+    indefinitely. The persistent lock file must not be removed while another
+    process uses it.
     """
     lock_path = (path or default_state_path()).resolve().with_suffix(".lock")
-    if not _operation_lock.acquire(blocking=False):
-        raise ConflictError("Another plugin operation is in progress; retry the request.")
+    wait = 0.0 if _on_event_loop() else _LOCK_WAIT_SECONDS
+    deadline = time.monotonic() + wait
+    if not _operation_lock.acquire(timeout=wait):
+        raise ConflictError(_BUSY)
     held: set[Path] = getattr(_held_locks, "paths", set())
     try:
         if lock_path in held:
@@ -64,18 +84,26 @@ def plugin_state_lock(path: Path | None = None) -> Iterator[None]:
                 if lock.seek(0, os.SEEK_END) == 0:
                     lock.write(b"0")
                     lock.flush()
-                lock.seek(0)
-                try:
-                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-                except OSError as exc:
-                    raise ConflictError("Another plugin operation is in progress; retry the request.") from exc
+                while True:
+                    lock.seek(0)
+                    try:
+                        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError as exc:
+                        if time.monotonic() >= deadline:
+                            raise ConflictError(_BUSY) from exc
+                        time.sleep(_LOCK_POLL_SECONDS)
             else:
                 import fcntl
 
-                try:
-                    fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError as exc:
-                    raise ConflictError("Another plugin operation is in progress; retry the request.") from exc
+                while True:
+                    try:
+                        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError as exc:
+                        if time.monotonic() >= deadline:
+                            raise ConflictError(_BUSY) from exc
+                        time.sleep(_LOCK_POLL_SECONDS)
             _held_locks.paths = held | {lock_path}
             try:
                 yield

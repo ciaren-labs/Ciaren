@@ -1,6 +1,7 @@
 ---
 title: The .flow Document Format
 description: "The .flow document format: a versioned, environment-independent JSON description of a Ciaren flow and its node graph, with validation and migrations."
+search: flow format json document graph version validation migrations
 ---
 
 # The `.flow` document format
@@ -48,6 +49,11 @@ and migrated across versions.
 }
 ```
 
+`POST /api/flows/import` accepts this document and names the flow from
+`project.name` (a top-level `name` overrides it). The example shows the shape
+only: it imports and validates, but its File Input has no dataset, so choose one
+in the editor before you run, preview or export the flow.
+
 ### Fields
 
 | Field | Required | Notes |
@@ -64,12 +70,12 @@ and migrated across versions.
 
 Two layers, both in `app/flow_schema/validate.py`:
 
-1. **Schema shape** — `validate_document(data)` (Pydantic).
-2. **Graph structure** — `graph_structure_issues(graph)`: node ids present and
+1. **Schema shape**: `validate_document(data)` (Pydantic).
+2. **Graph structure**: `graph_structure_issues(graph)`: node ids present and
    unique, node types present, edges reference existing nodes.
 
 `validate(data)` runs both. `missing_node_types(document, available)` reports node
-types the host does not provide — the basis for a *"install plugin X to open this
+types the host does not provide: the basis for a *"install plugin X to open this
 project"* message.
 
 CLI:

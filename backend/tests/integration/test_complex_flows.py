@@ -87,7 +87,7 @@ def test_linear_cleaning_pipeline(tmp_path: Path) -> None:
 
     graph = {
         "nodes": [
-            _node("in", "csvInput", dataset_id="ds1"),
+            _node("in", "fileInput", dataset_id="ds1"),
             # Drop the row whose name is null (row 4). score null (row 1) stays.
             _node("drop", "dropNulls", subset=["name"]),
             # Fill the remaining null score (row 1, BOB) with the column mean.
@@ -98,7 +98,7 @@ def test_linear_cleaning_pipeline(tmp_path: Path) -> None:
             # Keep only scores >= 60.
             _node("flt", "filterRows", column="score", operator=">=", value=60),
             _node("sort", "sortRows", columns=["score"], ascending=[False]),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("in", "drop"),
@@ -134,11 +134,11 @@ def test_linear_pipeline_fill_mean_value_and_ordering(tmp_path: Path) -> None:
     src = _write_csv(tmp_path / "s.csv", raw)
     graph = {
         "nodes": [
-            _node("in", "csvInput", dataset_id="ds1"),
+            _node("in", "fileInput", dataset_id="ds1"),
             _node("fill", "fillNulls", strategy="mean", columns=["score"]),
             _node("flt", "filterRows", column="score", operator=">=", value=20),
             _node("sort", "sortRows", columns=["score"], ascending=[True]),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("in", "fill"),
@@ -162,8 +162,8 @@ def test_linear_pipeline_fill_mean_value_and_ordering(tmp_path: Path) -> None:
 def _two_input_graph(how: str) -> dict[str, Any]:
     return {
         "nodes": [
-            _node("orders", "csvInput", dataset_id="orders"),
-            _node("cust", "csvInput", dataset_id="customers"),
+            _node("orders", "fileInput", dataset_id="orders"),
+            _node("cust", "fileInput", dataset_id="customers"),
             # Branch A: orders -> drop cancelled rows.
             _node("active", "filterRows", column="status", operator="==", value="active"),
             # Branch B: customers -> uppercase the region.
@@ -176,7 +176,7 @@ def _two_input_graph(how: str) -> dict[str, Any]:
                 group_by=["region"],
                 aggregations={"revenue": "sum"},
             ),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("orders", "active"),
@@ -231,11 +231,11 @@ def test_two_input_left_join_keeps_unmatched(join_inputs: dict[str, Path], tmp_p
     # Left join keeps active order rows with no customer (cid=3 and null cid).
     # Those rows have region == NaN, so after upper() it is still missing.
     #   cid=1 rev 20 (US), cid=2 rev 20 (EU),
-    #   cid=3 qty=4 price=5 -> rev 20 (region NaN -> dropped from groupby keys),
-    #   null cid qty=9 price=100 -> rev 900 (region NaN -> dropped).
-    # pandas groupby drops NaN group keys, so only US and EU survive.
-    out = {row["region"]: row["revenue"] for _, row in result.iterrows()}
-    assert out == {"US": 20.0, "EU": 20.0}
+    #   cid=3 qty=4 price=5 -> rev 20 (region missing),
+    #   null cid qty=9 price=100 -> rev 900 (region missing).
+    # The unmatched rows form one missing-region group, as on polars.
+    out = {"missing" if pd.isna(row["region"]) else row["region"]: row["revenue"] for _, row in result.iterrows()}
+    assert out == {"US": 20.0, "EU": 20.0, "missing": 920.0}
 
 
 def test_two_input_join_cardinality_with_duplicate_keys(tmp_path: Path) -> None:
@@ -244,10 +244,10 @@ def test_two_input_join_cardinality_with_duplicate_keys(tmp_path: Path) -> None:
     right = _write_csv(tmp_path / "r.csv", pd.DataFrame({"k": [1, 1, 3], "rv": ["x", "y", "z"]}))
     graph = {
         "nodes": [
-            _node("l", "csvInput", dataset_id="L"),
-            _node("r", "csvInput", dataset_id="R"),
+            _node("l", "fileInput", dataset_id="L"),
+            _node("r", "fileInput", dataset_id="R"),
             _node("j", "join", on="k", how="inner"),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("l", "j", "left"),
@@ -301,9 +301,9 @@ def test_three_input_pipeline(tmp_path: Path) -> None:
 
     graph = {
         "nodes": [
-            _node("o", "csvInput", dataset_id="orders"),
-            _node("i", "csvInput", dataset_id="items"),
-            _node("p", "csvInput", dataset_id="products"),
+            _node("o", "fileInput", dataset_id="orders"),
+            _node("i", "fileInput", dataset_id="items"),
+            _node("p", "fileInput", dataset_id="products"),
             # Join orders to items on order_id.
             _node("oi", "join", on="order_id", how="inner"),
             # Join the result to products on product_id.
@@ -325,7 +325,7 @@ def test_three_input_pipeline(tmp_path: Path) -> None:
                 group_by=["channel"],
                 aggregations={"line_total": "sum"},
             ),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("o", "oi", "left"),
@@ -381,13 +381,13 @@ def test_three_input_with_concat_branch(tmp_path: Path) -> None:
     )
     graph = {
         "nodes": [
-            _node("a", "csvInput", dataset_id="A"),
-            _node("b", "csvInput", dataset_id="B"),
-            _node("lk", "csvInput", dataset_id="LK"),
+            _node("a", "fileInput", dataset_id="A"),
+            _node("b", "fileInput", dataset_id="B"),
+            _node("lk", "fileInput", dataset_id="LK"),
             _node("cat", "concatRows"),
             _node("j", "join", on="store", how="inner"),
             _node("grp", "groupByAggregate", group_by=["region"], aggregations={"sales": "sum"}),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("a", "cat"),
@@ -422,7 +422,7 @@ def test_groupby_multiple_agg_funcs(tmp_path: Path) -> None:
     )
     graph = {
         "nodes": [
-            _node("in", "csvInput", dataset_id="ds1"),
+            _node("in", "fileInput", dataset_id="ds1"),
             _node(
                 "grp",
                 "groupByAggregate",
@@ -430,7 +430,7 @@ def test_groupby_multiple_agg_funcs(tmp_path: Path) -> None:
                 # Distinct funcs per column (the dict maps one func per column).
                 aggregations={"salary": "mean", "bonus": "sum"},
             ),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [_edge("in", "grp"), _edge("grp", "out")],
     }
@@ -453,7 +453,7 @@ def test_pivot_unpivot_roundtrip(tmp_path: Path) -> None:
     src = _write_csv(tmp_path / "w.csv", wide)
     graph = {
         "nodes": [
-            _node("in", "csvInput", dataset_id="ds1"),
+            _node("in", "fileInput", dataset_id="ds1"),
             _node(
                 "long",
                 "unpivot",
@@ -470,7 +470,7 @@ def test_pivot_unpivot_roundtrip(tmp_path: Path) -> None:
                 values="sales",
                 aggfunc="sum",
             ),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [_edge("in", "long"), _edge("long", "wide"), _edge("wide", "out")],
     }
@@ -491,7 +491,7 @@ def test_window_row_number_running_total_and_lag(tmp_path: Path) -> None:
     )
     graph = {
         "nodes": [
-            _node("in", "csvInput", dataset_id="ds1"),
+            _node("in", "fileInput", dataset_id="ds1"),
             _node(
                 "rn",
                 "windowFunction",
@@ -519,7 +519,7 @@ def test_window_row_number_running_total_and_lag(tmp_path: Path) -> None:
                 offset=1,
                 new_column="prev_amount",
             ),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("in", "rn"),
@@ -548,7 +548,7 @@ def test_bin_column_equalwidth(tmp_path: Path) -> None:
     )
     graph = {
         "nodes": [
-            _node("in", "csvInput", dataset_id="ds1"),
+            _node("in", "fileInput", dataset_id="ds1"),
             _node(
                 "bin",
                 "binColumn",
@@ -558,7 +558,7 @@ def test_bin_column_equalwidth(tmp_path: Path) -> None:
                 bins=2,
                 labels=["low", "high"],
             ),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [_edge("in", "bin"), _edge("bin", "out")],
     }
@@ -578,7 +578,7 @@ def test_map_values_with_default(tmp_path: Path) -> None:
     )
     graph = {
         "nodes": [
-            _node("in", "csvInput", dataset_id="ds1"),
+            _node("in", "fileInput", dataset_id="ds1"),
             _node(
                 "map",
                 "mapValues",
@@ -588,7 +588,7 @@ def test_map_values_with_default(tmp_path: Path) -> None:
                 default="Other",
                 use_default=True,
             ),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [_edge("in", "map"), _edge("map", "out")],
     }
@@ -606,7 +606,7 @@ def test_split_column_by_delimiter(tmp_path: Path) -> None:
     )
     graph = {
         "nodes": [
-            _node("in", "csvInput", dataset_id="ds1"),
+            _node("in", "fileInput", dataset_id="ds1"),
             _node(
                 "split",
                 "splitColumn",
@@ -616,7 +616,7 @@ def test_split_column_by_delimiter(tmp_path: Path) -> None:
                 delimiter=" ",
                 keep_original=False,
             ),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [_edge("in", "split"), _edge("split", "out")],
     }
@@ -639,9 +639,9 @@ def test_remove_outliers_methods(tmp_path: Path, method: str, action: str, kwarg
     src = _write_csv(tmp_path / f"o_{method}.csv", pd.DataFrame({"v": values}))
     graph = {
         "nodes": [
-            _node("in", "csvInput", dataset_id="ds1"),
+            _node("in", "fileInput", dataset_id="ds1"),
             _node("rm", "removeOutliers", columns=["v"], method=method, action=action, **kwargs),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [_edge("in", "rm"), _edge("rm", "out")],
     }
@@ -677,7 +677,7 @@ def test_conditional_column_first_rule_wins(tmp_path: Path) -> None:
     )
     graph = {
         "nodes": [
-            _node("in", "csvInput", dataset_id="ds1"),
+            _node("in", "fileInput", dataset_id="ds1"),
             _node(
                 "grade",
                 "conditionalColumn",
@@ -689,7 +689,7 @@ def test_conditional_column_first_rule_wins(tmp_path: Path) -> None:
                     {"column": "score", "operator": ">=", "value": 60, "result": "C"},
                 ],
             ),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [_edge("in", "grade"), _edge("grade", "out")],
     }
@@ -727,14 +727,14 @@ def test_engine_parity_complex_join_pipeline(tmp_path: Path) -> None:
     )
     graph = {
         "nodes": [
-            _node("o", "csvInput", dataset_id="orders"),
-            _node("c", "csvInput", dataset_id="customers"),
+            _node("o", "fileInput", dataset_id="orders"),
+            _node("c", "fileInput", dataset_id="customers"),
             _node("up", "stringTransform", column="region", operation="upper"),
             _node("j", "join", on="customer_id", how="inner"),
             _node("rev", "calculatedColumn", column_name="revenue", expression="qty * price"),
             _node("grp", "groupByAggregate", group_by=["region"], aggregations={"revenue": "sum"}),
             _node("sort", "sortRows", columns=["region"], ascending=[True]),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("o", "j", "left"),
@@ -765,7 +765,7 @@ def test_engine_parity_window_and_conditional(tmp_path: Path) -> None:
     )
     graph = {
         "nodes": [
-            _node("in", "csvInput", dataset_id="ds1"),
+            _node("in", "fileInput", dataset_id="ds1"),
             _node(
                 "run",
                 "windowFunction",
@@ -784,7 +784,7 @@ def test_engine_parity_window_and_conditional(tmp_path: Path) -> None:
                     {"column": "running", "operator": ">=", "value": 50, "result": "high"},
                 ],
             ),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [_edge("in", "run"), _edge("run", "tag"), _edge("tag", "out")],
     }
@@ -830,12 +830,12 @@ async def test_api_level_complex_run(client: AsyncClient, tmp_path: Path) -> Non
 
     graph = {
         "nodes": [
-            _node("o", "csvInput", dataset_id=orders_id),
-            _node("c", "csvInput", dataset_id=customers_id),
+            _node("o", "fileInput", dataset_id=orders_id),
+            _node("c", "fileInput", dataset_id=customers_id),
             _node("j", "join", on="customer_id", how="inner"),
             _node("rev", "calculatedColumn", column_name="revenue", expression="qty * price"),
             _node("grp", "groupByAggregate", group_by=["region"], aggregations={"revenue": "sum"}),
-            _node("out", "csvOutput"),
+            _node("out", "fileOutput"),
         ],
         "edges": [
             _edge("o", "j", "left"),

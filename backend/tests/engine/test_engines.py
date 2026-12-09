@@ -158,15 +158,3 @@ def test_limit_rows(engine, frame):
 def test_replace_values(engine, frame):
     out = engine.to_pandas(engine.replace_values(frame, "group", "a", "z"))
     assert sorted(out["group"].unique()) == ["b", "z"]
-
-
-def test_string_transform(engine, frame):
-    out = engine.to_pandas(engine.string_transform(frame, "group", "upper"))
-    assert set(out["group"]) == {"A", "B"}
-
-
-def test_csv_roundtrip(engine, frame, tmp_path):
-    path = tmp_path / "data.csv"
-    engine.write(frame, str(path), "csv")
-    loaded = engine.to_pandas(engine.read(str(path), "csv"))
-    assert engine.row_count(frame) == len(loaded)

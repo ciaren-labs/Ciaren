@@ -242,3 +242,20 @@ async def test_webhook_trigger_not_blocked_by_api_token(client, monkeypatch):
     resp = await client.post("/api/flows/some-id/trigger")
     assert resp.status_code == 404, resp.text
     assert resp.status_code != 401
+
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("GET", "/api/flows/some-id/trigger"),
+        ("DELETE", "/api/flows/some-id/trigger"),
+        ("POST", "/api/flows/trigger"),
+        ("POST", "/api/flows/some-id/runs/trigger"),
+    ],
+)
+async def test_only_the_exact_webhook_post_skips_the_api_token(client, monkeypatch, method, path):
+    """The token exemption covers POST on the trigger route only, not any method
+    or any path that merely ends in /trigger."""
+    _set_token(monkeypatch, "s3cret-token")
+    resp = await client.request(method, path)
+    assert resp.status_code == 401, resp.text

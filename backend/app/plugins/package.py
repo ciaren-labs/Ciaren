@@ -254,12 +254,14 @@ def _read_installed_manifest_bytes(path: Path) -> bytes:
 
 
 #: File suffixes covered by :func:`compute_directory_digest` — the files whose
-#: modification means *different code runs on import*: ``.py`` source, bare
-#: ``.pyc`` (how ``compile_python`` packages ship their code), and native
-#: extension modules. Deliberately NOT every file in the tree: a plugin that
-#: legitimately writes cache/data files inside its own install directory at
-#: runtime must never be mistaken for tampered.
-CODE_SUFFIXES = (".py", ".pyc", ".pyd", ".so")
+#: modification means *different code runs on import*: ``.py`` and ``.pyw``
+#: source (Windows imports both), bare ``.pyc`` (how ``compile_python`` packages
+#: ship their code), and native extension modules. The list is fixed rather than
+#: read from ``importlib.machinery`` so the digest does not depend on the host OS.
+#: Deliberately NOT every file in the tree: a plugin that legitimately writes
+#: cache/data files inside its own install directory at runtime must never be
+#: mistaken for tampered.
+CODE_SUFFIXES = (".py", ".pyw", ".pyc", ".pyd", ".so")
 
 
 def compute_directory_digest(plugin_dir: str | os.PathLike[str]) -> str:

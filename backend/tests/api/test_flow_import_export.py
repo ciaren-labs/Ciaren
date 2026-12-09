@@ -38,9 +38,9 @@ async def _export_doc(client: AsyncClient, flow_id: str) -> dict:
 def _basic_graph(dataset_id: str) -> dict:
     return {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": dataset_id, "dataset_version": 3}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": dataset_id, "dataset_version": 3}}},
             {"id": "drop", "type": "dropNulls", "data": {"config": {}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {"path": "clean.csv"}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {"path": "clean.csv"}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "drop"},
@@ -96,7 +96,7 @@ async def test_import_invalid_parameter_name_is_400(client: AsyncClient) -> None
         "/api/flows/import",
         json={
             "graph_json": {
-                "nodes": [{"id": "a", "type": "csvInput", "data": {"config": {}}}],
+                "nodes": [{"id": "a", "type": "fileInput", "data": {"config": {}}}],
                 "edges": [],
                 "parameters": [{"name": "df_1", "type": "integer", "default": 1}],
             }
@@ -113,7 +113,7 @@ async def test_import_preserves_parameters_and_engine(client: AsyncClient) -> No
         "/api/flows/import",
         json={
             "graph_json": {
-                "nodes": [{"id": "a", "type": "csvInput", "data": {"config": {}}}],
+                "nodes": [{"id": "a", "type": "fileInput", "data": {"config": {}}}],
                 "edges": [],
                 "engine": "polars",
                 "parameters": [{"name": "keep", "type": "integer", "default": 5}],
@@ -134,13 +134,18 @@ async def test_import_node_without_type_is_400(client: AsyncClient) -> None:
     assert r.status_code == 400, r.text
 
 
-async def test_import_unknown_node_type_is_400_and_names_it(client: AsyncClient) -> None:
+@pytest.mark.parametrize(
+    "node_type, hint",
+    [("wat", "Install the matching extra"), ("csvInput", "replace it with a File Input or File Output node")],
+)
+async def test_import_unknown_node_type_is_400_and_names_it(client: AsyncClient, node_type: str, hint: str) -> None:
     r = await client.post(
         "/api/flows/import",
-        json={"graph_json": {"nodes": [{"id": "x", "type": "wat", "data": {}}], "edges": []}},
+        json={"graph_json": {"nodes": [{"id": "x", "type": node_type, "data": {}}], "edges": []}},
     )
     assert r.status_code == 400
-    assert "wat" in r.json()["detail"]
+    assert node_type in r.json()["detail"]
+    assert hint in r.json()["detail"]
 
 
 # -- sanitization ------------------------------------------------------------
@@ -149,14 +154,14 @@ async def test_import_unknown_node_type_is_400_and_names_it(client: AsyncClient)
 async def test_import_strips_bindings_across_node_kinds_but_keeps_other_config(client: AsyncClient) -> None:
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds-x", "dataset_version": 2}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds-x", "dataset_version": 2}}},
             {
                 "id": "sqlin",
                 "type": "sqlInput",
                 "data": {"config": {"connection_id": "c1", "table": "users", "mode": "table"}},
             },
             {"id": "t1", "type": "dropNulls", "data": {"config": {"model_uri": "models:/m@production", "keep_me": 42}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {"path": "o.csv"}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {"path": "o.csv"}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "t1"}],
     }
@@ -174,8 +179,8 @@ async def test_import_strips_bindings_across_node_kinds_but_keeps_other_config(c
 async def test_import_drops_edges_referencing_missing_nodes(client: AsyncClient) -> None:
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "ok", "source": "in1", "target": "out1"},
@@ -193,9 +198,9 @@ async def test_import_drops_edges_referencing_missing_nodes(client: AsyncClient)
 async def test_import_preserves_unicode_name_and_config(client: AsyncClient) -> None:
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {}}},
             {"id": "ren", "type": "renameColumns", "data": {"config": {"mapping": {"café": "naïve_Ω"}}}},
-            {"id": "out1", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out1", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [{"id": "e1", "source": "in1", "target": "ren"}],
     }
@@ -207,13 +212,13 @@ async def test_import_preserves_unicode_name_and_config(client: AsyncClient) -> 
 
 
 async def test_import_defaults_name_when_blank(client: AsyncClient) -> None:
-    graph = {"nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}], "edges": []}
+    graph = {"nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}], "edges": []}
     imported = (await client.post("/api/flows/import", json={"name": "   ", "graph_json": graph})).json()
     assert imported["name"] == "Imported flow"
 
 
 async def test_import_large_graph_roundtrips(client: AsyncClient) -> None:
-    nodes = [{"id": "in1", "type": "csvInput", "data": {"config": {}}}]
+    nodes = [{"id": "in1", "type": "fileInput", "data": {"config": {}}}]
     edges = []
     prev = "in1"
     for i in range(60):
@@ -221,7 +226,7 @@ async def test_import_large_graph_roundtrips(client: AsyncClient) -> None:
         nodes.append({"id": nid, "type": "dropNulls", "data": {"config": {}}})
         edges.append({"id": f"e{i}", "source": prev, "target": nid})
         prev = nid
-    nodes.append({"id": "out1", "type": "csvOutput", "data": {"config": {}}})
+    nodes.append({"id": "out1", "type": "fileOutput", "data": {"config": {}}})
     edges.append({"id": "eo", "source": prev, "target": "out1"})
     r = await client.post("/api/flows/import", json={"graph_json": {"nodes": nodes, "edges": edges}})
     assert r.status_code == 201, r.text
@@ -258,7 +263,7 @@ async def test_import_migrates_older_schema_version_document(
     doc = {
         "name": "old flow",
         "schemaVersion": "0.9.0",
-        "graph": {"nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}], "edges": []},
+        "graph": {"nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}], "edges": []},
     }
     r = await client.post("/api/flows/import", json=doc)
     assert r.status_code == 201, r.text
@@ -270,7 +275,7 @@ async def test_import_migrates_older_schema_version_document(
 async def test_import_newer_schema_version_is_400(client: AsyncClient) -> None:
     doc = {
         "schemaVersion": "9.9.9",
-        "graph": {"nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}], "edges": []},
+        "graph": {"nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}], "edges": []},
     }
     r = await client.post("/api/flows/import", json=doc)
     assert r.status_code == 400, r.text
@@ -280,7 +285,7 @@ async def test_import_newer_schema_version_is_400(client: AsyncClient) -> None:
 async def test_import_invalid_schema_version_is_400(client: AsyncClient) -> None:
     doc = {
         "schemaVersion": "not-a-version",
-        "graph": {"nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}], "edges": []},
+        "graph": {"nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}], "edges": []},
     }
     r = await client.post("/api/flows/import", json=doc)
     assert r.status_code == 400, r.text
@@ -291,20 +296,20 @@ async def test_import_invalid_schema_version_is_400(client: AsyncClient) -> None
 
 
 async def test_import_assigns_default_project_without_target(client: AsyncClient) -> None:
-    graph = {"nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}], "edges": []}
+    graph = {"nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}], "edges": []}
     imported = (await client.post("/api/flows/import", json={"graph_json": graph})).json()
     assert imported["project_id"]  # never null
 
 
 async def test_import_into_explicit_project(client: AsyncClient) -> None:
     proj = (await client.post("/api/projects", json={"name": "Target"})).json()
-    graph = {"nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}], "edges": []}
+    graph = {"nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}], "edges": []}
     imported = (await client.post("/api/flows/import", json={"graph_json": graph, "project_id": proj["id"]})).json()
     assert imported["project_id"] == proj["id"]
 
 
 async def test_import_into_nonexistent_project_is_404(client: AsyncClient) -> None:
-    graph = {"nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}], "edges": []}
+    graph = {"nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}], "edges": []}
     r = await client.post("/api/flows/import", json={"graph_json": graph, "project_id": "nope"})
     assert r.status_code == 404, r.text
 
@@ -346,3 +351,18 @@ async def test_unconfigured_import_export_fails_gracefully_then_works_after_rewi
     r2 = await client.post(f"/api/flows/{imported['id']}/export/python")
     assert r2.status_code == 200, r2.text
     assert "import pandas as pd" in r2.json()["code"]
+
+
+async def test_import_versioned_document_takes_its_project_name(client: AsyncClient) -> None:
+    """A spec-shaped .flow document names the flow through ``project``; a
+    top-level ``name`` still wins when both are sent."""
+    graph = {"nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}], "edges": []}
+    doc = {"schemaVersion": CURRENT_SCHEMA_VERSION, "project": {"name": "My Flow", "description": "d"}, "graph": graph}
+    r = await client.post("/api/flows/import", json=doc)
+    assert r.status_code == 201, r.text
+    assert (r.json()["name"], r.json()["description"]) == ("My Flow", "d")
+    r = await client.post("/api/flows/import", json={**doc, "name": "Override"})
+    assert r.json()["name"] == "Override"
+    r = await client.post("/api/flows/import", json={**doc, "project": {"name": "x" * 300}})
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "x" * 255

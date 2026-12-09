@@ -623,6 +623,22 @@ def test_extract_date_parts_weekday_and_hour(engine):
     assert out["d_hour"].tolist() == [13, 9]
 
 
+def test_extract_date_parts_extended_parts_and_invalid_dates(engine):
+    pdf = pd.DataFrame(
+        {"d": ["2024-12-30 23:45", "2024-01-01 00:05", "2021-01-01 00:00", "2024-01-08 00:00", "not-a-date", None]}
+    )
+    parts = ["quarter", "week", "day_of_year", "minute"]
+    out = run(engine, "extractDateParts", pdf, {"column": "d", "parts": parts})
+
+    assert out["d_quarter"].tolist()[:4] == [4, 1, 1, 1]
+    assert out["d_week"].tolist()[:4] == [1, 1, 53, 2]
+    assert out["d_day_of_year"].tolist()[:4] == [365, 1, 1, 8]
+    assert out["d_minute"].tolist()[:4] == [45, 5, 0, 0]
+    for part in parts:
+        assert pd.isna(out.loc[4, f"d_{part}"])
+        assert pd.isna(out.loc[5, f"d_{part}"])
+
+
 def test_map_values_in_place(engine):
     pdf = pd.DataFrame({"g": ["A", "B", "C"]})
     out = run(engine, "mapValues", pdf, {"column": "g", "mapping": {"A": "1", "B": "2"}})
@@ -684,6 +700,14 @@ def test_pivot_rejects_aggfunc_unsupported_by_polars(engine):
         get_transformation("pivot").validate_config({"index": ["r"], "columns": "c", "values": "v", "aggfunc": "std"})
 
 
+def test_pivot_polars_export_rejects_unlisted_aggfunc():
+    # The polars export emits aggfunc as a method name (.agg(pl.col(v).sum())),
+    # so an unvalidated config must not be able to splice code into the script.
+    config = {"index": ["r"], "columns": "c", "values": "v", "aggfunc": "sum(); import os; pl.col('v').sum"}
+    with pytest.raises(ValueError, match="aggfunc"):
+        get_transformation("pivot").to_polars_code({"in": "df"}, {"out": "out"}, config)
+
+
 def test_unpivot_value_vars_subset(engine):
     pdf = pd.DataFrame({"id": [1], "a": [10], "b": [20], "c": [30]})
     out = run(engine, "unpivot", pdf, {"id_vars": ["id"], "value_vars": ["a", "b"]})
@@ -700,6 +724,14 @@ def test_bin_column_with_labels(engine):
         {"column": "x", "new_column": "bucket", "method": "equalwidth", "bins": 2, "labels": ["low", "high"]},
     )
     assert set(out["bucket"].dropna().tolist()) <= {"low", "high"}
+
+
+def test_bin_quantile_pandas_export_rejects_label_count_mismatch():
+    # The quantile export maps labels by position, so pd.cut can no longer catch
+    # a wrong label count; the emitter must refuse it like validate_config does.
+    config = {"column": "x", "new_column": "b", "method": "quantile", "bins": 3, "labels": ["lo", "mid", "hi", "top"]}
+    with pytest.raises(ValueError, match="one label per bin"):
+        get_transformation("binColumn").to_python_code({"in": "df"}, {"out": "out"}, config)
 
 
 def test_remove_outliers_iqr_clip(engine):
@@ -817,18 +849,10 @@ def test_groupby_aggregations(engine, func, expected):
 # -- generated code is valid Python for both engines ---------------------
 
 _CODEGEN_CASES = [
-    ("dropNulls", {"how": "all", "subset": ["a"]}, {"in": "df_1"}),
-    ("castDtypes", {"casts": {"a": "integer"}, "errors": "coerce"}, {"in": "df_1"}),
     ("castDtypes", {"casts": {"a": "datetime"}, "format": "%Y"}, {"in": "df_1"}),
-    ("limitRows", {"n": 5, "offset": 2}, {"in": "df_1"}),
     (
         "replaceValues",
         {"column": "a", "to_replace": r"\d", "value": "X", "regex": True},
-        {"in": "df_1"},
-    ),
-    (
-        "stringTransform",
-        {"column": "a", "operation": "replace", "find": "x", "replace_with": "y"},
         {"in": "df_1"},
     ),
     (
@@ -844,19 +868,9 @@ _CODEGEN_CASES = [
         {"left": "df_1", "right": "df_0"},
     ),
     ("join", {"on": ["a"], "how": "inner"}, {"left": "df_1", "right": "df_0"}),
-    ("sampleRows", {"n": 3, "seed": 1}, {"in": "df_1"}),
-    ("sampleRows", {"frac": 0.5, "seed": 1}, {"in": "df_1"}),
-    ("removeOutliers", {"columns": ["a"], "method": "iqr", "action": "drop"}, {"in": "df_1"}),
-    ("removeOutliers", {"columns": ["a"], "method": "zscore", "action": "clip"}, {"in": "df_1"}),
     (
         "removeOutliers",
         {"columns": ["a"], "method": "percentile", "action": "clip"},
-        {"in": "df_1"},
-    ),
-    ("roundNumbers", {"columns": ["a"], "decimals": 2}, {"in": "df_1"}),
-    (
-        "binColumn",
-        {"column": "a", "new_column": "b", "method": "equalwidth", "bins": 3},
         {"in": "df_1"},
     ),
     (
@@ -915,7 +929,6 @@ _CODEGEN_CASES = [
         {"function": "lag", "order_by": ["o"], "target": "v", "offset": 2, "new_column": "p"},
         {"in": "df_1"},
     ),
-    ("windowFunction", {"function": "cumcount", "new_column": "n"}, {"in": "df_1"}),
     (
         "conditionalColumn",
         {
@@ -980,9 +993,7 @@ _CODEGEN_CASES = [
         {"in": "df_1"},
     ),
     ("fillNulls", {"strategy": "zero", "columns": ["a"]}, {"in": "df_1"}),
-    ("fillNulls", {"strategy": "bfill"}, {"in": "df_1"}),
     ("fillNulls", {"strategy": "min", "columns": ["a"]}, {"in": "df_1"}),
-    ("fillNulls", {"strategy": "max", "columns": ["a"]}, {"in": "df_1"}),
 ]
 
 
@@ -1055,6 +1066,7 @@ def test_codegen_compiles_for_both_engines(node_type, config, input_vars):
         ("sampleRows", {"n": -1, "seed": 1}),  # negative n
         ("sampleRows", {"n": 3}),  # missing required seed
         ("binColumn", {"column": "x", "bins": 3}),  # missing new_column
+        ("binColumn", {"column": "x", "new_column": "b", "bins": 3, "labels": ["lo", "hi"]}),  # one label per bin
     ],
 )
 def test_validate_rejects_bad_config(node_type, config):

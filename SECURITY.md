@@ -6,8 +6,7 @@
 
 Parts of this project have been written or reviewed with AI assistance. All
 contributions still need human review, tests, and security-minded maintenance.
-Ciaren is alpha software and has not yet completed a formal independent
-third-party security audit.
+Ciaren has not yet completed a formal independent third-party security audit.
 
 What this means in practice:
 
@@ -25,15 +24,15 @@ What this means in practice:
 2. **Test thoroughly** with representative data and edge cases before deploying.
 3. **Use trusted access controls** if binding outside localhost.
 4. **Report security issues responsibly** using the process below.
-5. **Track limitations explicitly** when adopting alpha features.
+5. **Track limitations explicitly** when adopting new features.
 
 ---
 
 ## Known Limitations
 
-### Alpha Phase
+### Current Limitations
 
-Ciaren is in active development. Known limitations include:
+Known limitations include:
 
 - **No encryption at rest** — data is stored in plaintext (use SQLite for local-only setups)
 - **No authentication by default** — assumes a trusted local environment; set
@@ -150,8 +149,8 @@ What to expect:
 | Latest release (0.x) | ✅ Security fixes |
 | Older 0.x releases | ❌ Please upgrade to the latest release |
 
-Until 1.0.0, security fixes land in the latest release only — there are no
-long-term support branches during the alpha phase.
+Security fixes land in the latest release only — there are no long-term
+support branches.
 
 ---
 

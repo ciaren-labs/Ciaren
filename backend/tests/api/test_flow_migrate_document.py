@@ -19,7 +19,7 @@ async def test_legacy_already_current_document_is_not_flagged_migrated(client: A
     doc = {
         "format": "ciaren.flow/v1",
         "name": "x",
-        "graph_json": {"nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}], "edges": []},
+        "graph_json": {"nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}], "edges": []},
     }
     r = await client.post("/api/flows/migrate-document", json={"document": doc})
     assert r.status_code == 200, r.text
@@ -38,7 +38,7 @@ async def test_older_document_is_migrated(client: AsyncClient, _clean_migration_
     doc = {
         "schemaVersion": "0.9.0",
         "project": {"name": "old"},
-        "graph": {"nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}], "edges": []},
+        "graph": {"nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}], "edges": []},
     }
     r = await client.post("/api/flows/migrate-document", json={"document": doc})
     assert r.status_code == 200, r.text
@@ -52,7 +52,7 @@ async def test_structurally_invalid_graph_is_400(client: AsyncClient) -> None:
     doc = {
         "project": {"name": "x"},
         "graph": {
-            "nodes": [{"id": "dup", "type": "csvInput"}, {"id": "dup", "type": "csvOutput"}],
+            "nodes": [{"id": "dup", "type": "fileInput"}, {"id": "dup", "type": "fileOutput"}],
             "edges": [],
         },
     }
@@ -65,7 +65,7 @@ async def test_dangling_edge_is_400(client: AsyncClient) -> None:
     doc = {
         "project": {"name": "x"},
         "graph": {
-            "nodes": [{"id": "in1", "type": "csvInput"}],
+            "nodes": [{"id": "in1", "type": "fileInput"}],
             "edges": [{"source": "in1", "target": "does-not-exist"}],
         },
     }
@@ -76,7 +76,7 @@ async def test_dangling_edge_is_400(client: AsyncClient) -> None:
 
 async def test_malformed_shape_is_400(client: AsyncClient) -> None:
     # Non-legacy shape (has "graph", no "graph_json") but missing "project" entirely.
-    doc = {"graph": {"nodes": [{"id": "in1", "type": "csvInput"}], "edges": []}}
+    doc = {"graph": {"nodes": [{"id": "in1", "type": "fileInput"}], "edges": []}}
     r = await client.post("/api/flows/migrate-document", json={"document": doc})
     assert r.status_code == 400, r.text
 
@@ -89,7 +89,7 @@ async def test_migrate_document_does_not_persist_a_flow(client: AsyncClient) -> 
     doc = {
         "format": "ciaren.flow/v1",
         "name": "x",
-        "graph_json": {"nodes": [{"id": "in1", "type": "csvInput", "data": {"config": {}}}], "edges": []},
+        "graph_json": {"nodes": [{"id": "in1", "type": "fileInput", "data": {"config": {}}}], "edges": []},
     }
     r = await client.post("/api/flows/migrate-document", json={"document": doc})
     assert r.status_code == 200, r.text

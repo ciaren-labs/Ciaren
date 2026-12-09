@@ -84,7 +84,7 @@ def test_model_handle_tables_are_disjoint_in_intent():
 
 
 def _input(node_id="in1", dataset_id="ds1"):
-    return {"id": node_id, "type": "csvInput", "data": {"config": {"dataset_id": dataset_id}}}
+    return {"id": node_id, "type": "fileInput", "data": {"config": {"dataset_id": dataset_id}}}
 
 
 def _n(node_id, node_type, config=None):
@@ -105,7 +105,7 @@ _RIDGE = {"model_type": "ridge", "target_column": "y", "seed": 1}
 
 def test_model_into_file_output_rejected():
     graph = {
-        "nodes": [_input(), _n("tr", "mlTrainRegressor", _RIDGE), _n("out", "csvOutput")],
+        "nodes": [_input(), _n("tr", "mlTrainRegressor", _RIDGE), _n("out", "fileOutput")],
         "edges": [_e("e1", "in1", "tr"), _e("e2", "tr", "out")],
     }
     with pytest.raises(GraphValidationError, match="model can only connect to a model input"):
@@ -118,7 +118,7 @@ def test_model_into_evaluate_data_input_rejected():
             _input(),
             _n("tr", "mlTrainRegressor", _RIDGE),
             _n("ev", "mlEvaluate", {"task_type": "regression", "target_column": "y", "prediction_column": "p"}),
-            _n("out", "csvOutput"),
+            _n("out", "fileOutput"),
         ],
         "edges": [_e("e1", "in1", "tr"), _e("e2", "tr", "ev"), _e("e3", "ev", "out")],
     }
@@ -143,7 +143,7 @@ def test_data_into_model_input_rejected_predict():
     # "in" is satisfied by real data; the offending edge is data wired into the
     # "model" input, which must be rejected as "needs a model reference".
     graph = {
-        "nodes": [_input(), _n("pr", "mlPredict"), _n("out", "csvOutput")],
+        "nodes": [_input(), _n("pr", "mlPredict"), _n("out", "fileOutput")],
         "edges": [
             _e("e1", "in1", "pr"),  # data into the "in" handle (required)
             _e("e2", "in1", "pr", target_handle="model"),  # data into "model" — wrong
@@ -191,7 +191,7 @@ def test_model_wired_into_predict_data_input_rejected():
     # A model wired into the data "in" handle (its sole incoming edge) must be
     # rejected — the model belongs on the "model" handle.
     graph = {
-        "nodes": [_input(), _n("tr", "mlTrainRegressor", _RIDGE), _n("pr", "mlPredict"), _n("out", "csvOutput")],
+        "nodes": [_input(), _n("tr", "mlTrainRegressor", _RIDGE), _n("pr", "mlPredict"), _n("out", "fileOutput")],
         "edges": [
             _e("e1", "in1", "tr"),
             _e("e2", "tr", "pr"),  # model into "in" (default handle) — wrong
@@ -209,7 +209,7 @@ def test_two_models_into_one_model_input_rejected():
             _n("tr1", "mlTrainRegressor", _RIDGE),
             _n("tr2", "mlTrainRegressor", _RIDGE),
             _n("fi", "featureImportance"),
-            _n("out", "csvOutput"),
+            _n("out", "fileOutput"),
         ],
         "edges": [
             _e("e1", "in1", "tr1"),
@@ -225,7 +225,7 @@ def test_two_models_into_one_model_input_rejected():
 
 def test_feature_importance_without_model_rejected():
     graph = {
-        "nodes": [_input(), _n("fi", "featureImportance"), _n("out", "csvOutput")],
+        "nodes": [_input(), _n("fi", "featureImportance"), _n("out", "fileOutput")],
         "edges": [_e("e1", "fi", "out")],  # nothing feeds fi
     }
     with pytest.raises(GraphValidationError, match="not connected"):
@@ -246,8 +246,8 @@ def test_full_model_topology_is_valid():
                 "mlEvaluate",
                 {"task_type": "regression", "target_column": "y", "prediction_column": "prediction"},
             ),
-            _n("m", "csvOutput"),
-            _n("f", "csvOutput"),
+            _n("m", "fileOutput"),
+            _n("f", "fileOutput"),
         ],
         "edges": [
             _e("e1", "in1", "sp"),
@@ -313,14 +313,14 @@ def test_executor_train_to_feature_importance_via_model_handle(ml_env, tmp_path)
     out_dir.mkdir()
     graph = {
         "nodes": [
-            {"id": "in1", "type": "csvInput", "data": {"config": {"dataset_id": "ds1"}}},
+            {"id": "in1", "type": "fileInput", "data": {"config": {"dataset_id": "ds1"}}},
             {
                 "id": "tr",
                 "type": "mlTrainClassifier",
                 "data": {"config": {"model_type": "random_forest_classifier", "target_column": "target", "seed": 0}},
             },
             {"id": "fi", "type": "featureImportance", "data": {"config": {}}},
-            {"id": "out", "type": "csvOutput", "data": {"config": {}}},
+            {"id": "out", "type": "fileOutput", "data": {"config": {}}},
         ],
         "edges": [
             {"id": "e1", "source": "in1", "target": "tr"},

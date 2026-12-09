@@ -8,8 +8,16 @@ import numpy as np
 import pandas as pd
 
 from app.engine.excel_io import write_pandas_excel
+from app.engine.ingest import read_excel
 
-from .base import DATE_UNIT_SECONDS, register_engine, rule_combine_all, rule_conditions
+from .base import (
+    DATE_UNIT_SECONDS,
+    TEXT_FILTER_OPERATORS,
+    numeric_filter_value,
+    register_engine,
+    rule_combine_all,
+    rule_conditions,
+)
 
 
 @register_engine
@@ -24,7 +32,7 @@ class PandasEngine:
         if source_type == "tsv":
             return pd.read_csv(path, sep="\t")
         if source_type == "excel":
-            return pd.read_excel(path)
+            return read_excel(path)
         if source_type == "parquet":
             return pd.read_parquet(path)
         if source_type == "json":
@@ -86,6 +94,7 @@ class PandasEngine:
 
     def filter_rows(self, df: pd.DataFrame, column: str, operator: str, value: Any) -> pd.DataFrame:
         col = df[column]
+        value = _comparison_value(col, column, operator, value)
         match operator:
             case "==" | "eq":
                 mask = col == value
@@ -229,7 +238,8 @@ class PandasEngine:
         return df.assign(**{name: cast(Any, df.eval(expression))})
 
     def groupby_agg(self, df: pd.DataFrame, by: list[str], aggregations: dict[str, str]) -> pd.DataFrame:
-        return df.groupby(by).agg(aggregations).reset_index()
+        # A missing key forms its own group, as in SQL and polars.
+        return df.groupby(by, dropna=False).agg(aggregations).reset_index()
 
     def join(
         self,
@@ -389,19 +399,40 @@ class PandasEngine:
         labels: list[str] | None,
     ) -> pd.DataFrame:
         if method == "quantile":
-            binned = pd.qcut(df[column], q=bins, labels=labels, duplicates="drop")
+            # Bins are (-inf, q1], ..., (qk, inf] over the interior quantiles,
+            # computed with the arithmetic of Polars' qcut (linear interpolation,
+            # nulls counted first) so both engines agree on a value at an edge.
+            # pd.qcut differs: its percent-based quantiles land an ulp below an
+            # exact edge, and tied edges merge bins or fail with labels.
+            values = df[column].dropna().astype(float).sort_values().tolist()
+            nulls = len(df) - len(values)
+            edges: list[float] = []
+            for k in range(1, bins if values else 1):
+                f = (len(values) - 1) * (k / bins) + nulls
+                i = int(f) - nulls
+                lo, hi = values[i], values[min(i + 1, len(values) - 1)]
+                edges.append(lo if lo == hi else (f - int(f)) * (hi - lo) + lo)
+            unique = sorted(set(edges))
+            # A tied edge leaves an empty bin; each remaining bin keeps the label
+            # of its own position, so the top bin keeps the last label.
+            bin_labels = [labels[edges.index(e)] for e in unique] + [labels[-1]] if labels else None
+            binned = pd.cut(df[column], [-np.inf, *unique, np.inf], labels=bin_labels, ordered=bin_labels is None)
         else:
             binned = pd.cut(df[column], bins=bins, labels=labels)
         return df.assign(**{new_column: binned.astype("string")})
 
     def extract_date_parts(self, df: pd.DataFrame, column: str, parts: list[str]) -> pd.DataFrame:
-        ts = pd.to_datetime(df[column])
+        ts = pd.to_datetime(df[column], errors="coerce")
         accessors = {
             "year": ts.dt.year,
             "month": ts.dt.month,
             "day": ts.dt.day,
             "weekday": ts.dt.weekday,
             "hour": ts.dt.hour,
+            "quarter": ts.dt.quarter,
+            "week": ts.dt.isocalendar().week,
+            "day_of_year": ts.dt.dayofyear,
+            "minute": ts.dt.minute,
         }
         return df.assign(**{f"{column}_{p}": accessors[p] for p in parts})
 
@@ -546,7 +577,8 @@ class PandasEngine:
     # -- New nodes (derive / analytics) --------------------------------
 
     def filter_expr(self, df: pd.DataFrame, expression: str) -> pd.DataFrame:
-        mask = pd.Series(df.eval(expression)).astype(bool)
+        # A null comparison keeps no row, as polars' filter does.
+        mask = pd.Series(df.eval(expression)).fillna(False).astype(bool)
         result: pd.DataFrame = df[mask.to_numpy()].reset_index(drop=True)
         return result
 
@@ -586,7 +618,8 @@ class PandasEngine:
     def explode_rows(self, df: pd.DataFrame, column: str, delimiter: str | None) -> pd.DataFrame:
         work = df
         if delimiter:
-            work = df.assign(**{column: df[column].astype("string").str.split(delimiter)})
+            # Literal, as in polars: pandas treats a multi-character pattern as a regex.
+            work = df.assign(**{column: df[column].astype("string").str.split(delimiter, regex=False)})
         exploded: pd.DataFrame = work.explode(column).reset_index(drop=True)
         return exploded
 
@@ -650,6 +683,18 @@ class PandasEngine:
         return df.assign(**{new_column: diff})
 
 
+def _comparison_value(col: pd.Series, column: str, operator: str, value: Any) -> Any:
+    """A filter/condition value as the comparison uses it: text is typed as a
+    number on a numeric (non-boolean) column; text operators keep it as is."""
+    if (
+        operator not in TEXT_FILTER_OPERATORS
+        and pd.api.types.is_numeric_dtype(col)
+        and not pd.api.types.is_bool_dtype(col)
+    ):
+        return numeric_filter_value(value, column)
+    return value
+
+
 def _pandas_rule_mask(df: pd.DataFrame, rule: dict[str, Any]) -> pd.Series:
     """Combine a rule's conditions with AND (match all) or OR (match any)."""
     masks = [
@@ -665,6 +710,7 @@ def _pandas_rule_mask(df: pd.DataFrame, rule: dict[str, Any]) -> pd.Series:
 def _pandas_condition_mask(df: pd.DataFrame, column: str, operator: str, value: Any) -> pd.Series:
     """Boolean mask for one conditionalColumn rule (mirrors filter operators)."""
     col = df[column]
+    value = _comparison_value(col, column, operator, value)
     mask: Any
     match operator:
         case "==" | "eq":

@@ -103,6 +103,7 @@ def _friendly_metric(scoring: str) -> str:
 
 class CrossValidateTransformation(SklearnPipelineMixin, MetadataMLTransformation):
     type = "mlCrossValidate"
+    export_var_stem = "cv_scores"
     input_handles = ("in", "model")
 
     # -- validation ----------------------------------------------------------

@@ -8,7 +8,7 @@ VALID = {
     "schemaVersion": "1.0.0",
     "project": {"name": "My Flow"},
     "graph": {
-        "nodes": [{"id": "a", "type": "csvInput"}],
+        "nodes": [{"id": "a", "type": "fileInput"}],
         "edges": [],
     },
 }
@@ -60,7 +60,7 @@ def test_flow_validate_accepts_legacy_document(tmp_path, capsys):
         "format": "ciaren.flow/v1",
         "name": "My Flow",
         "graph_json": {
-            "nodes": [{"id": "a", "type": "csvInput"}],
+            "nodes": [{"id": "a", "type": "fileInput"}],
             "edges": [],
         },
     }

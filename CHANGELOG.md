@@ -8,6 +8,187 @@ breaking changes may still happen between `0.x` releases.
 
 ## [Unreleased]
 
+### Added
+
+- Both Python SDK clients can import an exported or versioned flow document,
+  read saved assistant activity, set upload dialects and Excel sheets, and
+  require a saved revision when updating or running a flow. Webhook callers
+  can reuse a delivery's idempotency key when retrying.
+
+### Fixed
+
+- The Python SDK applies ETL and ML catalog filters, preserves explicit
+  dataset version numbers, accepts integer model versions when assigning
+  aliases, and reports a server-side log wait timeout as `TimeoutError`.
+  Its response annotations now match the API for cancelled runs, schedule
+  state, upload options, connections and run drift.
+
+- **Diagnose column fix.** When the missing column is a column setting of the
+  failing node, submitting the Build request that **Use** *column* fills in no
+  longer calls the model. Ciaren proposes the change itself, and the proposal
+  changes only that setting. A tool-calling model could rebind columns in other
+  nodes too.
+- **Named SQL and storage outputs.** A `dataset_name` on an SQL or storage
+  output now registers the run's copy as a Parquet dataset. Before, the copy
+  was read as CSV, so registration failed and the run only logged a warning.
+
+### Security
+
+- MLflow now requires 3.18.0 or later (CVE-2026-53995). The frontend moves to
+  React Router 7, which fixes open-redirect and ReDoS advisories with no 6.x
+  patch, and its lock file picks up patched cross-spawn, minimatch, Vitest and
+  typescript-eslint releases.
+- **Local API ingress checks.** Without `CIAREN_API_TOKEN`, every `/api` request,
+  reads included, must carry a `Host` header for a local hostname or one listed
+  in `CIAREN_TRUSTED_HOSTS`; state-changing browser requests also need a trusted
+  `Origin`. Token, webhook-secret and request-size checks run before the body
+  is read, and streamed bodies are capped at the upload limit. Docker Compose
+  publishes the port on `127.0.0.1` only. **Upgrade note:** a deployment reached
+  by a non-local hostname without a token must add that hostname to
+  `CIAREN_TRUSTED_HOSTS`.
+- **Plugin installs.** Approval survives an update only when both installs
+  verify as `trusted` with the same key and public-key fingerprint. Package
+  archives reject duplicate and aliased names before extraction, installs stage
+  and roll back atomically, and a client can no longer override
+  `CIAREN_REQUIRE_TRUSTED_PLUGINS=true`. A pinned installation fails closed when
+  its files cannot be verified, and `.pyw` modules count as code in its digest.
+- **Exports and outputs.** New Excel workbooks store text that looks like a
+  formula or URL as literal text, and exported scripts and notebooks keep
+  user-supplied names and metric labels inside comments and strings.
+- **Connectors and MLflow.** The private-host guard blocks every non-global
+  address and refuses percent-encoded, non-ASCII and malformed hosts before any
+  DNS lookup, and with `CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS=true`
+  MLflow tracking and registry URIs must pass it, with HTTP redirects disabled.
+  SQL connections refuse options that redirect the connection or touch local
+  files, such as `local_infile`, `Failover_Partner`, `FILEDSN`, `SAVEFILE` and
+  Snowflake proxy settings, and the SQL Server `driver` option must name an
+  installed ODBC driver.
+- **Runs and deletes.** Starting a run, deleting a flow and purging datasets
+  are serialized, so a delete can no longer remove inputs of a run that is
+  starting. `ciaren db upgrade` adopts a database without migration history only
+  when its existing tables match the current models, constraints included.
+
+## [0.5.0] - 2026-11-29
+
+This release diagnoses failed runs on the Flow assistant panel, shows what each
+reply spends, lowers what a turn costs, and exports machine learning flows as
+plain scikit-learn code. It removes the hidden single-format file nodes. No
+database upgrade is needed.
+
+### Added
+
+- **Run diagnosis card.** Diagnose reads a failed run's stored node results,
+  names the failing node, the missing column and the closest match, and offers
+  a fix scoped to that step. Advice is limited to what the run actually read.
+
+- **Assistant usage shows cached and reasoning tokens.** Every reply, including
+  one that ends without a change, lists its provider calls, input tokens with
+  the part read from the provider's prompt cache, and output tokens with the
+  part spent on reasoning, when the provider reports them. The panel also shows
+  the total for the conversation.
+
+### Changed
+
+- **Exported ML code reads like hand-written scikit-learn.** A split, train and
+  predict flow exports as one `ColumnTransformer` and one `Pipeline`, with
+  names such as `df_train`, `df_test`, `features`, `model` and
+  `df_predictions`, and Polars exports convert to pandas once instead of at
+  every step. Results are unchanged.
+- **Assistant turns cost less.** A successful edit is validated on the spot, so
+  a turn can finish without a separate validation call; a wrong column is
+  refused with the columns the step can use; and the node catalog leads the
+  first message so prompt caches reuse it across turns. Anthropic tool turns
+  now request prompt caching. On a DeepSeek build, change and guide session the
+  assistant made 7 to 9 provider calls with 41k to 55k input tokens, down from
+  18 calls and 121k.
+
+### Removed
+
+- **Single-format file nodes.** The hidden `csvInput`, `excelInput`,
+  `parquetInput`, `jsonInput`, `textInput`, `csvOutput`, `excelOutput` and
+  `parquetOutput` nodes are gone; **File Input** and **File Output** cover the
+  same formats. A saved flow that still contains one opens, but validation
+  names the node and points to its replacement, so it no longer runs or
+  exports until you swap it.
+
+### Fixed
+
+- **A trained model gets its own variable in exported code.** When Train was
+  the only step reading its input, the export assigned the model to the
+  training frame's variable and then indexed it as a frame, so the script
+  failed.
+- **Run comparison skips nodes that did not run**, and an empty flow shows as
+  neutral instead of a red error count.
+- **Assistant changes stay reversible after an editor save.** The editor writes
+  the pandas engine into a flow that had none on its next save, which made every
+  earlier assistant change in **Assistant Activity** impossible to reverse.
+- **Guide answers, structural diagnoses and single-call plans report their
+  usage** and count toward the hourly token budget
+  (`CIAREN_ASSISTANT_TOKENS_PER_HOUR`), like agent turns.
+
+## [0.4.0] - 2026-11-28
+
+This release adds the Flow assistant, which builds and repairs flows from a
+plain-language request with your own provider API key, and drops the alpha
+label. OS keychain support is now part of the base install. Back up
+the database and run `ciaren db upgrade` before starting 0.4.0 on an existing
+installation.
+
+### Added
+
+- **Flow assistant** (off until you add a provider key) proposes flows and
+  repairs from a plain-language request, answers questions from the bundled
+  guides and diagnoses a failed run. It works through server-side tools against
+  the installed node catalog and validates each draft, marking one it could not finish checking. Nothing
+  is saved until you choose **Apply and save**, and it never runs a flow. See
+  the Flow assistant guide.
+- **Assistant API keys** are managed on **Connections**, stored in the OS keychain
+  with OpenAI, Anthropic, DeepSeek, OpenCode Console, Google Gemini and AWS
+  Bedrock (US) providers. Gemini takes an AI Studio API key; Bedrock takes a
+  Bedrock bearer API key and uses US inference profiles from N. Virginia. The
+  model picker offers GPT-6 and Claude 5 models. Server operators can instead use `CIAREN_ASSISTANT_*` environment variables or a
+  secret file, and turn the assistant off with `CIAREN_ASSISTANT_ENABLED=false`.
+- **Assistant Activity** lists confirmed assistant changes per flow and can
+  preview and confirm a reversal that keeps unrelated later edits. Run
+  `ciaren db upgrade` on existing installations before starting the new version.
+- **Flow revision checks**: `PUT /api/flows/{id}` and `POST /api/flows/{id}/runs`
+  accept `expected_revision` and return `409` when the saved flow has changed.
+
+### Changed
+
+- **OS keychain support ships in the base install.** `keyring` is now a
+  dependency, so `pip install ciaren` can save assistant API keys and
+  `keyring:` connection secrets without an extra. `ciaren[keyring]` still
+  installs and is kept for existing commands.
+- **Ciaren is no longer labelled alpha.** The packages declare
+  `Development Status :: 4 - Beta`, and the README and docs drop the alpha
+  notices. Versioning is unchanged: pin a version and read this changelog before
+  upgrading.
+
+### Fixed
+
+- **`ciaren-plugin enable` rejects an unknown plugin id.** A typo printed a
+  success message and recorded approval for an id that no installed plugin
+  provides; the command now exits with an error, as the API returns 404.
+  `disable` still accepts any id, so it can switch off a plugin that fails to load.
+- **Importing a versioned `.flow` document keeps its name.** The flow takes
+  `project.name` and `project.description` from the document instead of
+  becoming "Imported flow".
+- **A parameter in a File Output name exports as working code.** A name such as
+  `sales_{{ run_date }}` exported as a quoted string that contained the code, so
+  the script wrote a file with that literal name. It now writes
+  `sales_2026-06.csv`.
+- **Group By Aggregate keeps rows with a missing key.** On pandas, rows whose
+  group key is empty now form their own group, as they already did on Polars,
+  instead of dropping out of the totals. The pandas export adds `dropna=False`.
+- **Filter by Expression keeps running when a value is missing.** A comparison
+  against a null, such as `age >= 0` on a row whose age could not be converted,
+  drops that row on pandas as it already did on Polars, instead of failing the
+  run. The pandas export uses the same rule.
+- **The flow assistant reads Excel and other non-CSV datasets.** A File Input it
+  adds takes the file type from the dataset, so a request on an `.xlsx` upload no
+  longer ends with "the input dataset is unavailable".
+
 ## [0.3.1] - 2026-10-12
 
 This release improves Python export parity and the documentation for both

@@ -49,11 +49,27 @@ _READ_GUARD_LIMIT = 1_000_000
 # host/credentials from an option file), pyodbc's `odbc_connect` (a full ODBC
 # connection string), snowflake's `account`, or a unix socket path. Allowing them
 # through `options` would bypass the SSRF guard (which only checks ``spec.host``)
-# and break the "URL is built from structured fields" model. A blocklist trails
-# driver features by nature; it covers the known redirectors of the shipped
+# and break the "URL is built from structured fields" model; so would ODBC's
+# `filedsn` (a DSN file, possibly on an SMB share), FreeTDS's `servername` and
+# snowflake's proxy settings. The list also refuses options that reach local
+# resources: pymysql's `local_infile` lets the server read any file on this
+# host, ODBC's `savefile` and libpq's `sslkeylogfile` write to any path. MSSQL
+# needs `driver`, so it must name an installed ODBC driver: a path there loads
+# an arbitrary native library. A blocklist
+# trails driver features by nature; it covers the known options of the shipped
 # providers (psycopg, pymysql, pyodbc, duckdb, snowflake).
+# Names are compared without case, spaces or underscores, as drivers accept
+# several spellings (`Failover_Partner`, `failover partner`).
 _TARGET_OVERRIDE_OPTIONS = frozenset(
     {
+        "local_infile",
+        "failover_partner",
+        "filedsn",
+        "savefile",
+        "servername",
+        "proxy_host",
+        "proxy_port",
+        "sslkeylogfile",
         "host",
         "hostaddr",
         "addr",
@@ -72,10 +88,23 @@ _TARGET_OVERRIDE_OPTIONS = frozenset(
         "protocol",
     }
 )
+_BLOCKED_OPTION_KEYS = frozenset(name.replace("_", "") for name in _TARGET_OVERRIDE_OPTIONS)
+
+
+def _option_key(key: object) -> str:
+    return str(key).lower().replace("_", "").replace(" ", "")
+
+
+def _installed_odbc_drivers() -> list[str]:
+    try:
+        import pyodbc
+    except ImportError:
+        return []
+    return [name.lower() for name in cast(list[str], pyodbc.drivers())]  # ODBC ignores case
 
 
 def _reject_target_overrides(options: dict[str, Any] | None, *, provider: str) -> None:
-    for key in options or {}:
+    for key, value in (options or {}).items():
         if provider == "mssql" and (
             not key
             or key != key.strip()
@@ -83,11 +112,13 @@ def _reject_target_overrides(options: dict[str, Any] | None, *, provider: str) -
         ):
             # SQLAlchemy quotes ODBC values but emits attribute names verbatim.
             raise ConnectorError(f"Connection option name {key!r} is not allowed in ODBC attributes.")
-        if str(key).lower() in _TARGET_OVERRIDE_OPTIONS:
+        if _option_key(key) in _BLOCKED_OPTION_KEYS:
             raise ConnectorError(
-                f"Connection option {key!r} is not allowed — the target host/port must "
-                "come from the connection's own fields, not driver options."
+                f"Connection option {key!r} is not allowed — it would redirect the connection "
+                "or reach local resources. Use the connection's own host and port fields."
             )
+        if provider == "mssql" and _option_key(key) == "driver" and str(value).lower() not in _installed_odbc_drivers():
+            raise ConnectorError("Connection option 'driver' must name an installed ODBC driver.")
 
 
 class SqlConnector:

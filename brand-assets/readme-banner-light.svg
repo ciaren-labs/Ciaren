@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="t">
+  <title id="t">Ciaren wordmark beside a small flow: File Input feeds Filter Rows and Group By, which feed a Python node</title>
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1" fill="#c3c8d1"/></pattern>
+  </defs>
+  <rect x="0.5" y="0.5" width="1279" height="319" rx="16" fill="#f1f2f4" stroke="#d3d7de"/>
+  <rect x="0.5" y="0.5" width="1279" height="319" rx="16" fill="url(#dots)"/>
+  <g transform="translate(72,104.0) scale(0.4000) translate(0,-90)">
+    <g transform="translate(2.83,126.54) scale(2.2179)">
+      <path d="M 65.05 24.54 L 63.15 23.27 L 61.17 22.16 L 59.1 21.21 L 56.96 20.42 L 54.77 19.8 L 52.54 19.36 L 50.28 19.09 L 48 19 L 45.72 19.09 L 43.46 19.36 L 41.23 19.8 L 39.04 20.42 L 36.9 21.21 L 34.83 22.16 L 32.85 23.27 L 30.95 24.54 L 29.17 25.95 L 27.49 27.49 L 25.95 29.17 L 24.54 30.95 L 23.27 32.85 L 22.16 34.83 L 21.21 36.9 L 20.42 39.04 L 19.8 41.23 L 19.36 43.46 L 19.09 45.72 L 19 48 L 19.09 50.28 L 19.36 52.54 L 19.8 54.77 L 20.42 56.96 L 21.21 59.1 L 22.16 61.17 L 23.27 63.15 L 24.54 65.05 L 25.95 66.83 L 27.49 68.51 L 29.17 70.05 L 30.95 71.46 L 32.85 72.73 L 34.83 73.84 L 36.9 74.79 L 39.04 75.58 L 41.23 76.2 L 43.46 76.64 L 45.72 76.91 L 48 77 L 50.28 76.91 L 52.54 76.64 L 54.77 76.2 L 56.96 75.58 L 59.1 74.79 L 61.17 73.84 L 63.15 72.73 L 65.05 71.46" fill="none" stroke="#6D28D9" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round"></path>
+      <circle cx="65.05" cy="24.54" r="7.65" fill="#6D28D9"></circle>
+      <circle cx="19" cy="48" r="7.65" fill="#6D28D9"></circle>
+      <circle cx="65.05" cy="71.46" r="7.65" fill="#6D28D9"></circle>
+    </g>
+    <path fill="#171717" d="M178.43 300V200.8H203.63V300ZM191.03 189.2Q184.23 189.2 179.53 184.8Q174.83 180.4 174.83 173.2Q174.83 166 179.53 161.6Q184.23 157.2 191.03 157.2Q198.03 157.2 202.63 161.6Q207.23 166 207.23 173.2Q207.23 180.4 202.63 184.8Q198.03 189.2 191.03 189.2ZM260.43 302.8Q249.83 302.8 241.43 299.1Q233.03 295.4 228.13 288.3Q223.23 281.2 223.23 271Q223.23 260.8 228.13 253.9Q233.03 247 241.73 243.5Q250.43 240 261.63 240H288.83V234.4Q288.83 227.4 284.43 222.9Q280.03 218.4 270.43 218.4Q261.03 218.4 256.43 222.7Q251.83 227 250.43 233.8L227.23 226Q229.63 218.4 234.93 212.1Q240.23 205.8 249.13 201.9Q258.03 198 270.83 198Q290.43 198 301.83 207.8Q313.23 217.6 313.23 236.2V273.2Q313.23 279.2 318.83 279.2H326.83V300H310.03Q302.63 300 297.83 296.4Q293.03 292.8 293.03 286.8V286.6H289.23Q288.43 289 285.63 292.9Q282.83 296.8 276.83 299.8Q270.83 302.8 260.43 302.8ZM264.83 282.4Q275.43 282.4 282.13 276.5Q288.83 270.6 288.83 260.8V258.8H263.43Q256.43 258.8 252.43 261.8Q248.43 264.8 248.43 270.2Q248.43 275.6 252.63 279Q256.83 282.4 264.83 282.4ZM343.23 300V200.8H368.03V212H371.63Q373.83 206 378.93 203.2Q384.03 200.4 390.83 200.4H402.83V222.8H390.43Q380.83 222.8 374.63 227.9Q368.43 233 368.43 243.6V300ZM462.03 302.8Q447.23 302.8 435.93 296.5Q424.63 290.2 418.33 278.7Q412.03 267.2 412.03 251.6V249.2Q412.03 233.6 418.23 222.1Q424.43 210.6 435.63 204.3Q446.83 198 461.63 198Q476.23 198 487.03 204.5Q497.83 211 503.83 222.5Q509.83 234 509.83 249.2V257.8H437.63Q438.03 268 445.23 274.4Q452.43 280.8 462.83 280.8Q473.43 280.8 478.43 276.2Q483.43 271.6 486.03 266L506.63 276.8Q503.83 282 498.53 288.1Q493.23 294.2 484.43 298.5Q475.63 302.8 462.03 302.8ZM437.83 239H484.23Q483.43 230.4 477.33 225.2Q471.23 220 461.43 220Q451.23 220 445.23 225.2Q439.23 230.4 437.83 239ZM530.23 300V200.8H555.03V213.8H558.63Q561.03 208.6 567.63 203.9Q574.23 199.2 587.63 199.2Q599.23 199.2 607.93 204.5Q616.63 209.8 621.43 219.1Q626.23 228.4 626.23 240.8V300H601.03V242.8Q601.03 231.6 595.53 226Q590.03 220.4 579.83 220.4Q568.23 220.4 561.83 228.1Q555.43 235.8 555.43 249.6V300Z"/>
+  </g>
+  <g fill="none" stroke-width="2" stroke-linecap="round">
+    <path d="M648 206.0 C672.0 206.0 672.0 130.0 696 130.0" stroke="#8d95a2"/>
+    <path d="M648 206.0 C672.0 206.0 672.0 252.0 696 252.0" stroke="#8d95a2"/>
+    <path d="M872 130.0 C948.0 130.0 948.0 184.0 1024 184.0" stroke="#8d95a2"/>
+    <path d="M872 252.0 C948.0 252.0 948.0 184.0 1024 184.0" stroke="#6D28D9" stroke-dasharray="7 6"/>
+  </g>
+  <g>
+    <rect x="472" y="150" width="176" height="78" rx="10" fill="#ffffff" stroke="#d3d7de" stroke-width="1"/>
+    <line x1="472" y1="184" x2="648" y2="184" stroke="#d3d7de" stroke-width="1"/>
+    <text x="486" y="172" font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#121418">File Input</text>
+    <rect x="486" y="198" width="104" height="6" rx="3" fill="#d3d7de"/>
+    <rect x="486" y="212" width="68" height="6" rx="3" fill="#d3d7de"/>
+  </g>
+  <g>
+    <rect x="696" y="74" width="176" height="78" rx="10" fill="#ffffff" stroke="#d3d7de" stroke-width="1"/>
+    <line x1="696" y1="108" x2="872" y2="108" stroke="#d3d7de" stroke-width="1"/>
+    <text x="710" y="96" font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#121418">Filter Rows</text>
+    <rect x="710" y="122" width="104" height="6" rx="3" fill="#d3d7de"/>
+    <rect x="710" y="136" width="68" height="6" rx="3" fill="#d3d7de"/>
+  </g>
+  <g>
+    <rect x="696" y="196" width="176" height="78" rx="10" fill="#ffffff" stroke="#d3d7de" stroke-width="1"/>
+    <line x1="696" y1="230" x2="872" y2="230" stroke="#d3d7de" stroke-width="1"/>
+    <text x="710" y="218" font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#121418">Group By</text>
+    <rect x="710" y="244" width="104" height="6" rx="3" fill="#d3d7de"/>
+    <rect x="710" y="258" width="68" height="6" rx="3" fill="#d3d7de"/>
+  </g>
+  <g>
+    <rect x="1024" y="128" width="176" height="78" rx="10" fill="#ffffff" stroke="#6D28D9" stroke-width="1"/>
+    <line x1="1024" y1="162" x2="1200" y2="162" stroke="#6D28D9" stroke-width="1"/>
+    <text x="1038" y="150" font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#121418">Python</text>
+    <rect x="1038" y="175" width="88" height="18" rx="9" fill="#ede9fe"/>
+    <rect x="1048" y="182" width="68" height="4" rx="2" fill="#6D28D9"/>
+  </g>
+  <g fill="#ffffff" stroke-width="1.5">
+    <circle cx="648" cy="206.0" r="5" stroke="#8d95a2"/>
+    <circle cx="696" cy="130.0" r="5" stroke="#8d95a2"/>
+    <circle cx="872" cy="130.0" r="5" stroke="#8d95a2"/>
+    <circle cx="696" cy="252.0" r="5" stroke="#8d95a2"/>
+    <circle cx="872" cy="252.0" r="5" stroke="#6D28D9"/>
+    <circle cx="1024" cy="184.0" r="5" stroke="#6D28D9"/>
+  </g>
+</svg>

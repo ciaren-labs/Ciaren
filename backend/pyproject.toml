@@ -1,6 +1,6 @@
 [project]
 name = "ciaren"
-version = "0.3.1"
+version = "0.5.0"
 description = "Open-source, local-first visual ETL and data pipeline builder that exports clean pandas and Polars Python code"
 dynamic = ["readme"]
 keywords = [
@@ -26,7 +26,7 @@ keywords = [
 requires-python = ">=3.12"
 authors = [{ name = "Rodrigo Arenas", email = "31422766+rodrigo-arenas@users.noreply.github.com" }]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Environment :: Web Environment",
     "Framework :: FastAPI",
     "Intended Audience :: Developers",
@@ -64,6 +64,12 @@ dependencies = [
     "aiofiles>=24.0",
     "croniter>=3.0",
     "python-dotenv>=1.0",
+    # OS keychain for assistant API keys and `keyring:NAME` connection secrets
+    # (`ciaren secret`). Pure-Python on every OS, so no compiler. On a host without
+    # a keychain daemon (headless servers, containers) the availability probe
+    # reports it, the UI disables the keychain actions with a hint, and env:/file:
+    # references apply instead.
+    "keyring>=25",
     # Used by app/plugin_api/manifest.py to parse/compare plugin version specifiers.
     # Declared explicitly (not relied on as a transitive dep) so the slim runtime
     # image has it — otherwise `ciaren serve` fails to import in Docker.
@@ -73,7 +79,7 @@ dependencies = [
     # they ship with the base install so `pip install ciaren` already has a
     # working Machine Learning palette. See app/ml/availability.py.
     "scikit-learn>=1.5",
-    "mlflow>=3.17.2",
+    "mlflow>=3.18.0",
     "joblib>=1.3",
     # Security floors for MLflow's existing transitive dependencies.
     # Publish them in wheel metadata so pip installs receive the same protection.
@@ -100,7 +106,8 @@ mongo = ["pymongo>=4.18.3", "dnspython>=2.9.2"]
 # sub-driver of a shared toolkit like the others above, but are still exposed
 # as ciaren extras so providers.py's `extra` field + the UI's
 # `pip install ciaren[...]` install hint stay correct for every SQL provider.
-duckdb = ["duckdb>=0.10"]
+# duckdb-engine is the SQLAlchemy dialect the DuckDB SQL connection opens.
+duckdb = ["duckdb>=0.10", "duckdb-engine>=0.17"]
 snowflake = ["snowflake-sqlalchemy>=1.11.0,<2", "snowflake-connector-python>=4.8.1,<5", "filelock>=4.2.1,<5", "pyjwt>=2.15.0,<3"]
 # Object / file storage drivers. The install hints surfaced by the connectors
 # (s3.py / providers.py) point users at these extras.
@@ -115,21 +122,15 @@ ml = [
     "xgboost>=3.3.0",
     "lightgbm>=4.0",
 ]
-# OS keychain-backed connection secrets — the **recommended** secret source on
-# desktop installs (`keyring:NAME` references and the `ciaren secret` command).
-# Optional so the base install stays lean on headless servers / containers, where
-# there is no keychain daemon anyway and env:/file: references apply. When it's
-# absent the app degrades cleanly: the availability probe reports it, the UI
-# disables the "store in keychain" action with a hint, and the `keyring:` scheme
-# raises a clear "pip install ciaren[keyring]" error. Pure-Python on every OS
-# (pywin32-ctypes on Windows, SecretStorage+jeepney on Linux), so no compiler.
+# keyring is a base dependency since 0.4.0; the extra stays so existing
+# `pip install "ciaren[keyring]"` commands keep working.
 keyring = ["keyring>=25"]
 # Plugin signing / verification (Ed25519). Needed only to sign or verify signed
 # `.ciarenplugin` packages; the core runs fine without it (unsigned plugins still load).
 signing = ["cryptography>=42"]
 # Every optional driver in one shot. `all-connectors` is kept as an alias.
-all = ["asyncpg>=0.30", "psycopg[binary]>=3.1", "pymysql>=1.1", "pyodbc>=5.3.0", "pymongo>=4.18.3", "dnspython>=2.9.2", "duckdb>=0.10", "snowflake-sqlalchemy>=1.11.0,<2", "snowflake-connector-python>=4.8.1,<5", "filelock>=4.2.1,<5", "pyjwt>=2.15.0,<3", "boto3>=1.34", "google-cloud-storage>=2.16", "azure-storage-blob>=12.19"]
-all-connectors = ["asyncpg>=0.30", "psycopg[binary]>=3.1", "pymysql>=1.1", "pyodbc>=5.3.0", "pymongo>=4.18.3", "dnspython>=2.9.2", "duckdb>=0.10", "snowflake-sqlalchemy>=1.11.0,<2", "snowflake-connector-python>=4.8.1,<5", "filelock>=4.2.1,<5", "pyjwt>=2.15.0,<3", "boto3>=1.34", "google-cloud-storage>=2.16", "azure-storage-blob>=12.19"]
+all = ["asyncpg>=0.30", "psycopg[binary]>=3.1", "pymysql>=1.1", "pyodbc>=5.3.0", "pymongo>=4.18.3", "dnspython>=2.9.2", "duckdb>=0.10", "duckdb-engine>=0.17", "snowflake-sqlalchemy>=1.11.0,<2", "snowflake-connector-python>=4.8.1,<5", "filelock>=4.2.1,<5", "pyjwt>=2.15.0,<3", "boto3>=1.34", "google-cloud-storage>=2.16", "azure-storage-blob>=12.19"]
+all-connectors = ["asyncpg>=0.30", "psycopg[binary]>=3.1", "pymysql>=1.1", "pyodbc>=5.3.0", "pymongo>=4.18.3", "dnspython>=2.9.2", "duckdb>=0.10", "duckdb-engine>=0.17", "snowflake-sqlalchemy>=1.11.0,<2", "snowflake-connector-python>=4.8.1,<5", "filelock>=4.2.1,<5", "pyjwt>=2.15.0,<3", "boto3>=1.34", "google-cloud-storage>=2.16", "azure-storage-blob>=12.19"]
 
 [project.scripts]
 ciaren = "app.cli:main"
@@ -138,7 +139,7 @@ ciaren-plugin = "app.cli_plugin:main"
 [project.urls]
 Homepage = "https://ciaren.com"
 Repository = "https://github.com/ciaren-labs/Ciaren"
-Documentation = "https://ciaren.com/docs/latest"
+Documentation = "https://ciaren.com/docs/stable"
 Issues = "https://github.com/ciaren-labs/Ciaren/issues"
 Changelog = "https://github.com/ciaren-labs/Ciaren/blob/main/CHANGELOG.md"
 Discussions = "https://github.com/ciaren-labs/Ciaren/discussions"
