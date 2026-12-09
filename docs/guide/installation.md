@@ -88,6 +88,11 @@ cd Ciaren
 docker compose up --build
 ```
 
+Compose publishes the editor/API on `127.0.0.1` only. For remote access, explicitly
+override the published host address and pass `CIAREN_API_TOKEN` into the container;
+use an authenticated TLS reverse proxy or a private network. Changing the host
+binding alone exposes the default unauthenticated API.
+
 Open `http://localhost:8055`.
 
 The first start creates the database and seeds the same **Demo project** as the

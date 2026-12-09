@@ -11,6 +11,7 @@ executing.
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from app.engine import process_pool
 from app.engine.executor import dataset_ref_key
@@ -53,7 +54,7 @@ def test_sync_reloads_only_when_generation_moved(monkeypatch) -> None:
     assert calls == []
 
 
-def test_failed_sync_is_retried_on_the_next_task(monkeypatch) -> None:
+def test_failed_sync_is_retried_on_the_next_task(monkeypatch, tmp_path) -> None:
     """A rebuild failure (get_registry raising — ensure_plugins_loaded would
     swallow it) must not be recorded as a successful sync."""
 
@@ -64,13 +65,85 @@ def test_failed_sync_is_retried_on_the_next_task(monkeypatch) -> None:
     monkeypatch.setattr("app.plugins.get_registry", _boom)
     monkeypatch.setattr(process_pool, "_worker_plugin_generation", 5)
 
-    _sync_worker_plugins(6)  # must not raise (best-effort) ...
-    assert process_pool._worker_plugin_generation == 5  # ... and not record success
+    # A failed permission refresh must stop the submitted task, not execute with
+    # old grants or silently omit required plugins.
+    with pytest.raises(RuntimeError, match="plugin dir unreadable"):
+        run_graph_in_process({}, {}, tmp_path, "pandas", plugin_generation=6)
+    assert process_pool._worker_plugin_generation == 5
 
     calls = _record_reloads(monkeypatch)
     _sync_worker_plugins(6)  # the next task retries the sync
     assert calls == ["reset", "load"]
     assert process_pool._worker_plugin_generation == 6
+
+
+def test_worker_retries_initialization_after_publication_lock(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    import sys
+
+    from app.plugins.install import install_directory
+    from app.plugins.state import PluginStateStore, plugin_state_lock
+
+    installed = tmp_path / "installed"
+    hello = Path(__file__).resolve().parents[3] / "examples/plugins/hello-node-plugin"
+    install_directory(hello, install_dir=installed)
+    state = PluginStateStore()
+    state.set_approved("community.hello", True)
+    state.save()
+    monkeypatch.setenv("CIAREN_PLUGINS_DIR", str(installed))
+    # An independent interpreter has no inherited registry or thread locks.
+    script = """
+import json, sys
+from pathlib import Path
+from app.engine import process_pool
+process_pool._init_worker(17)
+print('initialized', flush=True)
+sys.stdin.readline()
+root = Path(sys.argv[1])
+csv = root / 'input.csv'
+csv.write_text('a\\n1\\n')
+graph = {
+    'nodes': [
+        {'id':'in', 'type':'csvInput', 'data':{'config':{'dataset_id':'ds'}}},
+        {'id':'greet', 'type':'hello.greeting', 'data':{'config':{}}},
+        {'id':'out', 'type':'csvOutput', 'data':{'config':{}}},
+    ],
+    'edges': [{'id':'a','source':'in','target':'greet'}, {'id':'b','source':'greet','target':'out'}],
+}
+result = process_pool.run_graph_in_process(graph, {'ds:latest':csv}, root, 'pandas', plugin_generation=17)
+print(json.dumps([result.error, list(result.output_paths)]), flush=True)
+"""
+    with plugin_state_lock():
+        child = subprocess.Popen(
+            [sys.executable, "-c", script, str(tmp_path)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            # Initialization is allowed to defer while another process publishes.
+            from queue import Queue
+            from threading import Thread
+
+            messages = Queue()
+            reader = Thread(target=lambda: messages.put(child.stdout.readline()), daemon=True)
+            reader.start()
+            assert messages.get(timeout=15).strip() == "initialized"
+            reader.join(timeout=1)
+        except BaseException:
+            child.kill()
+            child.communicate(timeout=5)
+            raise
+    try:
+        output, error = child.communicate("continue\n", timeout=15)
+        assert child.returncode == 0, error
+        assert json.loads(output.strip().splitlines()[-1]) == [None, ["out"]]
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.communicate(timeout=5)
 
 
 def test_run_graph_in_process_syncs_before_executing(tmp_path: Path, monkeypatch) -> None:

@@ -13,6 +13,7 @@ import pandas as pd
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.config import get_settings
@@ -438,6 +439,47 @@ async def test_fire_executes_flow_and_records_outcome(client: AsyncClient, engin
         assert len(runs) == 1
         assert runs[0].trigger == "schedule"
         assert runs[0].status == "success"
+
+
+@pytest.mark.parametrize("automatic", [True, False], ids=["automatic", "run_now"])
+async def test_schedule_releases_flow_after_run_transaction_rolls_back(
+    client: AsyncClient, engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch, automatic: bool
+) -> None:
+    from httpx import ASGITransport
+
+    from app.main import app
+    from app.scheduler import inflight
+
+    flow_id = await _flow_with_data(client)
+    created = (await client.post(f"/api/flows/{flow_id}/schedules", json={"cron": "* * * * *"})).json()
+    url = f"/api/schedules/{created['id']}/run-now"
+    factory = _factory(engine)
+
+    async def interrupted_run(service, *args, **kwargs):
+        await service.db.rollback()
+        raise SQLAlchemyError("test terminal save error")
+
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr("app.services.execution_service.ExecutionService.run", interrupted_run)
+            if automatic:
+                await SchedulerRunner(factory, get_settings())._fire(created["id"])
+            else:
+                transport = ASGITransport(app=app, raise_app_exceptions=False)
+                async with AsyncClient(transport=transport, base_url=client.base_url) as requester:
+                    result = await requester.post(url)
+                assert result.status_code == 500, result.text
+
+        if automatic:
+            async with factory() as db:
+                schedule = await db.get(Schedule, created["id"])
+                assert schedule is not None
+                assert schedule.last_status == "failed"
+        retried = await client.post(url)
+        assert retried.status_code == 201, retried.text
+        assert retried.json()["status"] == "success"
+    finally:
+        inflight.release(flow_id)
 
 
 async def test_auto_disable_sends_notification(engine: AsyncEngine, monkeypatch) -> None:

@@ -137,6 +137,25 @@ async def test_install_rejects_non_package(client, monkeypatch, tmp_path):
     assert resp.status_code == 400
 
 
+@pytest.mark.parametrize("require_trusted", [None, "false", "true"])
+async def test_upload_cannot_weaken_trusted_only_policy(
+    client, monkeypatch, tmp_path, hello_ciarenplugin, require_trusted
+):
+    from app.core.config import get_settings
+
+    _point_plugin_dirs_at(monkeypatch, tmp_path / "installed")
+    monkeypatch.setenv("CIAREN_REQUIRE_TRUSTED_PLUGINS", "true")
+    get_settings.cache_clear()
+    response = await client.post(
+        "/api/plugins/install",
+        data={} if require_trusted is None else {"require_trusted": require_trusted},
+        files={"file": ("hello.ciarenplugin", hello_ciarenplugin.read_bytes(), "application/octet-stream")},
+    )
+    assert response.status_code == 400, response.text
+    assert "trusted" in response.json()["detail"]
+    assert not (tmp_path / "installed" / "community.hello").exists()
+
+
 async def test_marketplace_can_be_disabled(client, monkeypatch):
     from app.core.config import get_settings
 
@@ -229,6 +248,27 @@ async def test_marketplace_install_unknown_404(client, monkeypatch, tmp_path):
 
     resp = await client.post("/api/marketplace/does.not.exist/install")
     assert resp.status_code == 404
+
+
+@pytest.mark.parametrize("field,value", [("id", "community.other"), ("version", "9.9.9")])
+async def test_marketplace_refuses_catalog_identity_mismatch(
+    client,
+    monkeypatch,
+    tmp_path,
+    hello_ciarenplugin,
+    field,
+    value,
+):
+    index_path = tmp_path / "index.json"
+    add_to_index_file(index_path, hello_ciarenplugin)
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    index["plugins"][0][field] = value
+    index_path.write_text(json.dumps(index), encoding="utf-8")
+    monkeypatch.setenv("CIAREN_MARKETPLACE_INDEX", str(index_path))
+    _point_plugin_dirs_at(monkeypatch, tmp_path / "installed")
+    response = await client.post(f"/api/marketplace/{index['plugins'][0]['id']}/install")
+    assert response.status_code == 400, response.text
+    assert not (tmp_path / "installed" / "community.hello").exists()
 
 
 async def test_install_rejects_oversized_upload(client, monkeypatch, tmp_path, hello_ciarenplugin):

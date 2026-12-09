@@ -40,6 +40,7 @@ from app.engine.codegen_common import (
     assert_params_do_not_shadow_imports,
     collect_input_vars,
     edge_source_var,
+    excel_write_lines,
     frame_var_name,
     fuse_method_chains,
     incoming_by_target,
@@ -253,13 +254,21 @@ class CodeGenerator:
                 src_var = edge_source_var(node_outputs, incoming[node_id][0])
                 method, extra, suffix = _FILE_OUTPUT_WRITE[output_source_type(node_type, config)]
                 out_path = config.get("path") or f"{config.get('dataset_name') or 'output'}{suffix}"
-                body.append(f"{src_var}.{method}({out_path!r}, {extra})")
+                if method == "to_excel":
+                    add_imports(["from builtins import str as _str"])
+                    body.extend(excel_write_lines(src_var, out_path))
+                else:
+                    body.append(f"{src_var}.{method}({out_path!r}, {extra})")
 
             elif node_type in _WRITE_FUNCS:
                 src_var = edge_source_var(node_outputs, incoming[node_id][0])
                 method, extra, default_path = _WRITE_FUNCS[node_type]
                 out_path = config.get("path") or default_path
-                body.append(f"{src_var}.{method}({out_path!r}, {extra})")
+                if method == "to_excel":
+                    add_imports(["from builtins import str as _str"])
+                    body.extend(excel_write_lines(src_var, out_path))
+                else:
+                    body.append(f"{src_var}.{method}({out_path!r}, {extra})")
 
             elif node_type in _OUTPUT_TYPES:
                 # Storage output (cloud) isn't reproduced in the portable script.

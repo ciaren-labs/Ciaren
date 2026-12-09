@@ -102,6 +102,10 @@ class _Handler(BaseHTTPRequestHandler):
                         {
                             "authorization": self.headers.get("Authorization", ""),
                             "api_key": self.headers.get("X-Custom-Key", ""),
+                            "cookie": self.headers.get("Cookie", ""),
+                            "proxy_authorization": self.headers.get("Proxy-Authorization", ""),
+                            "default_api_key": self.headers.get("X-API-Key", ""),
+                            "tenant": self.headers.get("X-Tenant", ""),
                         }
                     ]
                 ).encode()
@@ -423,12 +427,86 @@ def test_cross_host_redirect_strips_auth_headers(api):
     assert df["api_key"].iloc[0] == ""
 
 
-def test_cross_host_redirect_strips_manual_authorization_header(api):
-    """An Authorization header set through the custom ``headers`` option (no
-    auth_style) is just as much a credential — always stripped cross-host."""
-    spec = _spec(api, headers={"Authorization": "Bearer manual"})
-    df = connector.read_table(spec, "redirect-cross-host", None, None)
-    assert df["authorization"].iloc[0] == ""
+@pytest.mark.parametrize("auth_style", ["bearer", "api_key"])
+def test_same_hostname_different_port_redirect_strips_credentials(api, auth_style):
+    class RedirectHandler(_Handler):
+        def do_GET(self):  # noqa: N802
+            self._redirect(f"{api}/echo-auth")
+
+    server = HTTPServer(("127.0.0.1", 0), RedirectHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        source = f"http://127.0.0.1:{server.server_address[1]}"
+        spec = _spec(source, password="dummy-secret", auth_style=auth_style, api_key_header="X-Custom-Key")
+        frame = connector.read_table(spec, "redirect", None, None)
+        assert frame["authorization"].iloc[0] == ""
+        assert frame["api_key"].iloc[0] == ""
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "expected"),
+    [
+        ("https://example.invalid:80", "http://example.invalid:80", ""),
+        ("http://example.invalid", "http://example.invalid:0", ""),
+        ("http://example.invalid", "http://example.invalid:80", "Bearer dummy-secret"),
+    ],
+    ids=["scheme-change", "port-zero", "explicit-default-port"],
+)
+def test_redirect_origin_uses_scheme_and_effective_port(monkeypatch, source, target, expected):
+    from email.message import Message
+    from io import BytesIO
+    from urllib.request import HTTPHandler, HTTPSHandler
+    from urllib.response import addinfourl
+
+    def open_response(self, request):
+        headers = Message()
+        headers["Content-Type"] = "application/json"
+        if request.full_url == f"{source}/redirect":
+            headers["Location"] = f"{target}/echo"
+            status, reason, payload = 302, "Found", b""
+        else:
+            assert request.full_url == f"{target}/echo"
+            status, reason = 200, "OK"
+            payload = json.dumps([{"authorization": request.get_header("Authorization", "")}]).encode()
+        response = addinfourl(BytesIO(payload), headers, request.full_url, status)
+        response.msg = reason
+        return response
+
+    monkeypatch.setattr("urllib.request.getproxies", lambda: {})
+    monkeypatch.setattr(HTTPHandler, "http_open", open_response)
+    monkeypatch.setattr(HTTPSHandler, "https_open", open_response)
+
+    frame = connector.read_table(_spec(source, password="dummy-secret", auth_style="bearer"), "redirect", None, None)
+
+    assert frame["authorization"].iloc[0] == expected
+
+
+@pytest.mark.parametrize(("path", "expected"), [("redirect-cross-host", ""), ("redirect-same-host-auth", "manual")])
+def test_redirect_handles_manually_configured_credential_headers(api, path, expected):
+    spec = _spec(
+        api,
+        headers={
+            "aUtHoRiZaTiOn": "manual",
+            "Cookie": "manual",
+            "Proxy-Authorization": "manual",
+            "X-API-Key": "manual",
+            "X-Tenant": "acme",
+        },
+    )
+    row = connector.read_table(spec, path, None, None).iloc[0].to_dict()
+    assert row == {
+        "authorization": expected,
+        "api_key": "",
+        "cookie": expected,
+        "proxy_authorization": expected,
+        "default_api_key": expected,
+        "tenant": "acme",
+    }
 
 
 def test_same_host_redirect_keeps_auth_headers(api):

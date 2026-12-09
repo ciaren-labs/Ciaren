@@ -66,13 +66,13 @@ orchestrators. See the [Webhook guide](/guide/webhook) for full details.
   token as a *header* (rather than a cookie) is deliberate — it is what defeats
   cross-site (CSRF) requests, since a browser can't attach a custom header
   cross-site without a preflight the token gate would reject.
-- **Browser origin guard:** without an API token, state-changing (`POST`/`PUT`/
-  `PATCH`/`DELETE`) `/api/*` requests that carry a browser `Origin` header are
-  refused (`403`) unless the origin is in `CIAREN_CORS_ORIGINS` or its hostname
-  is local (`localhost`, `127.0.0.1`, `::1`) or listed in `CIAREN_TRUSTED_HOSTS`.
-  This blocks CSRF/DNS-rebinding against a local, unauthenticated instance;
-  clients that send no `Origin` (curl, scripts, server-to-server) are unaffected.
-  See [Local-first trust model](/security/local-first-trust-model).
+- **Host and browser Origin checks.** When no API token is configured, API
+  endpoint requests must reach Ciaren with a valid `Host` header for `localhost`,
+  `127.0.0.1`, `[::1]`, or an exact hostname in `CIAREN_TRUSTED_HOSTS`.
+  State-changing requests with an `Origin` header also require an origin in
+  `CIAREN_CORS_ORIGINS` or an HTTP(S) origin with an allowed hostname. Requests
+  that fail these checks receive `403`. CORS preflight metadata is handled
+  separately without invoking endpoints. See [Local-first trust model](/security/local-first-trust-model).
 
 ## Typical workflow
 

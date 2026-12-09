@@ -131,11 +131,13 @@ keys** before installing:
 | Outcome | Meaning | Installable |
 | --- | --- | --- |
 | `trusted` | Valid signature from a key you trust | ✅ |
-| `untrusted` | Valid signature, key not in your trusted set | ✅ (warned) |
+| `untrusted` | Signer could not be verified against an available trusted key | ✅ (warned) |
 | `unsigned` | No signature (typical for community plugins) | ✅ (warned) |
 | `invalid` | Digest mismatch or bad signature | ❌ always refused |
 
 Require a trusted signature with `ciaren-plugin install pkg.ciarenplugin --trusted`.
+For API uploads and marketplace installs, `CIAREN_REQUIRE_TRUSTED_PLUGINS=true`
+is mandatory server policy: a client cannot override it with `require_trusted=false`.
 Trusted keys come from three sources: keys **pinned into the app itself** (the
 official marketplace publisher keys — these verify as trusted out of the box and
 can never be overridden by configuration), plus your own additions via
@@ -154,11 +156,12 @@ So a validly-signed package can't be relabelled to impersonate a trusted key.
 ### Reinstalls re-gate on identity change (TOFU)
 
 Plugin ids are claimable, so approval is pinned to the **signer**, not the id:
-Ciaren records which key signed a plugin at install time, and a reinstall that is
-signed by a *different* key, arrives *unsigned* where the previous install was
-signed, or drops from `trusted` sends the plugin back to **pending** — its new
-code stays un-imported until you approve the new publisher. A normal update
-(same key) keeps your approval.
+Ciaren records the fingerprint of the verified public key at install time.
+Approval survives an update only when both installations verify as `trusted`
+with the same key identifier and public-key fingerprint. Unverified or unsigned
+replacements, changed keys, and legacy records without a fingerprint return to
+**pending** and require approval again. An unchanged installed plugin does not
+lose approval merely because its state predates fingerprint recording.
 
 ### Marketplace trust badges are earned, not claimed
 
@@ -173,7 +176,14 @@ is what binds the entry to the artifact bytes.
 Installation extracts a `.ciarenplugin` defensively: entry names are validated
 lexically (absolute paths, `..`, and `\`/drive-qualified paths are rejected) and
 again after path resolution, **symlink entries are refused**, and per-entry/total
-uncompressed size and entry-count caps bound a decompression bomb. Plugin ids that
+uncompressed size and entry-count caps are checked before reading compressed
+members. Duplicate names, portable filesystem aliases and file/directory
+collisions are rejected. Verification and extraction consume one private
+snapshot, including the expected catalog digest. Replacement files are staged
+before publishing; extraction or state-save failures restore the prior tree.
+If filesystem errors also prevent rollback, the installer reports failure and
+retains its private staging directory for recovery instead of deleting the backup.
+Plugin ids that
 aren't filesystem-injective (anything outside `[A-Za-z0-9._-]`) are rejected rather
 than silently rewritten, so one plugin can't clobber another's install directory.
 
@@ -184,11 +194,23 @@ installed `ciaren-plugin.json` at install time. Every time the plugin registry
 rebuilds, the loader recomputes that digest and refuses to import the plugin's
 code if the on-disk manifest no longer matches — catching a hand edit that, say,
 strips `license_required` or widens `permissions` after installation. A missing
-baseline (source/dev-dir installs, entry-point plugins) or a read error skips the
-check rather than blocking startup. This is defense in depth, not a sandbox
+baseline (source/dev-dir installs, entry-point plugins) skips the check. A pinned
+installation fails closed on verification errors or linked package directories.
+This is defense in depth, not a sandbox
 boundary: the pinned baseline lives in the same user-writable state file
 (`plugin_state.json`), so it deters casual tampering, not a determined local
 attacker with file access.
+
+Managed installs load from a private, per-process copy of the verified tree.
+An existing worker keeps its approved Python modules and bundled assets while an
+update waits for approval. Plugin `__file__` paths refer to this copy; store durable
+user data outside the plugin installation. Unchanged copies are reused, with at
+most nine distinct generations per plugin per process; further changes require
+a Ciaren restart. Copies use additional temporary disk space and are removed on
+normal process exit. Abrupt termination can leave temporary files behind.
+Direct, unmanaged development directories remain editable. These copies prevent
+publication from changing an active import path; they do not sandbox approved
+Python or forcibly stop code that is already executing.
 
 ## Dangerous capabilities
 

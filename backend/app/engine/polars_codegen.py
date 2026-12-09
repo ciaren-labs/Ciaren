@@ -36,6 +36,7 @@ from app.engine.codegen_common import (
     collect_input_vars,
     dialect_needs_decode,
     edge_source_var,
+    excel_write_lines,
     frame_var_name,
     fuse_method_chains,
     incoming_by_target,
@@ -354,19 +355,20 @@ class PolarsCodeGenerator:
                 if config.get("mode") == "query":
                     var = next_var()
                     query = config.get("query", "")
+                    read = f"pl.read_database({query!r}, {eng}.connect())"
+                    lines.append(f"{var} = {read}.lazy()" if lazy else f"{var} = {read}")
                 else:
                     table = config.get("table")
                     # Name after the table, minus any schema prefix (public.orders
                     # -> df_orders); a parameterized table (CodeRef) falls back.
                     hint = table.rsplit(".", 1)[-1] if isinstance(table, str) else None
                     var = input_var(hint)
-                    # Plain concat, not an f-string: a parameterized table is a
-                    # CodeRef whose __radd__ keeps the reference symbolic, so the
-                    # emitted call reads `'SELECT * FROM ' + tbl`.
-                    query = "SELECT * FROM " + (table or "")
+                    add_imports(["from sqlalchemy import MetaData as _MetaData, Table as _Table, select as _select"])
+                    lines.append(f"with {eng}.connect() as _connection:")
+                    lines.append(f"    _table = _Table({table or ''!r}, _MetaData(), autoload_with=_connection)")
+                    read = "pl.read_database(_select(_table), _connection)"
+                    lines.append(f"    {var} = {read}.lazy()" if lazy else f"    {var} = {read}")
                 node_outputs[node_id] = {"out": var}
-                read = f"pl.read_database({query!r}, {eng}.connect())"
-                lines.append(f"{var} = {read}.lazy()" if lazy else f"{var} = {read}")
             elif node_type == SQL_OUTPUT_TYPE:
                 frame = sink_frame(incoming[node_id][0], idx)
                 eng = engine_for(config.get("connection_id", ""))
@@ -451,12 +453,32 @@ class PolarsCodeGenerator:
                 method, kwargs, suffix = _FILE_OUTPUT_WRITE_PL[output_source_type(node_type, config)]
                 out_path = config.get("path") or f"{config.get('dataset_name') or 'output'}{suffix}"
                 args = f"{out_path!r}" + (f", {kwargs}" if kwargs else "")
-                lines.append(f"{frame}.{method}({args})")
+                if method == "write_excel":
+                    add_imports(
+                        [
+                            "from builtins import str as _str",
+                            "from pathlib import Path as _Path",
+                            "from xlsxwriter import Workbook as _Workbook",
+                        ]
+                    )
+                    lines.extend(excel_write_lines(frame, out_path, polars=True))
+                else:
+                    lines.append(f"{frame}.{method}({args})")
             elif node_type in _OUTPUT_WRITE:
                 frame = sink_frame(incoming[node_id][0], idx)
                 method, default_path = _OUTPUT_WRITE[node_type]
                 out_path = config.get("path") or default_path
-                lines.append(f"{frame}.{method}({out_path!r})")
+                if method == "write_excel":
+                    add_imports(
+                        [
+                            "from builtins import str as _str",
+                            "from pathlib import Path as _Path",
+                            "from xlsxwriter import Workbook as _Workbook",
+                        ]
+                    )
+                    lines.extend(excel_write_lines(frame, out_path, polars=True))
+                else:
+                    lines.append(f"{frame}.{method}({out_path!r})")
             elif node_type == STORAGE_OUTPUT_TYPE:
                 # Cloud storage isn't reproduced in the portable script.
                 src_var = source_var(incoming[node_id][0])

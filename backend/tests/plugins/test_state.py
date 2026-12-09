@@ -5,8 +5,26 @@ from __future__ import annotations
 import json
 import warnings
 
+import pytest
+
+from app.core.exceptions import ConflictError
 from app.plugin_api import Permission
 from app.plugins.state import PluginStateStore
+
+
+def test_stale_writer_cannot_restore_revoked_approval(tmp_path):
+    path = tmp_path / "state.json"
+    initial = PluginStateStore(path)
+    initial.set_approved("plugin", True)
+    initial.save()
+    stale = PluginStateStore(path)
+    revoked = PluginStateStore(path)
+    revoked.set_approved("plugin", False)
+    revoked.save()
+    stale.note_seen("another-plugin")
+    with pytest.raises(ConflictError):
+        stale.save()
+    assert not PluginStateStore(path).is_approved("plugin")
 
 
 def test_defaults_for_unknown_plugin(tmp_path):

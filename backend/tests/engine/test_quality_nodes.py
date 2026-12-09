@@ -15,7 +15,9 @@ import pytest
 
 from app.engine.backends import get_engine
 from app.engine.backends.base import EngineBackend
+from app.engine.codegen import CodeGenerator
 from app.engine.executor import FlowExecutor, dataset_ref_key
+from app.engine.polars_codegen import PolarsCodeGenerator
 from app.engine.registry import get_transformation
 from app.engine.transformations.quality import AssertionViolationError
 
@@ -599,6 +601,56 @@ def _exec_codegen(code: str, df_in: pd.DataFrame) -> pd.DataFrame:
     return ns["df_2"]
 
 
+@pytest.mark.parametrize("dialect", ["pandas", "polars", "polars-lazy"])
+@pytest.mark.parametrize("mode", ["error", "warn"])
+@pytest.mark.parametrize("parameterized", [False, True])
+@pytest.mark.parametrize("node_type", ["assertNotNull", "assertValueRange", "assertValuesInSet", "assertExpression"])
+def test_export_assertion_diagnostic_keeps_data_literal(tmp_path, dialect, mode, parameterized, node_type):
+    from app.engine.codegen_params import parameter_block_lines, substitute_for_codegen
+
+    label = "{_diagnostic_probe.append(1)}"
+    expression = "value > 1 # " + label
+    configs = {
+        "assertNotNull": {"columns": [label]},
+        "assertValueRange": {"column": label, "min": 1},
+        "assertValuesInSet": {"column": label, "allowed": [1]},
+        "assertExpression": {"expression": expression},
+    }
+    pdf = pd.DataFrame({label: [None, 0.0], "value": [0, 0]})
+    source = tmp_path / "input.csv"
+    pdf.to_csv(source, index=False)
+    graph = _assert_graph("ds1", {"type": node_type, "data": {"config": {**configs[node_type], "mode": mode}}})
+    graph["nodes"][-1]["data"]["config"]["path"] = str(tmp_path / "output.csv")
+    if parameterized:
+        graph["parameters"] = [{"name": "label", "type": "string", "default": label}]
+        config = graph["nodes"][1]["data"]["config"]
+        if node_type == "assertNotNull":
+            config["columns"] = ["{{ label }}"]
+        elif node_type == "assertExpression":
+            config["expression"] = "value > 1 # {{ label }}"
+        else:
+            config["column"] = "{{ label }}"
+    parameters = parameter_block_lines(graph)
+    graph = substitute_for_codegen(graph)
+    if dialect == "pandas":
+        code = CodeGenerator().generate(graph, {"ds1": str(source)}, parameter_lines=parameters)
+    else:
+        code = PolarsCodeGenerator().generate(
+            graph, {"ds1": str(source)}, lazy=dialect == "polars-lazy", parameter_lines=parameters
+        )
+    namespace = {"_diagnostic_probe": []}
+    if mode == "error":
+        with pytest.raises(ValueError) as captured:
+            exec(code, namespace)  # noqa: S102
+        message = str(captured.value)
+    else:
+        with pytest.warns(UserWarning) as captured:
+            exec(code, namespace)  # noqa: S102
+        message = str(captured[0].message)
+    assert namespace["_diagnostic_probe"] == []
+    assert label in message
+
+
 def _exec_polars_codegen(code: str, df_in: pl.DataFrame) -> pl.DataFrame:
     ns: dict = {"df_1": df_in, "pl": pl, "warnings": warnings}
     exec(code, ns)  # noqa: S102
@@ -637,6 +689,20 @@ def _assert_export_matches_runtime(engine, node_type, pdf, config, expected_coun
     pd.testing.assert_frame_equal(engine.to_pandas(frame), expected_pdf)
     if engine.name == "polars":
         assert frame.equals(original)
+
+
+def test_row_count_export_reports_parameter_value(engine):
+    from app.engine.codegen_params import substitute_for_codegen
+
+    graph = _assert_graph("ds", {"type": "assertRowCount", "data": {"config": {"min_rows": "{{ minimum }}"}}})
+    graph["parameters"] = [{"name": "minimum", "type": "integer", "default": 3}]
+    config = substitute_for_codegen(graph)["nodes"][1]["data"]["config"]
+    node = get_transformation("assertRowCount")
+    generate = node.to_python_code if engine.name == "pandas" else node.to_polars_code
+    code = "minimum = 3\n" + generate({"in": "df_1"}, {"out": "df_2"}, config)
+    execute = _exec_codegen if engine.name == "pandas" else _exec_polars_codegen
+    with pytest.raises(ValueError, match=r"^assertRowCount: got 2 row\(s\), expected \[3, None\]$"):
+        execute(code, _native(engine, pd.DataFrame({"a": [1, 2]})))
 
 
 @pytest.mark.parametrize(

@@ -13,14 +13,18 @@ from __future__ import annotations
 import importlib.util
 import json
 import marshal
+import multiprocessing
 import struct
 import sys
+from collections.abc import Callable
+from importlib.machinery import ModuleSpec
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 from app.plugin_api import ServiceRegistry
-from app.plugins import package
+from app.plugins import loader, package
 from app.plugins.install import install_ciarenplugin, install_directory
 from app.plugins.loader import load_plugins
 from app.plugins.package import compute_directory_digest
@@ -54,7 +58,7 @@ class CodeGuardPlugin(Plugin):
 
 @pytest.fixture(autouse=True)
 def _module_isolation():
-    """Importing the plugin puts its install dir on sys.path and caches the module;
+    """Importing the plugin adds its import root to sys.path and caches modules;
     undo both so every test imports its own tmp copy."""
     before = list(sys.path)
     yield
@@ -86,6 +90,243 @@ def _load(install_dir):
         plugin_dirs=[install_dir],
         state=PluginStateStore(),
     )
+
+
+def _load_in_spawned_process(install_dir, result_pipe, wait_for_update=False):
+    with result_pipe:
+        result = _load(install_dir)
+        result_pipe.send(([plugin.metadata.id for plugin in result.loaded], [error.error for error in result.errors]))
+        if wait_for_update:
+            result_pipe.recv()
+            module = sys.modules[MODULE]
+            from importlib import import_module
+
+            helper = import_module(f"{MODULE}.value")
+            result_pipe.send(
+                (
+                    helper.VALUE,
+                    Path(module.__file__).with_name("settings.txt").read_text(),
+                    importlib.util.find_spec(f"{MODULE}.pending") is None,
+                )
+            )
+
+
+def test_pending_update_withdraws_import_roots(src, tmp_path):
+    install_dir = tmp_path / "installed"
+    pkg = package.pack_directory(src, tmp_path / "first.ciarenplugin")
+    installed = install_ciarenplugin(pkg, install_dir=install_dir)
+    _approve()
+    assert len(_load(install_dir).loaded) == 1
+    (src / "pending_helper.py").write_text("marker = 'pending'\n", encoding="utf-8")
+    updated = package.pack_directory(src, tmp_path / "updated.ciarenplugin")
+    install_ciarenplugin(updated, install_dir=install_dir, force=True)
+    assert _load(install_dir).loaded == []
+    assert str(installed.location) not in sys.path
+    assert importlib.util.find_spec("pending_helper") is None
+    assert MODULE not in sys.modules
+
+
+def test_removed_manifest_withdraws_previously_loaded_imports(src, tmp_path):
+    installed = install_directory(src, install_dir=tmp_path / "installed")
+    _approve()
+    assert len(_load(installed.location.parent).loaded) == 1
+    (installed.location / "ciaren-plugin.json").unlink()
+    assert _load(installed.location.parent).loaded == []
+    assert MODULE not in sys.modules
+    assert str(installed.location) not in sys.path
+
+
+def test_failed_plugin_cannot_supply_imports(src, tmp_path):
+    (src / f"{MODULE}.py").write_text("raise RuntimeError('invalid plugin')\n", encoding="utf-8")
+    installed = install_directory(src, install_dir=tmp_path / "installed")
+    _approve()
+    assert len(_load(installed.location.parent).errors) == 1
+    assert importlib.util.find_spec(MODULE) is None
+
+
+def test_entrypoint_outside_approved_directory_is_not_executed(src, tmp_path, monkeypatch):
+    shadow = tmp_path / "shadow"
+    shadow.mkdir()
+    marker = tmp_path / "executed"
+    (shadow / f"{MODULE}.py").write_text(
+        f"from pathlib import Path\nPath({str(marker)!r}).touch()\n" + _PLUGIN_SOURCE, encoding="utf-8"
+    )
+    monkeypatch.syspath_prepend(str(shadow))
+    installed = install_directory(src, install_dir=tmp_path / "installed")
+    _approve()
+    result = _load(installed.location.parent)
+    assert not marker.exists()
+    assert result.loaded == []
+    assert len(result.errors) == 1
+
+
+def test_dotted_entrypoint_requires_local_module_provenance(src, tmp_path, monkeypatch):
+    module_name = f"{MODULE}.entry"
+    manifest = {**_MANIFEST, "entrypoint": f"{module_name}:CodeGuardPlugin"}
+    (src / "ciaren-plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (src / f"{MODULE}.py").unlink()
+    module_dir = src / MODULE
+    module_dir.mkdir()
+    (module_dir / "__init__.py").touch()
+    (module_dir / "entry.py").write_text(_PLUGIN_SOURCE, encoding="utf-8")
+    installed = install_directory(src, install_dir=tmp_path / "installed")
+    _approve()
+    assert [plugin.metadata.id for plugin in _load(installed.location.parent).loaded] == [PLUGIN_ID]
+
+    external = ModuleType(module_name)
+    external.__file__ = str(tmp_path / "independent_entry.py")
+    external.__spec__ = ModuleSpec(module_name, loader=None, origin=external.__file__)
+    external.CodeGuardPlugin = sys.modules[module_name].CodeGuardPlugin
+    monkeypatch.setitem(sys.modules, module_name, external)
+
+    result = _load(installed.location.parent)
+    assert not result.loaded
+    assert "entrypoint must resolve inside its approved directory" in result.errors[0].error
+
+
+def test_managed_plugin_uses_a_separate_import_root_with_assets(src, tmp_path):
+    (src / "settings.txt").write_text("approved asset", encoding="utf-8")
+    install_dir = tmp_path / "installed"
+    pkg = package.pack_directory(src, tmp_path / "plugin.ciarenplugin")
+    installed = install_ciarenplugin(pkg, install_dir=install_dir)
+    _approve()
+
+    result = _load(install_dir)
+    assert [plugin.metadata.id for plugin in result.loaded] == [PLUGIN_ID]
+    module_file = Path(sys.modules[MODULE].__file__).resolve()
+    assert not module_file.is_relative_to(installed.location.resolve())
+    assert str(installed.location) not in sys.path
+    assert module_file.with_name("settings.txt").read_text(encoding="utf-8") == "approved asset"
+
+
+def test_managed_plugin_reuses_unchanged_generation_and_keeps_previous_assets(src, tmp_path, monkeypatch):
+    monkeypatch.setattr(loader, "_MAX_PLUGIN_GENERATIONS", 2, raising=False)
+    (src / "settings.txt").write_text("first", encoding="utf-8")
+    installed = install_directory(src, install_dir=tmp_path / "installed")
+    _approve()
+    install_dir = installed.location.parent
+
+    assert [plugin.metadata.id for plugin in _load(install_dir).loaded] == [PLUGIN_ID]
+    original_module = Path(sys.modules[MODULE].__file__)
+    assert [plugin.metadata.id for plugin in _load(install_dir).loaded] == [PLUGIN_ID]
+    assert Path(sys.modules[MODULE].__file__) == original_module
+
+    asset = installed.location / "settings.txt"
+    asset.write_text("second", encoding="utf-8")
+    assert [plugin.metadata.id for plugin in _load(install_dir).loaded] == [PLUGIN_ID]
+    current_asset = Path(sys.modules[MODULE].__file__).with_name("settings.txt")
+    assert current_asset.read_text(encoding="utf-8") == "second"
+
+    asset.write_text("third", encoding="utf-8")
+    result = _load(install_dir)
+    assert not result.loaded
+    assert "restart Ciaren" in result.errors[0].error
+    assert original_module.with_name("settings.txt").read_text(encoding="utf-8") == "first"
+    assert current_asset.read_text(encoding="utf-8") == "second"
+
+
+def test_spawned_process_loads_its_own_approved_plugin_generation(src, tmp_path):
+    install_dir = tmp_path / "installed"
+    package_path = package.pack_directory(src, tmp_path / "plugin.ciarenplugin")
+    install_ciarenplugin(package_path, install_dir=install_dir)
+    _approve()
+    assert [plugin.metadata.id for plugin in _load(install_dir).loaded] == [PLUGIN_ID]
+
+    context = multiprocessing.get_context("spawn")
+    receive, send = context.Pipe(duplex=False)
+    with receive, send:
+        worker = context.Process(target=_load_in_spawned_process, args=(install_dir, send))
+        worker.start()
+        send.close()
+        try:
+            assert receive.poll(20), "spawned process did not return plugin diagnostics"
+            assert receive.recv() == ([PLUGIN_ID], [])
+        finally:
+            worker.join(5)
+            if worker.is_alive():
+                worker.terminate()
+                worker.join(5)
+        assert worker.exitcode == 0
+        worker.close()
+
+
+def test_loaded_generation_can_read_its_late_dependencies_after_source_is_removed(src, tmp_path):
+    (src / f"{MODULE}.py").unlink()
+    module_dir = src / MODULE
+    module_dir.mkdir()
+    (module_dir / "__init__.py").write_text(
+        _PLUGIN_SOURCE
+        + """\
+def read_deferred_resources():
+    from pathlib import Path
+
+    from .value import VALUE
+
+    return VALUE, Path(__file__).with_name("settings.txt").read_text(encoding="utf-8")
+""",
+        encoding="utf-8",
+    )
+    (module_dir / "value.py").write_text('VALUE = "approved helper"\n', encoding="utf-8")
+    (module_dir / "settings.txt").write_text("approved asset", encoding="utf-8")
+    installed = install_directory(src, install_dir=tmp_path / "installed")
+    _approve()
+    assert [plugin.metadata.id for plugin in _load(installed.location.parent).loaded] == [PLUGIN_ID]
+    read_deferred_resources: Callable[[], tuple[str, str]] = sys.modules[MODULE].read_deferred_resources
+
+    (installed.location / MODULE / "value.py").unlink()
+    (installed.location / MODULE / "settings.txt").unlink()
+
+    assert read_deferred_resources() == ("approved helper", "approved asset")
+
+
+def test_worker_keeps_approved_resources_across_pending_publication(src, tmp_path):
+    (src / f"{MODULE}.py").unlink()
+    module_dir = src / MODULE
+    module_dir.mkdir()
+    (module_dir / "__init__.py").write_text(_PLUGIN_SOURCE, encoding="utf-8")
+    (module_dir / "value.py").write_text("VALUE = 'approved'\n", encoding="utf-8")
+    (module_dir / "settings.txt").write_text("approved asset", encoding="utf-8")
+    install_dir = tmp_path / "installed"
+    install_directory(src, install_dir=install_dir)
+    _approve()
+    context = multiprocessing.get_context("spawn")
+    parent, child = context.Pipe()
+    with parent, child:
+        worker = context.Process(target=_load_in_spawned_process, args=(install_dir, child, True))
+        worker.start()
+        child.close()
+        try:
+            assert parent.poll(20)
+            assert parent.recv() == ([PLUGIN_ID], [])
+            (module_dir / "value.py").write_text("VALUE = 'pending'\n", encoding="utf-8")
+            (module_dir / "settings.txt").write_text("pending asset", encoding="utf-8")
+            (module_dir / "pending.py").write_text("VALUE = 'pending'\n", encoding="utf-8")
+            install_directory(src, install_dir=install_dir, force=True)
+            parent.send("continue")
+            assert parent.poll(20)
+            assert parent.recv() == ("approved", "approved asset", True)
+        finally:
+            worker.join(5)
+            if worker.is_alive():
+                worker.terminate()
+                worker.join(5)
+        assert worker.exitcode == 0
+        worker.close()
+
+
+def test_pinned_tree_rejects_linked_package_directory(src, tmp_path):
+    install_dir = tmp_path / "installed"
+    pkg = package.pack_directory(src, tmp_path / "first.ciarenplugin")
+    installed = install_ciarenplugin(pkg, install_dir=install_dir)
+    _approve()
+    external = tmp_path / "external"
+    external.mkdir()
+    (external / "__init__.py").write_text("marker = 'unverified'\n", encoding="utf-8")
+    (installed.location / "linked_package").symlink_to(external, target_is_directory=True)
+    result = _load(install_dir)
+    assert result.loaded == []
+    assert len(result.errors) == 1
+    assert "verif" in result.errors[0].error
 
 
 def test_install_pins_code_digest(src, tmp_path):

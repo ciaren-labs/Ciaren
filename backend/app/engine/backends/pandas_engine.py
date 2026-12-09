@@ -7,6 +7,8 @@ from typing import Any, Literal, cast
 import numpy as np
 import pandas as pd
 
+from app.engine.excel_io import write_pandas_excel
+
 from .base import DATE_UNIT_SECONDS, register_engine, rule_combine_all, rule_conditions
 
 
@@ -42,7 +44,7 @@ class PandasEngine:
         elif source_type == "tsv":
             df.to_csv(path, index=False, sep="\t")
         elif source_type == "excel":
-            df.to_excel(path, index=False)
+            write_pandas_excel(df, path)
         elif source_type == "parquet":
             df.to_parquet(path, index=False)
         elif source_type == "json":

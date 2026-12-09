@@ -74,8 +74,8 @@ All settings use the `CIAREN_` prefix.
 | `CIAREN_EXECUTION_MODE` | `thread` | Compute offload mode (`thread` \| `process`) **UI** |
 | `CIAREN_RUN_TIMEOUT_SECONDS` | `0` | Abandon a run after N seconds (`0` = no limit) **UI** |
 | `CIAREN_CORS_ORIGINS` | `["http://localhost:5173"]` | Allowed CORS origins (JSON list); also trusted by the CSRF origin guard |
-| `CIAREN_TRUSTED_HOSTS` | `[]` | Extra hostnames the CSRF origin guard trusts beyond localhost (see [Security](/security/local-first-trust-model)) |
-| `CIAREN_MAX_UPLOAD_SIZE_MB` | `100` | Maximum upload size in MB **UI** |
+| `CIAREN_TRUSTED_HOSTS` | `[]` | Extra exact hostnames for API `Host` and browser `Origin` checks when no API token is configured ([Security](/security/local-first-trust-model)) |
+| `CIAREN_MAX_UPLOAD_SIZE_MB` | `100` | Maximum API request body and uploaded file size in MiB **UI** |
 | `CIAREN_API_TOKEN` | — | Optional bearer token required for `/api/*` requests |
 | `CIAREN_WEBHOOK_SECRET` | — | Enables `POST /api/flows/{id}/trigger` with `X-Ciaren-Secret` |
 | `CIAREN_PYTHON_TRANSFORM_STRICT` | `false` | Enable stricter static checks for Python Transform scripts |
@@ -102,12 +102,15 @@ All settings use the `CIAREN_` prefix.
 | `CIAREN_ML_MAX_FEATURE_COLUMNS` | `500` | Maximum feature columns accepted for one training job **UI** |
 | `CIAREN_MARKETPLACE_INDEX` | bundled catalog | Local marketplace index JSON path for Explore catalog; set `none` to disable |
 | `CIAREN_MARKETPLACE_LICENSE_ISSUER_KEYS` | unset | Registers a `TokenLicenseProvider` per configured issuer key, for validating plugin license tokens at startup |
-| `CIAREN_REQUIRE_TRUSTED_PLUGINS` | `false` | Require trusted signatures for marketplace/UI installs |
+| `CIAREN_REQUIRE_TRUSTED_PLUGINS` | `false` | Require trusted signatures for API uploads and marketplace installs; clients cannot disable this policy |
 | `CIAREN_PLUGIN_PERMISSION_ENFORCEMENT` | `off` | Runtime enforcement of plugin permissions: `off` / `warn` (log ungranted actions) / `enforce` (block them). Not a sandbox — see [Plugin Security](/security/plugin-security#opt-in-runtime-enforcement) |
 
 Booleans accept `true`/`false`; lists (like `CORS_ORIGINS`) are JSON.
 Variables marked **UI** can also be edited at runtime from the Settings
 page; a saved override takes precedence over the variable until reset.
+
+Ciaren allows an extra 64 KiB in multipart request bodies for form fields and
+framing. Individual upload limits still apply to the file itself.
 
 ## Database
 
@@ -124,9 +127,14 @@ Ciaren uses **async SQLAlchemy**, so the URL must use an async driver.
 CIAREN_DATABASE_URL=postgresql+asyncpg://ciaren:secret@localhost:5432/ciaren
 ```
 
-The schema is **created automatically** on startup — there is no separate
-migration step. `ciaren check` verifies the driver is async and that the
-database is reachable.
+For a new database, the schema is **created automatically** on startup.
+`ciaren check` verifies the driver is async and that the database is reachable.
+Manage existing production schemas with `ciaren db upgrade`; startup's additive
+column updates do not install missing constraints. An existing database without
+migration history is adopted only when its tables, columns and constraints match
+the current models. If adoption is refused, back up the database and migrate it
+from its actual schema revision before retrying. Do not stamp an old schema as
+current: that skips the migrations it still needs.
 
 :::warning Async driver required
 A plain `sqlite://`, `postgresql://`, or `mysql://` URL will fail to connect.
@@ -287,7 +295,9 @@ server {
 ```
 
 Because the browser then talks to a single origin, you usually don't need to
-touch `CORS_ORIGINS` for this layout.
+touch `CIAREN_CORS_ORIGINS` for this layout. If the proxy handles access control
+and Ciaren runs without an API token, set `CIAREN_TRUSTED_HOSTS` to
+`["ciaren.example.com"]` to allow the incoming `Host` sent by this configuration.
 
 ::: warning Alpha software
 Ciaren is in early development and has not completed a formal independent

@@ -198,6 +198,33 @@ def test_cells_run_one_by_one_match_script(variant: str, tmp_path: Path) -> None
 
 
 @_VARIANTS
+def test_excel_notebook_cells_write_literal_data(variant: str, tmp_path: Path) -> None:
+    from openpyxl import load_workbook
+
+    source = tmp_path / "input.csv"
+    source.write_text('value\n"=1+1"\n"{=1+1}"\n', encoding="utf-8")
+    destination = tmp_path / "output.xlsx"
+    graph = _simple_graph()
+    graph["nodes"][1] = {"id": "out", "type": "excelOutput", "data": {"config": {"path": str(destination)}}}
+    code = (
+        CodeGenerator().generate(graph, {"d": str(source)})
+        if variant == "pandas"
+        else PolarsCodeGenerator().generate(graph, {"d": str(source)}, lazy=variant == "polars_lazy")
+    )
+    namespace: dict = {}
+    for index, cell in enumerate(_code_cells(script_to_notebook(code, flow_name="Literal output"))):
+        exec(compile(cell, f"<cell {index}>", "exec"), namespace)  # noqa: S102
+    workbook = load_workbook(destination, data_only=False)
+    try:
+        for row, expected in enumerate(["=1+1", "{=1+1}"], start=2):
+            cell = workbook.active.cell(row, 1)
+            assert cell.data_type == "s"
+            assert cell.value == expected
+    finally:
+        workbook.close()
+
+
+@_VARIANTS
 def test_notebook_cells_keep_every_script_line(variant: str, tmp_path: Path) -> None:
     """No source line (comments included) is lost; only separating blank lines go."""
     code, _ = _transform_flow_script(variant, tmp_path)

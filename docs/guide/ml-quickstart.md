@@ -49,6 +49,14 @@ server (`http://host:5000`), a SQLite store (`sqlite:///mlflow.db`), or another
 folder. Every training run and the **ML Models** page read the tracking URI from
 this connection, so changing it re-points MLflow everywhere — no restart needed.
 
+With `CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS=true`, MLflow tracking and registry
+destinations must use a local folder, a local SQLite store, or an HTTP(S)
+endpoint that passes the private-host check. Ciaren disables MLflow HTTP
+redirects in this mode. Use the final tracking server URL directly.
+This check covers configured tracking and registry endpoints. Artifact locations
+returned by those servers and MLflow workspace settings remain subject to the
+SDK and your deployment's network policy; this is not an egress firewall.
+
 :::tip Pointing Ciaren at an MLflow you already use
 Ciaren is **additive and non-destructive** toward a tracking store — it logs runs
 under an experiment named `ciaren` and **never deletes experiments or runs**, and

@@ -13,12 +13,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 import pandas as pd
 
 from app.connectors.base import ConnectorError
 from app.connectors.storage_base import FILE_FORMATS, StorageSpec
+from app.engine.excel_io import write_pandas_excel
 from app.engine.ingest import read_delimited
 
 
@@ -76,10 +78,9 @@ class LocalStorageConnector:
                 raise ConnectorError(f"Cannot create folder {root}: {exc}") from None
         if not root.is_dir():
             raise ConnectorError(f"{root} exists but is not a directory.")
-        probe = root / ".ciaren_probe"
         try:
-            probe.touch()
-            probe.unlink()
+            with NamedTemporaryFile(dir=root, prefix=".ciaren_probe_"):
+                pass
         except OSError as exc:
             raise ConnectorError(f"Folder {root} is not writable: {exc}") from None
 
@@ -130,7 +131,7 @@ class LocalStorageConnector:
             elif fmt == "tsv":
                 df.to_csv(full, index=False, sep="\t")
             elif fmt == "excel":
-                df.to_excel(full, index=False)
+                write_pandas_excel(df, full)
             elif fmt == "parquet":
                 df.to_parquet(full, index=False)
             elif fmt == "json":

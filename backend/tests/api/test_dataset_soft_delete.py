@@ -6,8 +6,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.models.dataset_version import DatasetVersion
 from app.db.models.run import FlowRun
@@ -94,6 +96,37 @@ async def test_purge_expired_sweeps_old_soft_deletes(client: AsyncClient, db_ses
     assert purged == 1
     assert not path.exists()
     assert (await client.get(f"/api/datasets/{ds['id']}")).status_code == 404
+
+
+@pytest.mark.parametrize("expired", [False, True], ids=["explicit", "retention"])
+async def test_uncommitted_purge_keeps_versions_and_files(
+    client: AsyncClient, db_session, monkeypatch, expired: bool
+) -> None:
+    ds = await _upload(client)
+    path = await _version_path(db_session, ds["id"])
+    contents = path.read_bytes()
+    if expired:
+        response = await client.delete(f"/api/datasets/{ds['id']}")
+        assert response.status_code == 204, response.text
+
+    async def fail_commit():
+        await db_session.flush()
+        raise SQLAlchemyError("test purge commit failure")
+
+    service = DatasetService(db_session)
+    with monkeypatch.context() as patch:
+        patch.setattr(db_session, "commit", fail_commit)
+        with pytest.raises(SQLAlchemyError, match="test purge commit failure"):
+            if expired:
+                future = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=3650)
+                await service.purge_expired(now=future)
+            else:
+                await service.delete(ds["id"], purge=True)
+    await db_session.rollback()
+
+    assert path.read_bytes() == contents
+    assert (await client.get(f"/api/datasets/{ds['id']}")).status_code == 200
+    assert await _version_path(db_session, ds["id"]) == path
 
 
 async def test_purge_expired_with_completed_run_sets_input_null(client: AsyncClient, db_session) -> None:

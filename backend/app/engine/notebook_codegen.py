@@ -22,6 +22,7 @@ from __future__ import annotations
 import ast
 import json
 import platform
+import string
 from typing import Any
 
 # Notebook format version (nbformat 4, nbformat_minor 5 — widely supported).
@@ -106,7 +107,10 @@ def script_to_notebook(
     cells: list[dict[str, Any]] = []
 
     if flow_name:
-        cells.append(_md_cell(f"# {flow_name}"))
+        # A flow name is plain text, including when a notebook renders it before
+        # any code cell runs. Escape CommonMark punctuation and keep one heading.
+        title = " ".join(flow_name.splitlines()).translate({ord(char): "\\" + char for char in string.punctuation})
+        cells.append(_md_cell(f"# {title}"))
 
     for cell_source in _split_into_cells(code):
         cells.append(_code_cell(cell_source))

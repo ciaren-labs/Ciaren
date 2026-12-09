@@ -51,6 +51,12 @@ they appear as three tabs (click **Export** in the toolbar):
  All three are standalone and readable — use whichever
 your downstream code prefers.
 
+Exported scripts and notebooks run with the permissions and dependency settings
+of the environment where you execute them. Ciaren's server-side path restrictions
+and connector policies are not carried into a standalone program. Review imported
+code and model locations before running it; model loaders use that environment's
+SDK configuration and can deserialize executable model artifacts.
+
 :::code-group
 
 ```python [pandas]
@@ -150,6 +156,11 @@ only between top-level statements, so a multi-line block such as a
 [Python transform](/transformations/python-transform) function stays in one cell
 and the notebook runs top to bottom. It opens in JupyterLab, classic Notebook,
 VS Code, and `nbconvert`.
+
+The title displays the flow name as literal text, with line breaks replaced by
+spaces. The export treats Markdown and HTML syntax in a name as literal title
+text. Review the code cells before running a notebook from an
+untrusted workflow author.
 
 Over the API, pass `?include_notebooks=true` to get the notebooks in the
 `notebook`, `notebook_polars`, and `notebook_polars_lazy` fields (see the

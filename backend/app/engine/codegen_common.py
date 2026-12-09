@@ -24,6 +24,42 @@ from app.engine.sql_codegen import engine_url_parts
 _SELF_ASSIGN = re.compile(r"^(\w+) = \1$")
 
 
+def excel_write_lines(frame: str, destination: str, *, polars: bool = False) -> list[str]:
+    """Standalone equivalent of excel_io's literal-string worksheet dispatch."""
+    prelude: list[str] = []
+    if polars:
+        prelude = [
+            f"_excel_path = _Path({destination!r})",
+            "_excel_path = (_excel_path if _excel_path.suffix else "
+            "_excel_path.with_suffix('.xlsx')).expanduser().resolve()",
+        ]
+        opening = "_excel = _Workbook(_excel_path, {'nan_inf_to_errors': True, 'default_date_format': 'yyyy-mm-dd;@'})"
+        worksheet = "_excel.add_worksheet()"
+        write = f"{frame}.write_excel(workbook=_excel, worksheet=_sheet)"
+    else:
+        opening = f"with pd.ExcelWriter({destination!r}, engine='xlsxwriter') as _excel:"
+        worksheet = "_excel.book.add_worksheet('Sheet1')"
+        write = f"{frame}.to_excel(_excel, index=False)"
+    indent = "" if polars else "    "
+    lines = [
+        *prelude,
+        opening,
+        f"{indent}_sheet = {worksheet}",
+        f"{indent}_sheet.add_write_handler(_str, lambda ws, row, col, value, fmt=None: "
+        "ws.write_string(row, col, value, fmt) if value else None)",
+        f"{indent}{write}",
+    ]
+    if polars:
+        lines.append("_excel.close()")
+    lines.append("del _sheet, _excel")
+    return lines
+
+
+def python_comment_text(text: str) -> str:
+    """Render descriptive text on one Python comment line."""
+    return " ".join(text.splitlines()).replace("\0", r"\x00")
+
+
 def strip_self_assign(code: str) -> str:
     """Drop no-op ``x = x`` lines from an emitted snippet.
 

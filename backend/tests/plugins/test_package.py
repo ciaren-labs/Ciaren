@@ -8,8 +8,9 @@ import zipfile
 
 import pytest
 
-from app.plugin_api import signing
+from app.plugin_api import ServiceRegistry, signing
 from app.plugins import package
+from app.plugins.loader import load_plugins
 
 _HAS_CRYPTO = signing.signing_available()
 
@@ -45,10 +46,250 @@ def test_pack_refuses_dir_without_manifest(tmp_path):
         package.pack_directory(tmp_path / "empty", tmp_path / "out.ciarenplugin")
 
 
+@pytest.mark.parametrize("member", ["ciaren-plugin.json", "ciaren-signature.json", "payload.dat"])
+def test_package_limits_apply_before_member_reads(plugin_src, tmp_path, monkeypatch, member):
+    pkg = tmp_path / "oversize.ciarenplugin"
+    with zipfile.ZipFile(pkg, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for source in plugin_src.iterdir():
+            if source.name != member:
+                archive.write(source, source.name)
+        archive.writestr(member, b"x" * 2048)
+    monkeypatch.setattr(package, "MAX_ENTRY_BYTES", 1024, raising=False)
+    original = zipfile.ZipFile.open
+    reads = []
+
+    def record_read(self, name, *args, **kwargs):
+        reads.append(name.filename if isinstance(name, zipfile.ZipInfo) else name)
+        return original(self, name, *args, **kwargs)
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", record_read)
+    with pytest.raises(package.PackageError):
+        package.verify_package(pkg)
+    assert reads == []
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ("a<b.txt",),
+        ('a"b.txt',),
+        ("a>b.txt",),
+        ("a|b.txt",),
+        ("a?b.txt",),
+        ("a*b.txt",),
+        ("a\x1fb.txt",),
+        ("nul .txt",),
+        ("COM¹.txt",),
+        ("LPT².txt",),
+        ("CONIN$.txt",),
+        ("CONOUT$.txt",),
+        ("images/café.txt", "images/cafe\u0301.txt"),
+        ("Images/a.txt", "images/b.txt"),
+        ("café/a.txt", "cafe\u0301/b.txt"),
+    ],
+)
+def test_manifest_read_rejects_nonportable_archive_names(plugin_src, tmp_path, names):
+    pkg = package.pack_directory(plugin_src, tmp_path / "nonportable.ciarenplugin")
+    with zipfile.ZipFile(pkg, "a") as archive:
+        for name in names:
+            archive.writestr(name, b"example")
+
+    with pytest.raises(package.PackageError, match="path in package"):
+        package.read_manifest(pkg)
+
+
+def test_manifest_read_rejects_backslash_normalized_by_zipfile(plugin_src, tmp_path, monkeypatch):
+    pkg = package.pack_directory(plugin_src, tmp_path / "backslash.ciarenplugin")
+    info = zipfile.ZipInfo("images/sample.txt")
+    info.filename = "images\\sample.txt"  # Write the raw name even on Windows.
+    with zipfile.ZipFile(pkg, "a") as archive:
+        archive.writestr(info, b"example")
+
+    original_init = zipfile.ZipInfo.__init__
+
+    def windows_init(self, filename, *args):
+        original_init(self, filename, *args)
+        self.filename = self.filename.replace("\\", "/")
+
+    monkeypatch.setattr(zipfile.ZipInfo, "__init__", windows_init)
+    with pytest.raises(package.PackageError, match="unsafe path in package"):
+        package.read_manifest(pkg)
+
+
+@pytest.mark.parametrize("compression", [zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA])
+def test_manifest_read_rejects_unsupported_compression(plugin_src, tmp_path, compression):
+    pkg = package.pack_directory(plugin_src, tmp_path / "compression.ciarenplugin")
+    with zipfile.ZipFile(pkg, "a") as archive:
+        archive.writestr("payload.dat", b"example", compress_type=compression)
+
+    with pytest.raises(package.PackageError, match="compression"):
+        package.read_manifest(pkg)
+
+
+@pytest.mark.parametrize("declared_entries", [1, 2])
+def test_package_counts_central_entries_before_opening_zip(plugin_src, tmp_path, monkeypatch, declared_entries):
+    pkg = package.pack_directory(plugin_src, tmp_path / "count.ciarenplugin")
+    data = bytearray(pkg.read_bytes())
+    data[-14:-12] = data[-12:-10] = declared_entries.to_bytes(2, "little")
+    pkg.write_bytes(data)
+    monkeypatch.setattr(package, "MAX_ENTRIES", 1)
+
+    def unexpected_constructor(*args, **kwargs):
+        pytest.fail("entry counts must be checked before opening the ZIP")
+
+    monkeypatch.setattr(package, "ZipFile", unexpected_constructor)
+    with pytest.raises(package.PackageError, match="too many entries"):
+        package.read_manifest(pkg)
+
+
+def test_package_limits_central_directory_bytes_before_opening_zip(plugin_src, tmp_path, monkeypatch):
+    pkg = package.pack_directory(plugin_src, tmp_path / "directory-size.ciarenplugin")
+    monkeypatch.setattr(package, "MAX_CENTRAL_DIRECTORY_BYTES", 100, raising=False)
+
+    def unexpected_constructor(*args, **kwargs):
+        pytest.fail("central directory byte count must be checked before opening the ZIP")
+
+    monkeypatch.setattr(package, "ZipFile", unexpected_constructor)
+    with pytest.raises(package.PackageError, match="central directory is too large"):
+        package.read_manifest(pkg)
+
+
+@pytest.mark.parametrize("layout", ["zip64", "split"])
+def test_manifest_read_rejects_unsupported_archive_layout(plugin_src, tmp_path, monkeypatch, layout):
+    if layout == "zip64":
+        monkeypatch.setattr(zipfile, "ZIP64_LIMIT", 64)
+    pkg = package.pack_directory(plugin_src, tmp_path / "layout.ciarenplugin")
+    if layout == "split":
+        data = bytearray(pkg.read_bytes())
+        data[-18:-16] = b"\x01\x00"  # EOCD disk number.
+        pkg.write_bytes(data)
+
+    with pytest.raises(package.PackageError, match="ZIP64|split plugin archive"):
+        package.read_manifest(pkg)
+
+
+def test_digest_accepts_archive_comment_and_explicit_directory(plugin_src, tmp_path):
+    pkg = package.pack_directory(plugin_src, tmp_path / "comment.ciarenplugin")
+    with zipfile.ZipFile(pkg, "a") as archive:
+        archive.writestr("assets/info.txt", b"example")
+    digest = package.compute_package_digest(pkg)
+    with zipfile.ZipFile(pkg, "a") as archive:
+        archive.comment = b"example archive comment"
+        archive.mkdir("assets/")
+    assert package.compute_package_digest(pkg) == digest
+
+
+@pytest.mark.parametrize("member", [package.MANIFEST_FILENAME, package.SIGNATURE_FILENAME])
+def test_metadata_size_is_checked_before_reading_members(plugin_src, tmp_path, monkeypatch, member):
+    pkg = package.pack_directory(plugin_src, tmp_path / "metadata.ciarenplugin")
+    _add_entry(pkg, member, b" " * 2048 + b"{}")
+    monkeypatch.setattr(package, "MAX_METADATA_BYTES", 1024, raising=False)
+
+    def unexpected_read(*args, **kwargs):
+        pytest.fail("metadata size must be checked before reading any members")
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", unexpected_read)
+    with pytest.raises(package.PackageError, match=f"{member}.*too large"):
+        package.verify_package(pkg, trusted_keys={})
+
+
+@pytest.mark.parametrize(
+    ("reader", "member"),
+    [
+        (package.read_manifest, package.MANIFEST_FILENAME),
+        (package.read_signature, package.SIGNATURE_FILENAME),
+        (package.verify_package, package.SIGNATURE_FILENAME),
+    ],
+)
+def test_package_metadata_reads_are_bounded(plugin_src, tmp_path, monkeypatch, reader, member):
+    pkg = package.pack_directory(plugin_src, tmp_path / "bounded-metadata.ciarenplugin")
+    digest = package.compute_package_digest(pkg)
+    _add_entry(pkg, package.SIGNATURE_FILENAME, json.dumps({"digest": digest, "signature": "00"}))
+    monkeypatch.setattr(package, "MAX_METADATA_BYTES", 1024)
+    original = zipfile.ZipExtFile.read
+    reads = []
+
+    def record_read(self, size=-1):
+        if self.name == member:
+            reads.append(size)
+        return original(self, size)
+
+    monkeypatch.setattr(zipfile.ZipExtFile, "read", record_read)
+    if reader is package.verify_package:
+        reader(pkg, trusted_keys={})
+    else:
+        reader(pkg)
+    assert reads
+    assert all(0 < size <= 1025 for size in reads)
+
+
+def test_bad_member_crc_is_a_package_error(plugin_src, tmp_path):
+    pkg = tmp_path / "bad-crc.ciarenplugin"
+    with zipfile.ZipFile(pkg, "w") as archive:
+        for source in plugin_src.iterdir():
+            archive.write(source, source.name)
+    pkg.write_bytes(pkg.read_bytes().replace(b"# plugin module", b"# plugin Module"))
+
+    with pytest.raises(package.PackageError, match="CRC"):
+        package.verify_package(pkg, trusted_keys={})
+
+
+@pytest.mark.parametrize(
+    ("reader", "member", "data"),
+    [
+        (package.read_manifest, package.MANIFEST_FILENAME, b"\xff"),
+        (package.read_manifest, package.MANIFEST_FILENAME, b"{}"),
+        (package.read_signature, package.SIGNATURE_FILENAME, b"\xff"),
+    ],
+)
+def test_invalid_metadata_is_a_package_error(plugin_src, tmp_path, reader, member, data):
+    pkg = package.pack_directory(plugin_src, tmp_path / "bad-metadata.ciarenplugin")
+    _add_entry(pkg, member, data)
+
+    with pytest.raises(package.PackageError, match=member):
+        reader(pkg)
+
+
 def test_digest_is_deterministic(plugin_src, tmp_path):
     a = package.pack_directory(plugin_src, tmp_path / "a.ciarenplugin")
     b = package.pack_directory(plugin_src, tmp_path / "b.ciarenplugin")
     assert package.compute_package_digest(a) == package.compute_package_digest(b)
+
+
+@pytest.mark.parametrize(
+    ("limit", "value", "message"),
+    [
+        ("MAX_ENTRY_BYTES", 16, "file is too large"),
+        ("MAX_ENTRIES", 1, "too many entries"),
+        ("MAX_TOTAL_BYTES", 150, "maximum uncompressed size"),
+        ("MAX_METADATA_BYTES", 16, "file is too large"),
+    ],
+)
+def test_installed_tree_digest_has_size_and_count_limits(plugin_src, monkeypatch, limit, value, message):
+    # Make both files smaller than the aggregate cap but larger together.
+    (plugin_src / "pkg_plugin.py").write_bytes(b"#" * 100)
+    monkeypatch.setattr(package, limit, value)
+
+    with pytest.raises(OSError, match=message):
+        package.compute_directory_digest(plugin_src)
+
+
+def test_installed_manifest_digest_has_size_limit(plugin_src, monkeypatch):
+    monkeypatch.setattr(package, "MAX_METADATA_BYTES", 16)
+
+    with pytest.raises(OSError, match="manifest is too large"):
+        package.compute_manifest_digest(plugin_src / package.MANIFEST_FILENAME)
+
+
+def test_loader_rejects_large_manifest_before_parsing(plugin_src, monkeypatch):
+    manifest = plugin_src / package.MANIFEST_FILENAME
+    manifest.write_bytes(b"!" * 129)
+    monkeypatch.setattr(package, "MAX_METADATA_BYTES", 128)
+
+    result = load_plugins(ServiceRegistry(), plugin_dirs=[plugin_src.parent], include_entry_points=False)
+
+    assert len(result.errors) == 1
+    assert "manifest is too large" in result.errors[0].error
 
 
 def test_verify_unsigned_package(plugin_src, tmp_path):

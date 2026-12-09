@@ -69,8 +69,42 @@ def _inspect_state(url: str) -> tuple[bool, bool]:
             async with engine.connect() as conn:
 
                 def check(sync_conn: Connection) -> tuple[bool, bool]:
-                    names = set(inspect(sync_conn).get_table_names())
-                    return ("alembic_version" in names, bool(app_tables & names))
+                    inspector = inspect(sync_conn)
+                    names = set(inspector.get_table_names())
+                    has_version = "alembic_version" in names
+                    has_tables = bool(app_tables & names)
+                    if has_tables and not has_version:
+                        from alembic.autogenerate import compare_metadata
+                        from alembic.migration import MigrationContext
+
+                        from app.core.database import Base
+
+                        context = MigrationContext.configure(
+                            sync_conn,
+                            opts={
+                                "include_name": lambda name, kind, parent_names: kind != "table" or name in app_tables
+                            },
+                        )
+                        # Nonunique lookup indexes do not change schema integrity;
+                        # older migrations may omit one present in model metadata.
+                        differences = [
+                            diff
+                            for diff in compare_metadata(context, Base.metadata)
+                            if not (diff[0] in ("add_index", "remove_index") and not diff[1].unique)
+                        ]
+                        # Alembic autogenerate does not compare primary keys.
+                        primary_keys_match = all(
+                            inspector.get_pk_constraint(table.name)["constrained_columns"]
+                            == [column.name for column in table.primary_key.columns]
+                            for table in Base.metadata.sorted_tables
+                            if table.name in names
+                        )
+                        if differences or not primary_keys_match:
+                            raise ValueError(
+                                "Existing schema differs from the current models; cannot adopt it automatically. "
+                                "Back up the database and migrate it from its actual revision before retrying."
+                            )
+                    return has_version, has_tables
 
                 return await conn.run_sync(check)
         finally:
@@ -83,11 +117,11 @@ def upgrade(revision: str = "head") -> bool:
     """Apply migrations up to ``revision``. Safe to re-run.
 
     If the database already has the application tables but no ``alembic_version``
-    row, it was bootstrapped by the startup ``create_all`` path before migrations
-    were managed. We *adopt* it by stamping the current head instead of letting
-    Alembic try to re-create tables that already exist. ``create_all`` always
-    builds the latest schema on startup, so stamping head matches what is on
-    disk. Returns ``True`` when an existing schema was adopted this way.
+    row, adopt it only if its reflected schema matches the current models,
+    including constraints. ``create_all`` does not update existing tables, and
+    startup's additive column DDL does not install constraints. A historical
+    schema therefore needs migration from its known revision, not a head stamp.
+    Returns ``True`` when a matching existing schema was adopted.
     """
     from alembic import command
 

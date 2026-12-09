@@ -16,14 +16,19 @@ contributions on failure).
 
 from __future__ import annotations
 
+import hashlib
 import importlib
-import json
+import importlib.util
 import logging
 import os
+import shutil
+import stat
 import sys
+import tempfile
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from importlib.metadata import EntryPoint, entry_points
+from multiprocessing.util import Finalize
 from pathlib import Path
 from typing import Any
 
@@ -33,16 +38,26 @@ from app.plugin_api import (
     Plugin,
     PluginManifest,
     ServiceRegistry,
-    validate_manifest,
 )
 from app.plugin_api.specs import PluginMetadata
-from app.plugins.state import PluginStateStore
+from app.plugins.package import read_installed_manifest
+from app.plugins.state import PluginStateStore, plugin_state_lock
 from app.version import ciaren_version
 
 logger = logging.getLogger("app.plugins.loader")
 
 ENTRY_POINT_GROUP = "ciaren.plugins"
 MANIFEST_FILENAME = "ciaren-plugin.json"
+# Retired roots can still be referenced by running code. Keep them until this
+# process exits, and bound the number retained per managed installation.
+_MAX_PLUGIN_GENERATIONS = 9
+_generations: dict[Path, dict[bytes, Path]] = {}
+_active_import_roots: dict[Path, Path] = {}
+_import_owner = os.getpid()
+
+
+class _PluginImportPath(str):
+    """Mark host-added paths so a spawned process can discard inherited ones."""
 
 
 class IncompatiblePluginError(RuntimeError):
@@ -144,6 +159,158 @@ def load_entrypoint(spec: str) -> Plugin:
     return _instantiate(getattr(module, attr))
 
 
+def _load_local_entrypoint(manifest: PluginManifest, plugin_dir: Path, root: Path) -> Plugin:
+    if not manifest.entrypoint:
+        raise ValueError(f"plugin {manifest.id!r} manifest has no entrypoint")
+    module_path, _, attr = manifest.entrypoint.partition(":")
+    if not module_path or not attr:
+        raise ValueError(f"entrypoint must be 'module.path:Attribute', got {manifest.entrypoint!r}")
+
+    # Preserve ordinary Python import precedence and disallow collisions at each
+    # component, including cached children and packages that extend __path__.
+    if str(root) not in sys.path:
+        sys.path.append(_PluginImportPath(str(root)))
+    _active_import_roots[plugin_dir.absolute()] = root
+    name = ""
+    for part in module_path.split("."):
+        name = f"{name}.{part}" if name else part
+        spec = importlib.util.find_spec(name)
+        cached = sys.modules.get(name)
+        actual = vars(cached).get("__file__") if cached is not None else None
+        if (
+            spec is None
+            or spec.origin is None
+            or not Path(spec.origin).resolve().is_relative_to(root)
+            or (cached is not None and (not actual or not Path(actual).resolve().is_relative_to(root)))
+        ):
+            raise ImportError(f"plugin {manifest.id!r} entrypoint must resolve inside its approved directory")
+        module = importlib.import_module(name)
+    return _instantiate(getattr(module, attr))
+
+
+def withdraw_plugin_imports(plugin_dir: Path) -> None:
+    """Withdraw host-managed import roots and cached packages before re-gating.
+
+    This does not revoke arbitrary authority from already-running Python. It
+    prevents ordinary future imports from discovering a pending replacement.
+    """
+    roots = [os.path.normcase(os.path.abspath(plugin_dir))]
+    active = _active_import_roots.pop(plugin_dir.absolute(), None)
+    if active is not None:
+        roots.append(os.path.normcase(str(active)))
+
+    def belongs(value: object) -> bool:
+        if not isinstance(value, str) or not value:
+            return False
+        path = os.path.normcase(os.path.abspath(value))
+        return any(path == root or path.startswith(root + os.sep) for root in roots)
+
+    sys.path[:] = [entry for entry in sys.path if not belongs(entry)]
+    for name, module in list(sys.modules.items()):
+        if module is None:
+            continue
+        attributes = vars(module)
+        if belongs(attributes.get("__file__")) or any(belongs(path) for path in attributes.get("__path__", ())):
+            sys.modules.pop(name, None)
+    importlib.invalidate_caches()
+
+
+def _copy_generation(source: Path, destination: Path) -> bytes:
+    """Copy a bounded, link-free tree and fingerprint the copied bytes."""
+    from app.plugins.package import MAX_ENTRIES, MAX_ENTRY_BYTES, MAX_TOTAL_BYTES
+
+    def fail_walk(error: OSError) -> None:
+        raise error
+
+    if source.is_symlink() or source.is_junction():
+        raise TamperError(f"plugin root is a filesystem link: {source}")
+    digest = hashlib.sha256()
+    count = 0
+    total = 0
+    for directory, dirs, files in os.walk(source, onerror=fail_walk):
+        dirs[:] = sorted(name for name in dirs if name != "__pycache__")
+        for name in dirs + sorted(files):
+            path = Path(directory) / name
+            relative = path.relative_to(source)
+            target = destination / relative
+            if path.is_symlink() or path.is_junction():
+                raise TamperError(f"plugin generation contains a filesystem link: {path}")
+            count += 1
+            if count > MAX_ENTRIES:
+                raise TamperError("plugin generation contains too many entries")
+            mode = path.stat().st_mode
+            encoded = relative.as_posix().encode()
+            digest.update(len(encoded).to_bytes(4, "big") + encoded)
+            if stat.S_ISDIR(mode):
+                digest.update(b"D")
+                target.mkdir()
+                continue
+            if not stat.S_ISREG(mode):
+                raise TamperError(f"plugin generation contains a non-regular file: {path}")
+
+            file_digest = hashlib.sha256()
+            size = 0
+            with path.open("rb") as original, target.open("xb") as copied:
+                while chunk := original.read(1024 * 1024):
+                    size += len(chunk)
+                    total += len(chunk)
+                    if size > MAX_ENTRY_BYTES or total > MAX_TOTAL_BYTES:
+                        raise TamperError("plugin generation exceeds the maximum package size")
+                    copied.write(chunk)
+                    file_digest.update(chunk)
+            # Keep executable bits and ensure the owning process can remove the
+            # private copy on Windows even if its original file was read-only.
+            permissions = stat.S_IMODE(mode) & 0o777 | stat.S_IWUSR
+            digest.update(b"F" + permissions.to_bytes(2, "big") + file_digest.digest())
+            target.chmod(permissions)
+    return digest.digest()
+
+
+def _generation_root(path: Path, manifest: PluginManifest, state: PluginStateStore) -> Path:
+    """Keep managed imports independent of future installation publication."""
+    from app.plugins.package import compute_directory_digest, compute_manifest_digest
+
+    recorded = state.recorded_code_digest(manifest.id)
+    if not recorded and not state.signature(manifest.id):
+        return path.resolve()  # Direct development directories remain editable.
+
+    generations = _generations.setdefault(path.absolute(), {})
+    root = Path(tempfile.mkdtemp(prefix="ciaren-plugin-")).resolve()
+    retained = False
+    try:
+        fingerprint = _copy_generation(path, root)
+        recorded_manifest = state.recorded_manifest_digest(manifest.id)
+        if recorded_manifest and compute_manifest_digest(root / MANIFEST_FILENAME) != recorded_manifest:
+            raise TamperError(f"plugin {manifest.id!r} generation does not match its approved manifest digest")
+        copied_manifest = read_installed_manifest(root / MANIFEST_FILENAME)
+        if copied_manifest != manifest:
+            raise TamperError(f"plugin {manifest.id!r} manifest changed while loading the generation")
+        existing = generations.get(fingerprint)
+        if existing is not None:
+            root_to_load = existing
+        else:
+            if len(generations) >= _MAX_PLUGIN_GENERATIONS:
+                raise RuntimeError(f"restart Ciaren to load another generation of plugin {manifest.id!r}")
+            root_to_load = root
+        expected = recorded
+        if existing is not None and not expected:
+            expected = compute_directory_digest(root)
+        if expected and compute_directory_digest(root_to_load) != expected:
+            raise TamperError(f"plugin {manifest.id!r} generation does not match its approved code digest")
+        if _clear_pycache(root_to_load) or _find_bytecode_cache(root_to_load) is not None:
+            raise TamperError(f"plugin {manifest.id!r} generation bytecode cache could not be cleared")
+        if existing is None:
+            # Finalize handles both normal process exit and multiprocessing
+            # worker exit. A forked worker never finalizes the parent's roots.
+            Finalize(None, shutil.rmtree, (root,), exitpriority=0)
+            generations[fingerprint] = root
+            retained = True
+        return root_to_load
+    finally:
+        if not retained:
+            shutil.rmtree(root)
+
+
 # -- candidate discovery ------------------------------------------------------
 
 
@@ -171,23 +338,12 @@ def _raiser(exc: Exception) -> Callable[[], Plugin]:
 def _local_candidate(plugin_dir: Path, manifest_path: Path) -> PluginCandidate:
     source = f"dir:{plugin_dir.name}"
     try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest = validate_manifest(data)
+        manifest = read_installed_manifest(manifest_path)
     except Exception as exc:  # noqa: BLE001 — surfaced as a load error in diagnostics
         return PluginCandidate(source=source, load=_raiser(exc), manifest=None)
 
-    def load(plugin_dir: Path = plugin_dir, manifest: PluginManifest = manifest) -> Plugin:
-        # The plugin's package lives directly inside its own directory, so put
-        # that directory on sys.path to make the entry-point module importable.
-        # *Append* (never insert at 0): a plugin dir must not take import priority
-        # over the stdlib or the Ciaren app, or a plugin shipping e.g. its own
-        # ``json.py``/``os.py`` would shadow those modules process-wide — for the
-        # core and every other plugin, not just itself.
-        if str(plugin_dir) not in sys.path:
-            sys.path.append(str(plugin_dir))
-        if not manifest.entrypoint:
-            raise ValueError(f"plugin {manifest.id!r} manifest has no entrypoint")
-        return load_entrypoint(manifest.entrypoint)
+    def load() -> Plugin:
+        return _load_local_entrypoint(manifest, plugin_dir, plugin_dir.resolve())
 
     return PluginCandidate(source=source, load=load, manifest=manifest, path=plugin_dir)
 
@@ -462,7 +618,11 @@ def _process(
             result.gated.append(gated)
             logger.info("Plugin %s from %s gated (%s)", gated.plugin_id, candidate.source, gated.reason)
             return
-        plugin = candidate.load()
+        if candidate.path is not None and manifest is not None and state is not None:
+            root = _generation_root(candidate.path, manifest, state)
+            plugin = _load_local_entrypoint(manifest, candidate.path, root)
+        else:
+            plugin = candidate.load()
         # Identity pin: every gate above (enable, permissions, license, tamper)
         # keyed on the *manifest* id, and registration attributes the plugin's
         # contributions to its *metadata* id — the two must be the same plugin,
@@ -478,6 +638,8 @@ def _process(
         result.loaded.append(LoadedPlugin(source=candidate.source, metadata=meta, manifest=manifest))
         logger.info("Loaded plugin %s from %s", meta.id, candidate.source)
     except Exception as exc:  # noqa: BLE001 — one plugin must not break the rest
+        if candidate.path is not None:
+            withdraw_plugin_imports(candidate.path)
         result.errors.append(PluginError(source=candidate.source, error=str(exc)))
         logger.warning("Failed to load plugin from %s: %s", candidate.source, exc, exc_info=True)
 
@@ -503,22 +665,39 @@ def load_plugins(
     versions a plugin's manifest is checked against (default: the running values);
     tests use them to simulate an older/newer host.
     """
-    version = ciaren_version_str or ciaren_version()
-    api_version = api_version_str or PLUGIN_API_VERSION
-    candidates: list[PluginCandidate] = []
-    if include_entry_points:
-        candidates += _entry_point_candidates()
-    if plugin_dirs is not None:
-        candidates += _local_dir_candidates(plugin_dirs)
-    if extra is not None:
-        candidates += list(extra)
+    global _import_owner
+    with plugin_state_lock(state.path if state is not None else None):
+        if state is not None:
+            state.assert_current()
+        version = ciaren_version_str or ciaren_version()
+        api_version = api_version_str or PLUGIN_API_VERSION
+        candidates: list[PluginCandidate] = []
+        if include_entry_points:
+            candidates += _entry_point_candidates()
+        if plugin_dirs is not None:
+            candidates += _local_dir_candidates(plugin_dirs)
+        if extra is not None:
+            candidates += list(extra)
 
-    result = LoadResult()
-    for candidate in candidates:
-        _process(registry, candidate, version, api_version, result, state)
-    if state is not None:
-        state.save()
-    return result
+        result = LoadResult()
+        # Revoke all old directory visibility before loading any candidate. A gated
+        # candidate must not supply dependencies to an earlier approved candidate.
+        for previous_root in tuple(_active_import_roots):
+            withdraw_plugin_imports(previous_root)
+        # Spawn inherits the parent's sys.path. Fork also inherits the cache
+        # references, whose files can be removed when the parent exits.
+        sys.path[:] = [entry for entry in sys.path if not isinstance(entry, _PluginImportPath)]
+        if _import_owner != os.getpid():
+            _generations.clear()
+            _import_owner = os.getpid()
+        for candidate in candidates:
+            if candidate.path is not None:
+                withdraw_plugin_imports(candidate.path)
+        for candidate in candidates:
+            _process(registry, candidate, version, api_version, result, state)
+        if state is not None:
+            state.save()
+        return result
 
 
 def default_plugin_dirs() -> list[str]:

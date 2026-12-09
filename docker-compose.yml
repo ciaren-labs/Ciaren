@@ -24,7 +24,7 @@ services:
         EXTRAS: ${EXTRAS:-}
     image: ciaren:latest
     ports:
-      - "${CIAREN_PORT:-8055}:8055"
+      - "127.0.0.1:${CIAREN_PORT:-8055}:8055"
     volumes:
       - ciaren-data:/data
     environment:

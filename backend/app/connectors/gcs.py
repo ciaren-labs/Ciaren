@@ -43,8 +43,11 @@ def _client(spec: StorageSpec) -> Any:
                 credentials_path,
                 scopes=["https://www.googleapis.com/auth/cloud-platform"],
             )
-        except Exception as exc:
-            raise ConnectorError(f"Failed to load GCS service-account key from {credentials_path!r}: {exc}") from None
+        except Exception:
+            # Both the path and the SDK error may contain the resolved secret.
+            raise ConnectorError(
+                "Failed to load GCS service-account key: check the configured credential file."
+            ) from None
         return gcs.Client(credentials=creds, project=project)
 
     # Fall back to Application Default Credentials (no explicit key file).

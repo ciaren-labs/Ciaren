@@ -243,6 +243,48 @@ def test_reduce_export_caps_n_components_like_execute():
     assert exec_pc == export_pc == ["pc_1", "pc_2"]
 
 
+@pytest.mark.parametrize("dialect", ["pandas", "polars", "polars-lazy"])
+@pytest.mark.parametrize("parameterized", [False, True])
+@pytest.mark.parametrize("prefix", ["{_prefix_probe.append(1)}", "quoted'\"\\\nlabel"])
+def test_reduce_export_prefix_is_literal(tmp_path, monkeypatch, dialect, parameterized, prefix):
+    from app.engine import registry
+    from app.engine.codegen import CodeGenerator
+    from app.engine.codegen_params import parameter_block_lines, substitute_for_codegen
+    from app.engine.polars_codegen import PolarsCodeGenerator
+
+    # PCA only needs sklearn; the optional MLflow distribution may be absent.
+    monkeypatch.setitem(registry._REGISTRY, "reduceDimensions", ReduceDimensionsTransformation())
+    source, output = tmp_path / "input.csv", tmp_path / "output.csv"
+    pdf = pd.DataFrame({"a": [1.0, 2, 3], "b": [4.0, 1, 2]})
+    pdf.to_csv(source, index=False)
+    config = {"prefix": prefix, "n_components": 1, "seed": 0}
+    graph = {
+        "nodes": [
+            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "ds"}}},
+            {"id": "pca", "type": "reduceDimensions", "data": {"config": config}},
+            {"id": "out", "type": "csvOutput", "data": {"config": {"path": str(output)}}},
+        ],
+        "edges": [{"source": "in", "target": "pca"}, {"source": "pca", "target": "out"}],
+    }
+    if parameterized:
+        graph["parameters"] = [{"name": "prefix", "type": "string", "default": prefix}]
+        graph["nodes"][1]["data"]["config"] = {**config, "prefix": "{{ prefix }}"}
+    parameters = parameter_block_lines(graph)
+    graph = substitute_for_codegen(graph)
+    if dialect == "pandas":
+        code = CodeGenerator().generate(graph, {"ds": str(source)}, parameter_lines=parameters)
+    else:
+        code = PolarsCodeGenerator().generate(
+            graph, {"ds": str(source)}, lazy=dialect == "polars-lazy", parameter_lines=parameters
+        )
+    namespace = {"_prefix_probe": []}
+    exec(code, namespace)  # noqa: S102
+    assert namespace["_prefix_probe"] == []
+    engine, frame = _frame("polars" if dialect.startswith("polars") else "pandas", pdf)
+    expected = _run(ReduceDimensionsTransformation(), engine, frame, config)
+    pd.testing.assert_frame_equal(pd.read_csv(output), expected)
+
+
 def test_reduce_export_caps_n_components_to_row_count():
     # Fewer rows than requested components: PCA is bounded by min(n_features, n_rows).
     # 3 rows, 4 numeric columns, n_components=5 -> both execute and export cap to 3.

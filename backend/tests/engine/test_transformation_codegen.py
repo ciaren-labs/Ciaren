@@ -324,6 +324,27 @@ def test_codegen_branches_compile(node_type: str, config: dict) -> None:
     compile(pl_code, "<polars>", "exec")
 
 
+@pytest.mark.parametrize("separator", ["\n", "\r", "\0"])
+def test_ml_evaluate_omitted_metric_remains_comment_text(separator: str) -> None:
+    import ast
+
+    from app.engine.transformations.ml.evaluate import MLEvaluateTransformation
+
+    node = MLEvaluateTransformation()
+    input_vars, output_vars = _vars(node.type)
+    config = {
+        "task_type": "classification",
+        "target_column": "actual",
+        "prediction_column": "predicted",
+        "metrics": ["accuracy", f"metric one{separator}metric_marker = 999 #"],
+    }
+    code = node.to_python_code(input_vars, output_vars, config)
+    tree = ast.parse(code)
+    assert not any(isinstance(node, ast.Name) and node.id == "metric_marker" for node in ast.walk(tree))
+    assert "metric one" in code and "metric_marker" in code
+    assert "omitted from this export" in code
+
+
 @pytest.mark.parametrize("group_by", [["region"], ["region", "category"]])
 def test_polars_groupby_export_preserves_runtime_group_order(group_by: list[str]) -> None:
     import polars as pl

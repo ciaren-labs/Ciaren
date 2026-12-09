@@ -33,6 +33,7 @@ from app.db.models.dataset_version import DatasetVersion
 from app.db.models.flow import DISABLED_MANUAL, Flow
 from app.db.models.run import FlowRun
 from app.engine.backends import get_engine
+from app.engine.excel_io import write_pandas_excel
 from app.engine.ingest import (
     ParseOptionsError,
     detect_csv_options,
@@ -48,7 +49,11 @@ logger = logging.getLogger("ciaren.datasets")
 
 # Runs that may still read a dataset's files. "pending" covers the brief window
 # between a FlowRun row being created and dataset paths actually being resolved.
-_LIVE_RUN_STATUSES = ("pending", "running")
+LIVE_RUN_STATUSES = ("pending", "running")
+
+# The server runs in one process. Serialize publishing a run's input references
+# with dataset purge and flow deletion, without holding the lock during execution.
+run_start_lock = asyncio.Lock()
 
 _ALLOWED_EXTENSIONS: dict[str, str] = {
     ".csv": "csv",
@@ -326,22 +331,28 @@ class DatasetService:
 
         Refuses (409) if a Production-aliased registered model was trained on this
         dataset, or a run is currently reading it, unless ``force=True``."""
-        result = await self.db.execute(
-            select(Dataset).options(selectinload(Dataset.versions)).where(Dataset.id == dataset_id)
-        )
-        dataset = result.scalar_one_or_none()
-        if dataset is None:
-            raise NotFoundError("Dataset", dataset_id)
+        if purge:
+            if not force:
+                await self._get_or_raise(dataset_id)
+                await self._guard_production_dependency(dataset_id)
+                # Start the purge with a fresh transaction so the guard can see
+                # runs committed during the registry lookup on snapshot DBs.
+                await self.db.rollback()
+            async with run_start_lock:
+                dataset = await self._get_or_raise(dataset_id, load_versions=True)
+                if not force:
+                    await self._guard_active_run_dependency(dataset_id)
+                paths = self._version_files(dataset)
+                await self.db.delete(dataset)
+                await self.db.commit()
+            self._remove_version_files(paths)
+            return
+
+        dataset = await self._get_or_raise(dataset_id)
         if not force:
             await self._guard_production_dependency(dataset_id)
-            if purge:
-                await self._guard_active_run_dependency(dataset_id)
-        if purge:
-            self._remove_version_files(dataset)
-            await self.db.delete(dataset)
-        else:
-            dataset.is_disabled = True
-            dataset.deleted_at = datetime.now(UTC).replace(tzinfo=None)
+        dataset.is_disabled = True
+        dataset.deleted_at = datetime.now(UTC).replace(tzinfo=None)
         await self.db.commit()
 
     async def _guard_active_run_dependency(self, dataset_id: str) -> None:
@@ -367,7 +378,7 @@ class DatasetService:
         result = await self.db.execute(
             select(FlowRun, Flow.name)
             .join(Flow, Flow.id == FlowRun.flow_id)
-            .where(FlowRun.status.in_(_LIVE_RUN_STATUSES))
+            .where(FlowRun.status.in_(LIVE_RUN_STATUSES))
         )
         names = []
         for run, flow_name in result.all():
@@ -393,6 +404,10 @@ class DatasetService:
     async def purge_expired(self, now: datetime | None = None) -> int:
         """Hard-delete soft-deleted datasets whose retention window has elapsed,
         removing their files. Returns the number purged."""
+        async with run_start_lock:
+            return await self._purge_expired(now)
+
+    async def _purge_expired(self, now: datetime | None) -> int:
         retention_days = get_settings().DATASET_RETENTION_DAYS
         cutoff = (now or datetime.now(UTC).replace(tzinfo=None)) - timedelta(days=retention_days)
         result = await self.db.execute(
@@ -402,6 +417,7 @@ class DatasetService:
         )
         expired = list(result.scalars().all())
         purged = 0
+        paths: list[Path] = []
         for dataset in expired:
             flows = await self._flows_with_active_run_on_dataset(dataset.id)
             if flows:
@@ -409,11 +425,12 @@ class DatasetService:
                 # on the next sweep once the run(s) using it have finished.
                 logger.warning("Deferring purge of dataset %s: in use by an active run of %s", dataset.id, flows)
                 continue
-            self._remove_version_files(dataset)
+            paths.extend(self._version_files(dataset))
             await self.db.delete(dataset)
             purged += 1
         if purged:
             await self.db.commit()
+            self._remove_version_files(paths)
         return purged
 
     async def _guard_production_dependency(self, dataset_id: str) -> None:
@@ -434,13 +451,14 @@ class DatasetService:
                 f"Demote it from Production before deleting, or delete with force=true."
             )
 
-    def _remove_version_files(self, dataset: Dataset) -> None:
+    def _version_files(self, dataset: Dataset) -> list[Path]:
+        return [Path(version.location) for version in dataset.versions if version.location]
+
+    def _remove_version_files(self, paths: list[Path]) -> None:
         """Best-effort removal of each version's file from disk."""
-        for version in dataset.versions:
-            if not version.location:
-                continue
+        for path in paths:
             try:
-                Path(version.location).unlink(missing_ok=True)
+                path.unlink(missing_ok=True)
             except OSError:
                 pass  # never fail a purge on a stray filesystem error
 
@@ -650,8 +668,11 @@ class DatasetService:
             raise NotFoundError("Dataset version", f"{dataset_id}:{version if version is not None else 'latest'}")
         return found
 
-    async def _get_or_raise(self, dataset_id: str) -> Dataset:
-        result = await self.db.execute(select(Dataset).where(Dataset.id == dataset_id))
+    async def _get_or_raise(self, dataset_id: str, *, load_versions: bool = False) -> Dataset:
+        stmt = select(Dataset).where(Dataset.id == dataset_id)
+        if load_versions:
+            stmt = stmt.options(selectinload(Dataset.versions))
+        result = await self.db.execute(stmt)
         dataset = result.scalar_one_or_none()
         if dataset is None:
             raise NotFoundError("Dataset", dataset_id)
@@ -706,7 +727,7 @@ def _write_normalized(df: pd.DataFrame, path: Path, source_type: str) -> None:
     elif source_type == "tsv":
         df.to_csv(path, index=False, sep="\t")
     elif source_type == "excel":
-        df.to_excel(path, index=False)
+        write_pandas_excel(df, path)
     else:  # pragma: no cover - only dialect-bearing types are ever normalized
         raise ValueError(f"cannot normalize source_type {source_type!r}")
 

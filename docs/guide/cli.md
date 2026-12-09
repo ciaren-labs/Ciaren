@@ -163,13 +163,15 @@ ciaren db reset --yes        # DROP every table and rebuild from migrations
 
 All three accept `--env-file` so you can target a specific environment's config.
 
-:::tip Upgrading an existing database is safe
-`ciaren serve` creates any missing tables on startup, so an existing
-Ciaren database has the full schema but no migration history. The first
-`ciaren db upgrade` detects this and **adopts** the schema (records the
-current revision) instead of trying to re-create existing tables — so adopting
-Alembic never destroys or rewrites your data. From then on, upgrades apply only
-the new migrations.
+:::tip Adopting a database without migration history
+`ciaren serve` creates missing tables, but its additive column updates do not
+install missing constraints. Before recording the current revision,
+`ciaren db upgrade` compares the existing application schema with the models,
+including primary-key, unique and foreign-key constraints. Nonunique lookup indexes and
+unrelated tables do not block adoption. If structural differences remain, it
+refuses to stamp the database. Back it up and migrate from its actual schema
+revision before retrying. This check does not repair a database previously
+stamped at the wrong revision or validate the contents of existing rows.
 :::
 
 :::warning `db reset` deletes all data
@@ -281,7 +283,7 @@ All settings use the `CIAREN_` prefix and can be set via the environment or a
 | `CIAREN_RUN_TIMEOUT_SECONDS` | `0` | Abandon a run after N seconds (0 = no limit) |
 | `CIAREN_LOG_FORMAT` | `auto` | Log output format (`auto` \| `text` \| `json`) |
 | `CIAREN_CORS_ORIGINS` | `["http://localhost:5173"]` | Allowed CORS origins (JSON list); also trusted by the CSRF origin guard |
-| `CIAREN_TRUSTED_HOSTS` | `[]` | Extra hostnames the CSRF origin guard trusts beyond localhost |
+| `CIAREN_TRUSTED_HOSTS` | `[]` | JSON list of extra exact hostnames for API `Host` and browser `Origin` checks when no API token is configured |
 | `CIAREN_MAX_UPLOAD_SIZE_MB` | `100` | Maximum upload size |
 | `CIAREN_ENVIRONMENT` | `development` | Environment label |
 | `CIAREN_DEBUG` | `false` | Extra debug behavior |

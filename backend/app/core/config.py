@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.enums import Engine, ExecutionMode
@@ -39,14 +40,9 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
     MAX_UPLOAD_SIZE_MB: int = 100
 
-    # Extra hostnames trusted by the browser-origin (CSRF) guard, beyond the
-    # always-trusted local ones (localhost / 127.0.0.1 / ::1). A state-changing
-    # /api request whose Origin header is neither a CORS_ORIGINS entry nor from
-    # a trusted hostname is refused — this stops malicious websites from firing
-    # cross-site POSTs at a local, unauthenticated Ciaren (which reaches plugin
-    # install, i.e. code execution). Add the hostname here when serving the UI
-    # from a non-local name without an API token (e.g. ["ciaren.lan"]); when
-    # API_TOKEN is set the guard is unnecessary and steps aside. See app/core/csrf.py.
+    # Extra hostnames for Host and browser Origin validation on /api requests
+    # when API_TOKEN is unset. localhost, 127.0.0.1, and ::1 are always allowed.
+    # Use exact hostnames without scheme or port (e.g. ["ciaren.lan"]).
     TRUSTED_HOSTS: list[str] = []
 
     # Strict static checks for the pythonTransform node. Off by default so existing
@@ -222,6 +218,11 @@ class Settings(BaseSettings):
     # a child process, or native code, and filesystem *reads* are never blocked
     # (the import system opens files). See app/plugins/permission_audit.py.
     PLUGIN_PERMISSION_ENFORCEMENT: str = "off"
+
+    @field_validator("WEBHOOK_SECRET")
+    @classmethod
+    def disable_blank_webhook_secret(cls, value: str | None) -> str | None:
+        return value if value and value.strip() else None
 
     @property
     def max_upload_bytes(self) -> int:

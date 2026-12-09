@@ -248,8 +248,8 @@ client.set_model_alias("churn-model", version=3, alias="production")
 plugins = client.list_plugins()
 catalog = client.list_marketplace()
 
-# require_trusted overrides the server's CIAREN_REQUIRE_TRUSTED_PLUGINS default
-# for this install call only (True refuses unsigned packages, False allows them)
+# require_trusted=True additionally requires a trusted signature.
+# False cannot weaken the server's CIAREN_REQUIRE_TRUSTED_PLUGINS policy.
 client.install_plugin("my-plugin-0.1.0.ciarenplugin", require_trusted=True)
 
 # Paste/import a license token (marketplace wire format, camelCase keys)
@@ -333,6 +333,9 @@ for entry in client.stream_logs(run["id"]):
 ```
 
 ## Airflow / Prefect example
+
+When the server runs without `CIAREN_API_TOKEN`, add `ciaren` to its
+`CIAREN_TRUSTED_HOSTS` to use the internal hostname in these examples.
 
 ```python
 # Airflow PythonOperator

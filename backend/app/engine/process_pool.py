@@ -111,11 +111,17 @@ _worker_plugin_generation: int | None = None
 
 
 def _init_worker(plugin_generation: int) -> None:
-    """Process-pool worker initializer: load + bridge plugins. Best-effort."""
+    """Load plugins, deferring a concurrent publication to the first task."""
     global _worker_plugin_generation
-    from app.plugins import ensure_plugins_loaded
+    from app.core.exceptions import ConflictError
+    from app.plugins import get_registry
 
-    ensure_plugins_loaded()
+    _worker_plugin_generation = None
+    try:
+        get_registry()
+    except ConflictError:
+        logger.info("Plugin publication in progress; worker will retry before execution.")
+        return
     _worker_plugin_generation = plugin_generation
 
 
@@ -127,28 +133,22 @@ def _sync_worker_plugins(plugin_generation: int | None) -> None:
     or a plugin disable until the whole pool was recycled — a permission
     bypass. The parent bumps its generation on every reload and passes it per
     task; a mismatch here rebuilds this worker's registry from the state file
-    (which the API saves before reloading). Best-effort like the initializer:
-    a plugin failure must not break core execution. ``None`` (direct/sync
+    (which the API saves before reloading). A failed refresh stops execution
+    and is retried on the next task. ``None`` (direct/sync
     callers, tests) skips the check.
     """
     global _worker_plugin_generation
     if plugin_generation is None or plugin_generation == _worker_plugin_generation:
         return
     # get_registry (not ensure_plugins_loaded, which swallows all exceptions
-    # internally) so a real rebuild failure reaches the except below — otherwise
+    # internally) so a real rebuild failure reaches the task caller — otherwise
     # the failure would be recorded as a successful sync and never retried.
     from app.plugins import get_registry, reset_registry
 
-    try:
-        reset_registry()
-        get_registry()
-        # Recorded only on success, so a failed sync is retried on the next task
-        # rather than silently leaving revoked grants in force. (A failure after
-        # reset_registry leaves this worker without plugin nodes until a retry
-        # succeeds — failing closed, never with stale grants.)
-        _worker_plugin_generation = plugin_generation
-    except Exception:  # noqa: BLE001 — plugin trouble must not fail the run
-        logger.warning("Plugin re-sync in worker failed; continuing with the previous plugin state.", exc_info=True)
+    reset_registry()
+    get_registry()
+    # Only a successful refresh may authorize the submitted generation.
+    _worker_plugin_generation = plugin_generation
 
 
 def shutdown_process_pool() -> None:

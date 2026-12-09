@@ -74,8 +74,15 @@ _TARGET_OVERRIDE_OPTIONS = frozenset(
 )
 
 
-def _reject_target_overrides(options: dict[str, Any] | None) -> None:
+def _reject_target_overrides(options: dict[str, Any] | None, *, provider: str) -> None:
     for key in options or {}:
+        if provider == "mssql" and (
+            not key
+            or key != key.strip()
+            or any(not (char.isascii() and (char.isalnum() or char in "_ ")) for char in key)
+        ):
+            # SQLAlchemy quotes ODBC values but emits attribute names verbatim.
+            raise ConnectorError(f"Connection option name {key!r} is not allowed in ODBC attributes.")
         if str(key).lower() in _TARGET_OVERRIDE_OPTIONS:
             raise ConnectorError(
                 f"Connection option {key!r} is not allowed — the target host/port must "
@@ -103,9 +110,9 @@ class SqlConnector:
 
                 from app.connectors.confinement import ensure_allowed_path
 
-                ensure_allowed_path(Path(database), "Database file", hint="the database path")
+                database = str(ensure_allowed_path(Path(database), "Database file", hint="the database path"))
             return URL.create(drivername, database=database)
-        _reject_target_overrides(spec.options)
+        _reject_target_overrides(spec.options, provider=spec.provider)
         if spec.provider == "snowflake":
             # Snowflake: host = account identifier, options carry warehouse/schema.
             opts = {str(k): str(v) for k, v in (spec.options or {}).items() if v}

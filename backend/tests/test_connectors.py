@@ -269,6 +269,40 @@ def test_s3_read_sample_errors(monkeypatch, response, expected):
         assert s3.S3Connector().read_sample(spec, "x.csv", 10) == expected
 
 
+def test_gcs_key_load_error_does_not_disclose_resolved_secret(monkeypatch):
+    import sys
+    from types import ModuleType, SimpleNamespace
+
+    from app.connectors.gcs import GCSConnector
+
+    secret = "dummy-credential-value"
+    sdk_detail = "dummy-private-sdk-detail"
+
+    def load_credentials(path, **kwargs):
+        raise FileNotFoundError(f"No such file: {path!r}; {sdk_detail}")
+
+    cloud = ModuleType("google.cloud")
+    cloud.storage = SimpleNamespace()  # type: ignore[attr-defined]
+    oauth = ModuleType("google.oauth2")
+    oauth.service_account = SimpleNamespace(  # type: ignore[attr-defined]
+        Credentials=SimpleNamespace(from_service_account_file=load_credentials)
+    )
+    monkeypatch.setitem(sys.modules, "google.cloud", cloud)
+    monkeypatch.setitem(sys.modules, "google.oauth2", oauth)
+    with pytest.raises(ConnectorError, match="service-account key") as error:
+        GCSConnector().test_connection(StorageSpec(provider="gcs", bucket="dummy", secret=secret))
+    assert secret not in str(error.value)
+    assert sdk_detail not in str(error.value)
+
+
+def test_local_connection_probe_preserves_existing_file(tmp_path):
+    probe = tmp_path / ".ciaren_probe"
+    probe.write_bytes(b"existing user data")
+    LocalStorageConnector().test_connection(_local_spec(tmp_path))
+    assert probe.read_bytes() == b"existing user data"
+    assert list(tmp_path.iterdir()) == [probe]
+
+
 def test_storage_connector_protocol_declares_every_connector_method():
     """Every built-in storage connector satisfies the full protocol, writes included."""
     from app.connectors.azure_blob import AzureBlobConnector

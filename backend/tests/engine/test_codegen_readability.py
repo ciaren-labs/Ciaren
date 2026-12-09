@@ -253,11 +253,50 @@ def _sql_graph(table: str) -> dict:
 _CONNS = {"c": {"provider": "sqlite", "database": "db.sqlite"}}
 
 
+@pytest.mark.parametrize("dialect", ["pandas", "polars", "polars-lazy"])
+@pytest.mark.parametrize("parameterized", [False, True])
+def test_export_sql_table_is_a_literal_identifier(tmp_path, dialect, parameterized):
+    from sqlalchemy import Column, Integer, MetaData, Table, create_engine
+
+    from app.engine.codegen_params import parameter_block_lines, substitute_for_codegen
+
+    database = tmp_path / "fixture.sqlite"
+    engine = create_engine(f"sqlite:///{database}")
+    table_name = "orders UNION SELECT value FROM hidden"
+    metadata = MetaData()
+    tables = [Table(name, metadata, Column("value", Integer)) for name in ("orders", "hidden", table_name)]
+    metadata.create_all(engine)
+    with engine.begin() as connection:
+        for table, value in zip(tables, (1, 2, 99), strict=True):
+            connection.execute(table.insert(), {"value": value})
+    engine.dispose()
+    graph = _sql_graph("{{ table_name }}" if parameterized else table_name)
+    output = tmp_path / "result.csv"
+    graph["nodes"][-1]["data"]["config"]["path"] = str(output)
+    graph["parameters"] = [
+        {"name": name, "type": "string", "default": "reserved label"} for name in ("Table", "MetaData", "select")
+    ]
+    if parameterized:
+        graph["parameters"].append({"name": "table_name", "type": "string", "default": table_name})
+    parameters = parameter_block_lines(graph)
+    connections = {"c": {"provider": "sqlite", "database": str(database)}}
+    graph = substitute_for_codegen(graph)
+    if dialect == "pandas":
+        code = CodeGenerator().generate(graph, {}, connections, parameter_lines=parameters)
+    else:
+        code = PolarsCodeGenerator().generate(
+            graph, {}, connections, parameter_lines=parameters, lazy=dialect == "polars-lazy"
+        )
+    exec(code, {})  # noqa: S102
+    pd.testing.assert_frame_equal(pd.read_csv(output), pd.DataFrame({"value": [99]}))
+
+
 def test_sql_table_read_uses_table_name() -> None:
     pandas_code = CodeGenerator().generate(_sql_graph("orders"), {}, _CONNS)
     assert "df_orders = pd.read_sql_table('orders', _engine_1)" in pandas_code
     polars_code = PolarsCodeGenerator().generate(_sql_graph("orders"), {}, _CONNS)
-    assert "df_orders = pl.read_database('SELECT * FROM orders', _engine_1.connect())" in polars_code
+    assert "_Table('orders', _MetaData(), autoload_with=_connection)" in polars_code
+    assert "df_orders = pl.read_database(_select(_table), _connection)" in polars_code
 
 
 def test_schema_qualified_table_names_after_the_table() -> None:
@@ -280,7 +319,7 @@ def test_parameterized_sql_table_keeps_parameter_prelude() -> None:
     assert "df_1 = pd.read_sql_table(tbl, _engine_1)" in pandas_code
     compile(pandas_code, "<param-sql>", "exec")
     polars_code = PolarsCodeGenerator().generate(code_graph, {}, _CONNS, parameter_lines=params)
-    assert "pl.read_database('SELECT * FROM ' + tbl, _engine_1.connect())" in polars_code
+    assert "_Table(tbl, _MetaData(), autoload_with=_connection)" in polars_code
     compile(polars_code, "<param-sql-polars>", "exec")
 
 
@@ -384,6 +423,83 @@ def test_legacy_typed_outputs_default_to_matching_extension() -> None:
         ):
             assert repr(expected) in code, f"{out_type}: expected {expected!r} in:\n{code}"
             assert "'output.csv'" not in code
+
+
+@pytest.mark.parametrize("dialect", ["pandas", "polars", "lazy"])
+@pytest.mark.parametrize("output_type", ["fileOutput", "excelOutput"])
+def test_excel_exports_preserve_literal_strings(tmp_path, dialect, output_type):
+    from openpyxl import load_workbook
+
+    values = ["=1+1", "{=1+1}", "https://example.invalid/data"]
+    source = tmp_path / "source.csv"
+    pd.DataFrame({"=header": values, "number": [1, 2, 3]}).to_csv(source, index=False)
+    graph = {
+        "nodes": [
+            {"id": "in", "type": "csvInput", "data": {"config": {"dataset_id": "d"}}},
+            {
+                "id": "out",
+                "type": output_type,
+                "data": {"config": {"format": "excel", "path": "out.xlsx" if dialect == "pandas" else "out"}},
+            },
+        ],
+        "edges": [{"id": "e", "source": "in", "target": "out"}],
+    }
+    code = (
+        CodeGenerator().generate(graph, {"d": source.name}, parameter_lines=["str = 42", "Workbook = 42", "Path = 42"])
+        if dialect == "pandas"
+        else PolarsCodeGenerator().generate(
+            graph,
+            {"d": source.name},
+            lazy=dialect == "lazy",
+            parameter_lines=["str = 42", "Workbook = 42", "Path = 42"],
+        )
+    )
+    # Completed sinks must release their in-memory workbook representations.
+    code += (
+        "\nimport xlsxwriter as _xw\n"
+        "from xlsxwriter.worksheet import Worksheet as _Worksheet\n"
+        "assert not any(isinstance(value, (_xw.Workbook, _Worksheet)) for value in globals().values())\n"
+    )
+    result = _run_text_export(tmp_path, code)
+    assert result.returncode == 0, result.stderr
+    workbook = load_workbook(tmp_path / "out.xlsx", data_only=False)
+    try:
+        sheet = workbook.active
+        for row, expected in enumerate(["=header", *values], start=1):
+            cell = sheet.cell(row, 1)
+            assert cell.value == expected
+            assert cell.data_type == "s"
+            assert cell.hyperlink is None
+        assert sheet["B2"].value == 1
+    finally:
+        workbook.close()
+
+
+@pytest.mark.parametrize("writer", ["runtime", "polars", "lazy"])
+def test_failed_polars_excel_write_preserves_existing_file(tmp_path, writer):
+    frame = pd.DataFrame({"at": pd.to_datetime(["2026-01-02"], utc=True)})
+    destination = tmp_path / "out.xlsx"
+    previous = b"previous workbook bytes"
+    destination.write_bytes(previous)
+    if writer == "runtime":
+        engine = get_engine("polars")
+        with pytest.raises(TypeError, match="timezone"):
+            engine.write(engine.from_pandas(frame), str(destination), "excel")
+    else:
+        source = tmp_path / "source.parquet"
+        frame.to_parquet(source, index=False)
+        graph = {
+            "nodes": [
+                {"id": "in", "type": "fileInput", "data": {"config": {"dataset_id": "d", "format": "parquet"}}},
+                {"id": "out", "type": "fileOutput", "data": {"config": {"format": "excel", "path": "out.xlsx"}}},
+            ],
+            "edges": [{"id": "e", "source": "in", "target": "out"}],
+        }
+        code = PolarsCodeGenerator().generate(graph, {"d": source.name}, lazy=writer == "lazy")
+        result = _run_text_export(tmp_path, code)
+        assert result.returncode != 0
+        assert "timezone" in result.stderr
+    assert destination.read_bytes() == previous
 
 
 def _multi_sink_graph() -> dict:

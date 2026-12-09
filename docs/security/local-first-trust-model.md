@@ -66,15 +66,17 @@ are intentionally available. They run with the privileges of the local process.
 - **Optional plugin permission enforcement.** `CIAREN_PLUGIN_PERMISSION_ENFORCEMENT=warn|enforce`
   logs or blocks ungranted network/file-write/subprocess/shell actions by plugin
   code at runtime (a bar-raiser, not a sandbox — see the caveat above).
-- **Cross-site requests can't drive the local API.** Any website you visit can
-  *send* requests to `http://127.0.0.1` — CORS only stops it from reading the
-  responses. Ciaren therefore refuses state-changing `/api` requests whose
-  browser `Origin` is not a `CORS_ORIGINS` entry or a local hostname
-  (`localhost` / `127.0.0.1` / `::1`; extend with `CIAREN_TRUSTED_HOSTS`). This
-  closes the CSRF/DNS-rebinding path where a malicious page installs and enables
-  a plugin behind your back. Non-browser clients (CLI, curl) send no `Origin`
-  and are unaffected; when `CIAREN_API_TOKEN` is set the token gate covers this
-  instead.
+- **The API checks Host and browser Origin in local mode.** With no
+  `CIAREN_API_TOKEN` configured, API endpoint requests including reads must carry one
+  valid `Host` header for `localhost`, `127.0.0.1`, `[::1]`, or an exact hostname
+  listed in `CIAREN_TRUSTED_HOSTS`. Requests using a foreign hostname are refused
+  even if they reach a loopback listener. Ciaren reads the incoming `Host` header
+  and ignores forwarded host headers. For state-changing requests that carry
+  `Origin`, Ciaren also requires an exact `CIAREN_CORS_ORIGINS` entry or an
+  HTTP(S) origin whose hostname is allowed. The Origin check blocks cross-site
+  writes sent directly to an allowed host. Setting `CIAREN_API_TOKEN` selects
+  token authentication for the API. CORS preflight responses contain permission
+  metadata and are handled separately, without invoking API endpoints.
 
 ## Hardening for shared / team use (future)
 

@@ -12,6 +12,7 @@ import logging
 from typing import Any
 
 from app.engine.backends.base import AnyFrame, EngineBackend
+from app.engine.codegen_common import python_comment_text
 from app.engine.preview_context import in_preview
 from app.engine.transformations.base import NodeMetadata
 from app.engine.transformations.ml.base import MetadataMLTransformation
@@ -228,7 +229,7 @@ class MLEvaluateTransformation(MetadataMLTransformation):
         # export; call that out so the user isn't surprised by a shorter metrics frame
         # than the run produced.
         reproduced = self._reproducible_metrics(task)
-        skipped = [m for m in wanted if m not in reproduced]
+        skipped = [python_comment_text(m) for m in wanted if m not in reproduced]
         note = [f"# note: {', '.join(skipped)} computed at run time but omitted from this export"] if skipped else []
 
         if not entries:  # nothing reproducible — emit an empty metrics frame

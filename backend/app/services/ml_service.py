@@ -139,19 +139,9 @@ class MLService:
         if not names:
             return []
 
-        from app.ml.tracking import configure_mlflow, resolve_tracking_uri
-
-        mlflow = configure_mlflow(tracking_uri=await resolve_tracking_uri(self.db))
-        # Snapshot the normalized URI configure_mlflow just set (same sync
-        # block, so no other request can have re-pointed the global yet) and
-        # hand it to the client explicitly — the thread runs later, when the
-        # global may already belong to someone else.
-        uri = mlflow.get_tracking_uri()
+        client = await self._tracking_client()
 
         def _lookup() -> list[dict[str, Any]]:
-            # Explicit URI: the module-global one may be re-pointed by a
-            # concurrent request before this thread runs.
-            client = mlflow.tracking.MlflowClient(tracking_uri=uri)
             experiments: list[dict[str, Any]] = []
             for name in sorted(names):
                 exp = client.get_experiment_by_name(name)
@@ -177,19 +167,9 @@ class MLService:
         if not ml_extension_ready():
             raise MLNotEnabledError(f"The model registry requires the ML extension ({_ML_NOT_READY})")
 
-        from app.ml.tracking import configure_mlflow, resolve_tracking_uri
-
-        mlflow = configure_mlflow(tracking_uri=await resolve_tracking_uri(self.db))
-        # Snapshot the normalized URI configure_mlflow just set (same sync
-        # block, so no other request can have re-pointed the global yet) and
-        # hand it to the client explicitly — the thread runs later, when the
-        # global may already belong to someone else.
-        uri = mlflow.get_tracking_uri()
+        client = await self._tracking_client()
 
         def _list() -> list[dict[str, Any]]:
-            # Explicit URI: the module-global one may be re-pointed by a
-            # concurrent request before this thread runs.
-            client = mlflow.tracking.MlflowClient(tracking_uri=uri)
             models: list[dict[str, Any]] = []
             for rm in client.search_registered_models():
                 versions = []
@@ -238,21 +218,16 @@ class MLService:
         if not alias:
             raise ValidationError("An alias name is required.")
 
-        from app.ml.tracking import configure_mlflow, resolve_tracking_uri
-
-        mlflow = configure_mlflow(tracking_uri=await resolve_tracking_uri(self.db))
-        # Snapshot the normalized URI configure_mlflow just set (same sync
-        # block, so no other request can have re-pointed the global yet) and
-        # hand it to the client explicitly — the thread runs later, when the
-        # global may already belong to someone else.
-        uri = mlflow.get_tracking_uri()
         try:
+            client = await self._tracking_client()
             await asyncio.to_thread(
-                mlflow.tracking.MlflowClient(tracking_uri=uri).set_registered_model_alias,
+                client.set_registered_model_alias,
                 model_name,
                 alias,
                 str(version),
             )
+        except ValidationError:
+            raise
         except Exception as exc:  # noqa: BLE001 - surfaced as a 400
             raise ValidationError(f"Could not set alias {alias!r}: {exc}") from None
         return {"model_name": model_name, "alias": alias, "version": str(version)}
@@ -262,20 +237,15 @@ class MLService:
         if not ml_extension_ready():
             raise MLNotEnabledError(f"Managing aliases requires the ML extension ({_ML_NOT_READY})")
 
-        from app.ml.tracking import configure_mlflow, resolve_tracking_uri
-
-        mlflow = configure_mlflow(tracking_uri=await resolve_tracking_uri(self.db))
-        # Snapshot the normalized URI configure_mlflow just set (same sync
-        # block, so no other request can have re-pointed the global yet) and
-        # hand it to the client explicitly — the thread runs later, when the
-        # global may already belong to someone else.
-        uri = mlflow.get_tracking_uri()
         try:
+            client = await self._tracking_client()
             await asyncio.to_thread(
-                mlflow.tracking.MlflowClient(tracking_uri=uri).delete_registered_model_alias,
+                client.delete_registered_model_alias,
                 model_name,
                 alias.strip().lower(),
             )
+        except ValidationError:
+            raise
         except Exception as exc:  # noqa: BLE001
             raise ValidationError(f"Could not clear alias {alias!r}: {exc}") from None
         return {"model_name": model_name, "alias": alias.strip().lower(), "cleared": True}
@@ -286,19 +256,9 @@ class MLService:
         if not ml_extension_ready():
             raise MLNotEnabledError(f"Listing experiments requires the ML extension ({_ML_NOT_READY})")
 
-        from app.ml.tracking import configure_mlflow, resolve_tracking_uri
-
-        mlflow = configure_mlflow(tracking_uri=await resolve_tracking_uri(self.db))
-        # Snapshot the normalized URI configure_mlflow just set (same sync
-        # block, so no other request can have re-pointed the global yet) and
-        # hand it to the client explicitly — the thread runs later, when the
-        # global may already belong to someone else.
-        uri = mlflow.get_tracking_uri()
+        client = await self._tracking_client()
 
         def _list() -> list[dict[str, Any]]:
-            # Explicit URI: the module-global one may be re-pointed by a
-            # concurrent request before this thread runs.
-            client = mlflow.tracking.MlflowClient(tracking_uri=uri)
             experiments: list[dict[str, Any]] = []
             for exp in client.search_experiments():
                 runs = client.search_runs([exp.experiment_id], max_results=1, order_by=["start_time DESC"])
@@ -322,19 +282,9 @@ class MLService:
         if not ml_extension_ready():
             raise MLNotEnabledError(f"Listing runs requires the ML extension ({_ML_NOT_READY})")
 
-        from app.ml.tracking import configure_mlflow, resolve_tracking_uri
-
-        mlflow = configure_mlflow(tracking_uri=await resolve_tracking_uri(self.db))
-        # Snapshot the normalized URI configure_mlflow just set (same sync
-        # block, so no other request can have re-pointed the global yet) and
-        # hand it to the client explicitly — the thread runs later, when the
-        # global may already belong to someone else.
-        uri = mlflow.get_tracking_uri()
+        client = await self._tracking_client()
 
         def _list() -> list[dict[str, Any]]:
-            # Explicit URI: the module-global one may be re-pointed by a
-            # concurrent request before this thread runs.
-            client = mlflow.tracking.MlflowClient(tracking_uri=uri)
             runs: list[dict[str, Any]] = []
             for run in client.search_runs([experiment_id], max_results=limit, order_by=["start_time DESC"]):
                 runs.append(
@@ -363,6 +313,22 @@ class MLService:
         return names
 
     # -- internals -----------------------------------------------------------
+
+    async def _tracking_client(self) -> Any:
+        from app.ml.tracking import configure_mlflow, mlflow_tracking_lock, resolve_tracking_uri
+
+        uri = await resolve_tracking_uri(self.db)
+
+        def _open() -> Any:
+            # Do not re-point the SDK while a fluent MLflow operation owns its
+            # global state. Use explicit destinations after releasing the lock.
+            with mlflow_tracking_lock():
+                mlflow = configure_mlflow(tracking_uri=uri)
+                tracking_uri = mlflow.get_tracking_uri()
+                registry_uri = mlflow.get_registry_uri()
+            return mlflow.tracking.MlflowClient(tracking_uri=tracking_uri, registry_uri=registry_uri)
+
+        return await asyncio.to_thread(_open)
 
     def _model_uri(self, run: FlowRun) -> str | None:
         for r in run.node_results_json or []:

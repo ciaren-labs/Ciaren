@@ -38,6 +38,14 @@ format from a dropdown and give it a name.
 The result is written to the run's output location and registered as a dataset
 you can preview, download, or feed into another flow.
 
+Excel output uses the `.xlsx` format; macro-enabled `.xlsm` output is not supported.
+Newly generated workbooks store string cells and headers as literal text,
+including text resembling formulas or URLs. This also applies to normalized Excel
+imports and first-party storage outputs. Original uploaded files and previously
+generated files are not rewritten. CSV and TSV preserve the original values;
+spreadsheet applications may interpret those values as formulas when opening them.
+Use XLSX output when you need explicit text cell types.
+
 ::: tip Legacy outputs
 Flows built before the consolidation may still contain the old `csvOutput` /
 `excelOutput` / `parquetOutput` nodes. They keep working, but new flows use the
@@ -78,10 +86,17 @@ df_source.to_csv('result.tsv', index=False, sep='\t')
 #### EXCEL
 
 ```python
+from builtins import str as _str
+
 import pandas as pd
 
 df_source = pd.read_csv('source.csv')
-df_source.to_excel('result.xlsx', index=False)
+with pd.ExcelWriter('result.xlsx', engine='xlsxwriter') as _excel:
+    _sheet = _excel.book.add_worksheet('Sheet1')
+    _sheet.add_write_handler(_str, lambda ws, row, col, value, fmt=None:
+                             ws.write_string(row, col, value, fmt) if value else None)
+    df_source.to_excel(_excel, index=False)
+del _sheet, _excel
 ```
 
 #### PARQUET
@@ -143,10 +158,22 @@ df_source.write_csv('result.tsv', separator='\t')
 #### EXCEL
 
 ```python
+from builtins import str as _str
+from pathlib import Path as _Path
+
 import polars as pl
+from xlsxwriter import Workbook as _Workbook
 
 df_source = pl.read_csv('source.csv')
-df_source.write_excel('result.xlsx')
+_excel_path = _Path('result.xlsx')
+_excel_path = (_excel_path if _excel_path.suffix else _excel_path.with_suffix('.xlsx')).expanduser().resolve()
+_excel = _Workbook(_excel_path, {'nan_inf_to_errors': True, 'default_date_format': 'yyyy-mm-dd;@'})
+_sheet = _excel.add_worksheet()
+_sheet.add_write_handler(_str, lambda ws, row, col, value, fmt=None:
+                         ws.write_string(row, col, value, fmt) if value else None)
+df_source.write_excel(workbook=_excel, worksheet=_sheet)
+_excel.close()
+del _sheet, _excel
 ```
 
 #### PARQUET

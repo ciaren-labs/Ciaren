@@ -34,6 +34,13 @@ A zip archive with:
 The **digest** is a deterministic SHA-256 over every entry except the signature
 file, so a tampered package never matches its signature.
 
+Packages must use stored or DEFLATE compression, without encryption, ZIP64 or
+split volumes. Limits are 10,000 entries, 256 MiB per file, 1 GiB total
+uncompressed content, 1 MiB per manifest/signature file and 16 MiB of ZIP central
+directory metadata. Installation also limits the archive itself to 1 GiB.
+Portable filenames are required: symlinks, duplicate paths, device names and
+filesystem aliases are rejected. Keep large models and datasets outside packages.
+
 ## Build and sign (publishers)
 
 ```bash
@@ -107,8 +114,9 @@ declares permissions still starts **pending** until you approve it — see
 [plugin security](/security/plugin-security).
 
 Reinstalling over an existing plugin keeps your approval only when the package
-is signed by the **same key** as before: a different key, an unsigned
-replacement of a previously signed install, or a drop from `trusted` re-gates
+verifies as `trusted` with the **same key identifier and public-key fingerprint**
+as the previous trusted install. A different or unverifiable key, an unsigned
+replacement, or a legacy record without a key fingerprint re-gates
 the plugin to pending (TOFU signer pinning — see
 [plugin security](/security/plugin-security)).
 
@@ -119,6 +127,7 @@ The **Plugins** page has an **Install plugin** button that uploads a local
 permission gating as the CLI — a tampered/invalid package is refused, and a
 plugin that declares permissions stays pending until you approve it. Set
 `CIAREN_REQUIRE_TRUSTED_PLUGINS=true` to refuse unsigned/untrusted uploads.
+An API caller cannot override this policy with `require_trusted=false`.
 
 ## Marketplace index
 

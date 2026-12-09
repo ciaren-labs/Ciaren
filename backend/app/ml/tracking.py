@@ -6,8 +6,18 @@ sides agree on where artifacts live."""
 from __future__ import annotations
 
 import logging
+import os
 import threading
+from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlsplit
+
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+from app.connectors.base import ConnectorError
+from app.connectors.ssrf import guard_endpoint
+from app.core.exceptions import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -23,11 +33,9 @@ _LOCAL_TRACKING_HOSTS = {"", "localhost", "127.0.0.1", "::1"}
 # multiple flows concurrently in the same process, so two trainings racing on
 # this window (e.g. Thread A configures URI A, Thread B configures URI B before
 # A reaches mlflow.start_run()/log_model()) can log one run's params/model
-# against the OTHER thread's tracking store. mlflow.tracking.MlflowClient(...)
-# call sites that pass an explicit tracking_uri (see ml_service.py) don't need
-# this — only code using the implicit-global fluent API (mlflow.start_run(),
-# mlflow.log_params(), mlflow.sklearn.log_model(), ...) does. Held only for the
-# configure-through-log critical section, not the (much slower) model fit.
+# against the other thread's tracking store. Clients with explicit destinations
+# only need the lock around configuration and snapshotting the destination URIs.
+# Training holds it during configuration and logging, after fitting the model.
 _MLFLOW_GLOBAL_STATE_LOCK = threading.Lock()
 
 
@@ -73,11 +81,44 @@ def normalize_tracking_uri(uri: str) -> str:
     misparsed as a ``c:`` scheme. Convert any plain path to an absolute
     ``file://`` URI so the same config works on Windows and POSIX.
     """
-    from pathlib import Path
-
     if "://" in uri or uri in _BARE_MLFLOW_SCHEMES:
         return uri
     return Path(uri).resolve().as_uri()
+
+
+def _is_network_path(path: str) -> bool:
+    # Reject UNC and Windows device paths before any filesystem lookup.
+    return path.replace("\\", "/").startswith("//")
+
+
+def _guard_mlflow_uri(uri: str) -> str:
+    """Normalize and validate a destination under the private-host policy."""
+    error = (
+        "MLflow destination blocked by the private-host policy. Use a public HTTP(S) "
+        "endpoint, a local folder, or a local SQLite store."
+    )
+    try:
+        if _is_network_path(uri):
+            raise ValueError
+        if "://" not in uri and uri not in _BARE_MLFLOW_SCHEMES:
+            # Avoid Path.resolve() here: on Windows it may access the target.
+            uri = Path(uri).absolute().as_uri()
+        parsed = urlsplit(uri)
+        if parsed.scheme in ("http", "https"):
+            if not parsed.hostname:
+                raise ValueError
+            guard_endpoint(uri)
+            return uri
+        if parsed.scheme == "file" and not parsed.netloc and not _is_network_path(unquote(parsed.path)):
+            return uri
+        if parsed.scheme in ("sqlite", "sqlite+pysqlite"):
+            database = make_url(uri)
+            # Native SQLite URI mode can reinterpret the filename and options.
+            if not parsed.netloc and "uri" not in database.query and not _is_network_path(database.database or ""):
+                return uri
+    except (ValueError, ArgumentError, ConnectorError):
+        raise ValidationError(error) from None
+    raise ValidationError(error)
 
 
 def _effective_tracking_uri(explicit: str | None) -> str:
@@ -106,20 +147,31 @@ def configure_mlflow(tracking_uri: str | None = None) -> Any:
     The effective tracking URI comes from the MLflow *connection* (resolved into
     the run context, or passed explicitly by API callers) and falls back to the
     ``MLFLOW_TRACKING_URI`` setting — so editing the connection re-points MLflow."""
-    import os
-
-    import mlflow
-
     from app.core.config import get_settings
 
     settings = get_settings()
+    hardened = settings.CONNECTOR_BLOCK_PRIVATE_HOSTS
+    normalize = _guard_mlflow_uri if hardened else normalize_tracking_uri
+    effective = normalize(_effective_tracking_uri(tracking_uri))
+    registry = normalize(settings.MLFLOW_REGISTRY_URI) if settings.MLFLOW_REGISTRY_URI else None
     # MLflow 3.14 puts the file store in maintenance mode and raises without this.
     os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
-    effective = normalize_tracking_uri(_effective_tracking_uri(tracking_uri))
+    if hardened:
+        # MLflow reads this process-wide setting when sending each REST request.
+        os.environ["MLFLOW_ALLOW_HTTP_REDIRECTS"] = "false"
+    import mlflow
+
     _warn_if_remote_tracking(effective)
     mlflow.set_tracking_uri(effective)
-    if settings.MLFLOW_REGISTRY_URI:
-        mlflow.set_registry_uri(normalize_tracking_uri(settings.MLFLOW_REGISTRY_URI))
+    if registry:
+        mlflow.set_registry_uri(registry)
+    elif hardened:
+        # MLflow may supply its own override via SDK state, environment, or Spark.
+        sdk_registry = mlflow.get_registry_uri()
+        if sdk_registry != effective:
+            validated_registry = _guard_mlflow_uri(sdk_registry)
+            if validated_registry != sdk_registry:
+                mlflow.set_registry_uri(validated_registry)
     return mlflow
 
 
@@ -158,5 +210,7 @@ def test_tracking_uri(uri: str) -> None:
         with mlflow_tracking_lock():
             mlflow = configure_mlflow(tracking_uri=uri.strip())
             mlflow.search_experiments(max_results=1)
+    except ValidationError as exc:
+        raise ValueError(str(exc)) from None
     except Exception as exc:  # noqa: BLE001 - surfaced as a friendly test result
         raise ValueError(f"Could not reach MLflow at {uri!r}: {exc}") from exc
