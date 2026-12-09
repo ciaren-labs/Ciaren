@@ -29,7 +29,7 @@ from app.core.logging import setup_logging
         ("certifi", "2026.10.19"),
         ("gitpython", "3.2.1"),
         ("graphql-core", "3.2.12"),
-        ("mlflow", "3.17.2"),
+        ("mlflow", "3.18.0"),
         ("opentelemetry-api", "1.45.2"),
         ("pillow", "13.0.0"),
         ("pyasn1", "0.6.5"),
