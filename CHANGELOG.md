@@ -50,6 +50,8 @@ breaking changes may still happen between `0.x` releases.
 
 ### Security
 
+- MLflow's usage telemetry is off by default, so Ciaren sends nothing to
+  MLflow's servers. Set `MLFLOW_DISABLE_TELEMETRY=false` to turn it back on.
 - MLflow now requires 3.18.0 or later (CVE-2026-53995). The frontend moves to
   React Router 7, which fixes open-redirect and ReDoS advisories with no 6.x
   patch, and its lock file picks up patched cross-spawn, minimatch, Vitest and

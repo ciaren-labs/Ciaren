@@ -458,3 +458,13 @@ def test_pool_workers_drop_assistant_keys(assistant_key_env):
     ) as pool:
         fields, names = pool.submit(_worker_key_probe).result(timeout=120)
     assert fields == [] and names == []
+
+
+@pytest.mark.parametrize(("configured", "expected"), [(None, True), ("false", False)])
+def test_mlflow_usage_telemetry_is_off_unless_the_operator_enables_it(configured, expected):
+    env = {key: value for key, value in os.environ.items() if key != "MLFLOW_DISABLE_TELEMETRY"}
+    if configured is not None:
+        env["MLFLOW_DISABLE_TELEMETRY"] = configured
+    code = "import app; from mlflow.environment_variables import MLFLOW_DISABLE_TELEMETRY as v; print(v.get())"
+    result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == str(expected)
