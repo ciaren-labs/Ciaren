@@ -12,12 +12,20 @@ directly in the package metadata, with no on-disk reference at install time.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from hatchling.metadata.plugin.interface import MetadataHookInterface
 
-_REPO_BLOB = "https://github.com/ciaren-labs/Ciaren/blob/main"
+_REPO = "https://github.com/ciaren-labs/Ciaren"
+_REPO_BLOB = f"{_REPO}/blob/main"
 _REPO_RAW = "https://raw.githubusercontent.com/ciaren-labs/Ciaren/main"
+# A scheme (https:, mailto:), a protocol-relative or a site-root path.
+_ABSOLUTE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|/)")
+_IMAGE = re.compile(r"\.(?:png|jpe?g|gif|svg|webp)$", re.IGNORECASE)
+# `[text](target)` and `![alt](target)`; targets in the README contain no spaces.
+_MARKDOWN_TARGET = re.compile(r"\]\(([^)\s]+)\)")
+_HTML_TARGET = re.compile(r'\b(src|href|srcset)="([^"\s]+)"')
 
 
 class ReadmeMetadataHook(MetadataHookInterface):
@@ -46,21 +54,22 @@ class ReadmeMetadataHook(MetadataHookInterface):
 
 
 def _rewrite_repo_relative_links(text: str) -> str:
-    """Make the repo README render correctly as PyPI long_description."""
-    replacements = {
-        'src="brand-assets/': f'src="{_REPO_RAW}/brand-assets/',
-        'href="docs/guide/': f'href="{_REPO_BLOB}/docs/guide/',
-        "(docs/guide/": f"({_REPO_BLOB}/docs/guide/",
-        "(docs/public/": f"({_REPO_RAW}/docs/public/",
-        "(examples/shipping-regression/README.md)": f"({_REPO_BLOB}/examples/shipping-regression/README.md)",
-        "(examples/orders-audit/README.md)": f"({_REPO_BLOB}/examples/orders-audit/README.md)",
-        "(backend/app/plugin_api/)": f"({_REPO_BLOB}/backend/app/plugin_api/)",
-        "(SECURITY.md)": f"({_REPO_BLOB}/SECURITY.md)",
-        "(CONTRIBUTING.md)": f"({_REPO_BLOB}/CONTRIBUTING.md)",
-        "(LICENSE)": f"({_REPO_BLOB}/LICENSE)",
-        "(NOTICE)": f"({_REPO_BLOB}/NOTICE)",
-        "(LICENSES/)": f"({_REPO_BLOB}/LICENSES/)",
-    }
-    for old, new in replacements.items():
-        text = text.replace(old, new)
-    return text
+    """Make the repo README render correctly as the PyPI long description.
+
+    pypi.org resolves no repo-relative paths, so every relative Markdown link
+    target and HTML ``src``/``href``/``srcset`` value is rewritten: images to raw
+    file URLs (so they display), other paths to GitHub blob URLs, and ``#anchor``
+    links to the README on GitHub. Absolute URLs and ``mailto:`` links are kept.
+    """
+    text = _MARKDOWN_TARGET.sub(lambda m: f"]({_absolute(m.group(1))})", text)
+    return _HTML_TARGET.sub(lambda m: f'{m.group(1)}="{_absolute(m.group(2))}"', text)
+
+
+def _absolute(target: str) -> str:
+    if _ABSOLUTE.match(target):
+        return target
+    if target.startswith("#"):
+        return f"{_REPO}{target}"
+    path = target.removeprefix("./")
+    base = _REPO_RAW if _IMAGE.search(path) else _REPO_BLOB
+    return f"{base}/{path}"
