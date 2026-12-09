@@ -1,12 +1,12 @@
 ---
 title: Installation
-description: Install Ciaren from PyPI with pip, run it in Docker or GitHub Codespaces, or build it from source with Python 3.12+. Includes first-run checks and install fixes.
-search: install setup download run requirements frontend backend pip docker codespaces
+description: Run Ciaren in one line with uvx, install it from PyPI with pip, use Docker or GitHub Codespaces, or build it from source. Includes first-run checks and fixes.
+search: install setup download run requirements frontend backend uv uvx pip docker codespaces
 ---
 
 # Installation
 
-**You get:** Ciaren running at `http://localhost:8055`. The PyPI package is the
+**You get:** Ciaren running at `http://localhost:8055`. `uvx ciaren serve` is the
 shortest route.
 
 Ciaren has a **backend** (FastAPI, the execution engine, and the scheduler) and a
@@ -18,7 +18,8 @@ the [REST API](/api/rest-api).
 
 | Install method | You need |
 | --- | --- |
-| [PyPI package](#recommended-pypi-package) (recommended) | **Python 3.12+** ([download](https://www.python.org/downloads/)) |
+| [uv](#recommended-one-line-with-uv) (recommended) | **[uv](https://docs.astral.sh/uv/getting-started/installation/)**. It downloads Python 3.12+ if needed |
+| [pip](#pypi-package-with-pip) | **Python 3.12+** ([download](https://www.python.org/downloads/)) |
 | [Docker](#alternative-docker) | **Docker** with Compose, and **Git** to clone the repository |
 | [GitHub Codespaces](#no-install-github-codespaces) | A **GitHub account**. Nothing is installed locally |
 | [From source](#run-from-source) | **Python 3.12+**, **Node.js** (see [Install from source](/guide/install-from-source)), and **Git** |
@@ -27,7 +28,21 @@ A database is optional: SQLite is the zero-setup default, and PostgreSQL or MySQ
 work through an async driver. The editor needs a current browser: Chrome 111+,
 Firefox 128+, or Safari 16.4+.
 
-## Recommended: PyPI package
+## Recommended: one line with uv
+
+```bash
+uvx ciaren serve
+```
+
+Open `http://localhost:8055`.
+
+`uvx` installs the latest Ciaren release from PyPI into a cached environment and
+runs `ciaren serve`. Ciaren needs Python 3.12+; if no compatible interpreter is
+installed, uv downloads one. The database and data directory are created in the
+directory where you run the command, as with a pip install. To pin a version,
+run `uvx ciaren@0.5.0 serve`.
+
+## PyPI package with pip
 
 ```bash
 python -m pip install --upgrade pip
@@ -117,8 +132,8 @@ The assistant uses your own API key from a supported provider: OpenAI,
 Anthropic, DeepSeek, OpenCode Console, Google Gemini, or AWS Bedrock. You can
 build flows manually without a key.
 
-- **PyPI.** `python -m pip install ciaren` includes the keychain support that lets
-  you save a key on the **Connections** page. The steps are in the
+- **PyPI.** `uvx ciaren serve` and `python -m pip install ciaren` include the
+  keychain support that lets you save a key on the **Connections** page. The steps are in the
   [AI quick start](/guide/flow-assistant-quick-start#open-an-editor-with-assistant).
 - **Docker.** `docker compose up --build` includes the assistant. A container has
   no OS keychain, so supply the key through a server secret. See

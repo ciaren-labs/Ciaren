@@ -88,10 +88,26 @@ editor, so there is no separate frontend package.
 
 | Route | Gets you | Assistant key |
 | --- | --- | --- |
+| `uvx ciaren serve` | Latest PyPI release | Saved on the Connections page |
 | `pip install ciaren` | Latest PyPI release | Saved on the Connections page |
 | GitHub Codespaces | Latest PyPI release | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Docker from a checkout | The checked-out source | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Source checkout (below) | The current source | Saved on the Connections page |
+
+### Run With uv (One Line)
+
+```bash
+uvx ciaren serve
+```
+
+[uv](https://docs.astral.sh/uv/getting-started/installation/) installs the latest
+PyPI release in a cached environment and starts it. Ciaren needs Python 3.12+;
+if your machine has no compatible Python, uv downloads one for you. Data is
+stored in the directory where you run the command, as with a pip install.
+
+Open `http://localhost:8055`, then open **Projects -> Demo**. The first start
+seeds sample datasets and working example flows, so you can preview, run, and
+export something real before uploading your own data.
 
 ### Install From PyPI
 
@@ -101,13 +117,10 @@ python -m pip install ciaren
 ciaren serve
 ```
 
-Open `http://localhost:8055`, then open **Projects -> Demo**. The first start
-seeds sample datasets and working example flows, so you can preview, run, and
-export something real before uploading your own data.
-
 For repeatable evaluation, pin the release version:
 
 ```bash
+uvx ciaren@0.5.0 serve
 python -m pip install "ciaren==0.5.0"
 ```
 
