@@ -14,6 +14,19 @@ breaking changes may still happen between `0.x` releases.
   read saved assistant activity, set upload dialects and Excel sheets, and
   require a saved revision when updating or running a flow. Webhook callers
   can reuse a delivery's idempotency key when retrying.
+- **Docker image on GHCR.** Each release tag publishes a `linux/amd64` and
+  `linux/arm64` image to `ghcr.io/ciaren-labs/ciaren` under its version tag,
+  and final releases also move `latest`, so
+  `docker run -p 127.0.0.1:8055:8055 -v ciaren-data:/data ghcr.io/ciaren-labs/ciaren`
+  needs no checkout. `docker compose up` pulls that image and builds the
+  checkout when it cannot; `CIAREN_IMAGE_TAG` pins a release.
+
+### Changed
+
+- The install docs and README lead with `uvx ciaren serve`, which runs the
+  latest release in one line and lets uv download Python 3.12+ when needed. The
+  README now opens with the canvas, previews and code export, and presents the
+  Flow assistant as optional.
 
 ### Fixed
 
@@ -31,6 +44,9 @@ breaking changes may still happen between `0.x` releases.
 - **Named SQL and storage outputs.** A `dataset_name` on an SQL or storage
   output now registers the run's copy as a Parquet dataset. Before, the copy
   was read as CSV, so registration failed and the run only logged a warning.
+- **PyPI project page.** Every relative link and image in the package
+  description now points to GitHub, so the README images, changelog, license
+  and contributing links work on pypi.org.
 
 ### Security
 
