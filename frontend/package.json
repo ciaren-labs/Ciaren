@@ -56,6 +56,6 @@
     "typescript-eslint": "^8.72.1",
     "vite": "^8.3.8",
     "vitest": "^4.1.10",
-    "@tailwindcss/postcss": "^4.3.3"
+    "@tailwindcss/postcss": "^4.3.5"
   }
 }
