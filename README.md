@@ -140,7 +140,8 @@ cd Ciaren
 docker compose up --build
 ```
 
-Open `http://localhost:8055`. Data lives in the `ciaren-data` volume. A container has no OS keychain, so give the
+Open `http://localhost:8055`. `docker run` keeps data in the `ciaren-data` volume;
+Compose prefixes the project name, so the checkout keeps it in `ciaren_ciaren-data`. A container has no OS keychain, so give the
 assistant its provider key through a server secret instead of the Connections
 page. See [Deployment and credentials](docs/guide/flow-assistant.md#deployment-and-credentials).
 

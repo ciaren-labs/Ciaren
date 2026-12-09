@@ -183,7 +183,9 @@ Without Compose, publish a different host port:
 
 ## Data persistence
 
-`docker-compose.yml` uses a named volume, `ciaren-data`. Uploads, run outputs, the
+`docker-compose.yml` uses a named volume, `ciaren-data`, which Compose creates as
+`<project>_ciaren-data` (`ciaren_ciaren-data` in a `Ciaren` checkout). That is a
+different volume from the `ciaren-data` that `docker run` creates. Uploads, run outputs, the
 SQLite database, and MLflow data all live there. To use a **bind mount** instead,
 which is easier to inspect and back up:
 
