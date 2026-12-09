@@ -38,6 +38,13 @@ breaking changes may still happen between `0.x` releases.
   output now registers the run's copy as a Parquet dataset. Before, the copy
   was read as CSV, so registration failed and the run only logged a warning.
 
+### Security
+
+- MLflow now requires 3.18.0 or later (CVE-2026-53995). The frontend moves to
+  React Router 7, which fixes open-redirect and ReDoS advisories with no 6.x
+  patch, and its lock file picks up patched cross-spawn, minimatch, Vitest and
+  typescript-eslint releases.
+
 ## [0.5.0] - 2026-11-29
 
 This release diagnoses failed runs on the Flow assistant panel, shows what each
