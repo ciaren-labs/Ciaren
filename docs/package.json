@@ -27,7 +27,7 @@
     "vitepress": "^1.1.4",
     "typescript": "^6.0.3",
     "markdownlint-cli": "^0.50.1",
-    "prettier": "^3.10.1"
+    "prettier": "^3.10.2"
   },
   "overrides": {
     "markdownlint": {
