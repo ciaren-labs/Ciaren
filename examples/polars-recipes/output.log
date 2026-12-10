@@ -1,0 +1,165 @@
+python 3.13.5 | polars 2.2.0 | pandas 3.1.2
+
+========================================================================
+1. Split a column by a delimiter
+========================================================================
+shape: (5, 4)
+┌──────────┬──────────────┬────────┬───────────┐
+│ store_id ┆ location     ┆ region ┆ city      │
+│ ---      ┆ ---          ┆ ---    ┆ ---       │
+│ str      ┆ str          ┆ str    ┆ str       │
+╞══════════╪══════════════╪════════╪═══════════╡
+│ S1       ┆ EU|Paris     ┆ EU     ┆ Paris     │
+│ S2       ┆ US|Boston    ┆ US     ┆ Boston    │
+│ S3       ┆ EU           ┆ EU     ┆ null      │
+│ S4       ┆ null         ┆ null   ┆ null      │
+│ S5       ┆ US|Austin|TX ┆ US     ┆ Austin|TX │
+└──────────┴──────────────┴────────┴───────────┘
+shape: (1, 4)
+┌──────────┬──────────────┬────────┬────────┐
+│ store_id ┆ location     ┆ region ┆ city   │
+│ ---      ┆ ---          ┆ ---    ┆ ---    │
+│ str      ┆ str          ┆ str    ┆ str    │
+╞══════════╪══════════════╪════════╪════════╡
+│ S5       ┆ US|Austin|TX ┆ US     ┆ Austin │
+└──────────┴──────────────┴────────┴────────┘
+  store_id      location region       city
+0       S1      EU|Paris     EU      Paris
+1       S2     US|Boston     US     Boston
+2       S3            EU     EU        NaN
+3       S4           NaN    NaN        NaN
+4       S5  US|Austin|TX     US  Austin|TX
+check: pandas and Polars split results are identical
+check: rows with more pieces than columns: ['S5']
+split to rows: polars 9 rows, pandas 9 rows
+
+========================================================================
+2. Long to wide (pivot) and back
+========================================================================
+pivot without aggregate_function: ComputeError: aggregation 'item' expected no or a single value, got 2 values
+shape: (2, 4)
+┌────────┬─────────┬─────────┬─────────┐
+│ region ┆ 2026-01 ┆ 2026-02 ┆ 2026-03 │
+│ ---    ┆ ---     ┆ ---     ┆ ---     │
+│ str    ┆ i64     ┆ i64     ┆ i64     │
+╞════════╪═════════╪═════════╪═════════╡
+│ EU     ┆ 150     ┆ 90      ┆ 150     │
+│ US     ┆ 215     ┆ 210     ┆ 0       │
+└────────┴─────────┴─────────┴─────────┘
+shape: (2, 4)
+┌────────┬─────────┬─────────┬─────────┐
+│ region ┆ 2026-01 ┆ 2026-02 ┆ 2026-03 │
+│ ---    ┆ ---     ┆ ---     ┆ ---     │
+│ str    ┆ i64     ┆ i64     ┆ i64     │
+╞════════╪═════════╪═════════╪═════════╡
+│ EU     ┆ 150     ┆ 90      ┆ 150     │
+│ US     ┆ 215     ┆ 210     ┆ null    │
+└────────┴─────────┴─────────┴─────────┘
+  region  2026-01  2026-02  2026-03
+0     EU    150.0     90.0    150.0
+1     US    215.0    210.0      NaN
+pandas dtypes: {'region': <StringDtype(na_value=nan)>, '2026-01': dtype('float64'), '2026-02': dtype('float64'), '2026-03': dtype('float64')}
+check: long total 815 == wide total 815
+check: round trip rows, aggregate_function='sum': 6 (expected 5)
+check: round trip rows, group_by then pivot: 5; unpivot(pivot(x)) == group_by-sum(x)
+check: pandas and Polars pivots are identical after the cast
+check: LazyFrame.pivot with on_columns == eager pivot
+
+========================================================================
+3. Bin a numeric column
+========================================================================
+shape: (5, 2)
+┌─────┬───────┐
+│ age ┆ band  │
+│ --- ┆ ---   │
+│ i64 ┆ enum  │
+╞═════╪═══════╡
+│ 85  ┆ 65+   │
+│ 56  ┆ 35-64 │
+│ 62  ┆ 35-64 │
+│ 81  ┆ 65+   │
+│ 52  ┆ 35-64 │
+└─────┴───────┘
+shape: (4, 2)
+┌───────┬───────┐
+│ band  ┆ count │
+│ ---   ┆ ---   │
+│ enum  ┆ u32   │
+╞═══════╪═══════╡
+│ 65+   ┆ 317   │
+│ 35-64 ┆ 309   │
+│ 0-17  ┆ 190   │
+│ 18-34 ┆ 184   │
+└───────┴───────┘
+check: rows in a different band than pandas, right_closed=True: 0
+check: rows in a different band than pandas, default (left-closed): 45
+pl.Expr.cut still runs: 1000 rows; warning: DeprecationWarning: `cut` is deprecated; use `bin_intervals` instead
+check: cut vs pandas mismatches: 0
+pandas qcut counts: [250, 250, 250, 250]
+polars bin_quantiles counts: [250, 250, 250, 250]
+check: quartile assignments that differ from pandas: 0 of 1000
+tied integers, pandas qcut(duplicates='drop') counts: [459, 210, 154, 177]
+tied integers, polars bin_quantiles counts: [459, 210, 154, 177]
+tied integers, polars bin_ranks counts: [250, 250, 250, 250]
+
+========================================================================
+4. One-hot encode
+========================================================================
+shape: (5, 5)
+┌─────┬────────────┬─────────────┬────────────┬───────────┐
+│ id  ┆ color_blue ┆ color_green ┆ color_null ┆ color_red │
+│ --- ┆ ---        ┆ ---         ┆ ---        ┆ ---       │
+│ i64 ┆ u8         ┆ u8          ┆ u8         ┆ u8        │
+╞═════╪════════════╪═════════════╪════════════╪═══════════╡
+│ 1   ┆ 0          ┆ 0           ┆ 0          ┆ 1         │
+│ 2   ┆ 1          ┆ 0           ┆ 0          ┆ 0         │
+│ 3   ┆ 0          ┆ 0           ┆ 1          ┆ 0         │
+│ 4   ┆ 0          ┆ 0           ┆ 0          ┆ 1         │
+│ 5   ┆ 0          ┆ 1           ┆ 0          ┆ 0         │
+└─────┴────────────┴─────────────┴────────────┴───────────┘
+   id  color_blue  color_green  color_red
+0   1           0            0          1
+1   2           1            0          0
+2   3           0            0          0
+3   4           0            0          1
+4   5           0            1          0
+pandas columns: ['id', 'color_blue', 'color_green', 'color_red']
+check: flags per row in Polars: [1, 1, 1, 1, 1]
+check: flags per row in pandas: [1, 1, 0, 1, 1]
+check: pandas get_dummies(dummy_na=True) == Polars to_dummies after renaming
+shape: (2, 4)
+┌─────┬────────────┬─────────────┬───────────┐
+│ id  ┆ color_blue ┆ color_green ┆ color_red │
+│ --- ┆ ---        ┆ ---         ┆ ---       │
+│ i64 ┆ u8         ┆ u8          ┆ u8        │
+╞═════╪════════════╪═════════════╪═══════════╡
+│ 6   ┆ 0          ┆ 0           ┆ 1         │
+│ 7   ┆ 0          ┆ 0           ┆ 0         │
+└─────┴────────────┴─────────────┴───────────┘
+to_dummies on the same batch would give: ['id', 'color_purple', 'color_red']
+
+========================================================================
+5. Excel to Parquet
+========================================================================
+wrote orders.xlsx: sheet 'orders' 300 rows (row 250 has amount='pending'), sheet 'returns' 3 rows
+polars schema: {'order_id': Int64, 'order_date': Date, 'zip': String, 'amount': Float64}
+polars nulls in amount: 1  <- 'pending' became null
+polars schema, text in row 50: {'order_id': Int64, 'amount': String}
+check: values that are not numbers:
+shape: (1, 4)
+┌──────────┬────────────┬───────┬─────────┐
+│ order_id ┆ order_date ┆ zip   ┆ amount  │
+│ ---      ┆ ---        ┆ ---   ┆ ---     │
+│ i64      ┆ date       ┆ str   ┆ str     │
+╞══════════╪════════════╪═══════╪═════════╡
+│ 250      ┆ 2026-01-11 ┆ 02350 ┆ pending │
+└──────────┴────────────┴───────┴─────────┘
+pandas dtypes: {'order_id': 'int64', 'order_date': 'datetime64[us]', 'zip': 'int64', 'amount': 'object'}
+pandas to_parquet: ArrowInvalid: ("Could not convert 'pending' with type str: tried to convert to double", 'Conversion failed for column amount with type object')
+parquet from polars: {'order_id': Int64, 'order_date': Date, 'zip': String, 'amount': Float64}
+parquet from pandas: {'order_id': Int64, 'order_date': Datetime(time_unit='us', time_zone=None), 'zip': String, 'amount': Float64}
+check: both Parquet files hold the same 300 rows after the date cast
+sheet 'orders': 300 rows -> orders.parquet
+sheet 'returns': 3 rows -> returns.parquet
+
+wrote figures/quartile_bins_ties.png: {'pandas qcut(4)': [459, 210, 154, 177], 'Polars bin_quantiles(4)': [459, 210, 154, 177], 'Polars bin_ranks(4)': [250, 250, 250, 250]}
