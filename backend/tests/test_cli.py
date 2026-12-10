@@ -359,8 +359,9 @@ def test_db_upgrade_creates_schema_from_migrations(monkeypatch: pytest.MonkeyPat
     assert {"projects", "flows", "flow_runs", "schedules", "alembic_version"} <= names
 
 
+@pytest.mark.parametrize("schema_source", ["migrations", "models"])
 def test_db_upgrade_adopts_create_all_schema(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str], schema_source: str
 ) -> None:
     """A DB with the app tables but no alembic_version (bootstrapped by the
     startup create_all) must be adopted, not have its tables re-created."""
@@ -368,11 +369,25 @@ def test_db_upgrade_adopts_create_all_schema(
     monkeypatch.setenv("CIAREN_DATABASE_URL", _sqlite_url(db))
     _clear_settings_cache()
     try:
-        cli.main(["db", "upgrade"])  # build full schema + version table
+        if schema_source == "migrations":
+            cli.main(["db", "upgrade"])  # build full schema + version table
+        else:
+            from sqlalchemy import create_engine
+
+            from app.core.database import Base
+
+            engine = create_engine(f"sqlite:///{db.as_posix()}")
+            try:
+                Base.metadata.create_all(engine)
+            finally:
+                engine.dispose()
         con = sqlite3.connect(db)
-        con.execute("DROP TABLE alembic_version")  # simulate an older create_all-only DB
+        con.execute("DROP TABLE IF EXISTS alembic_version")  # simulate an older create_all-only DB
         con.execute("DROP TABLE assistant_activity")
         con.execute("DROP TABLE assistant_keys")
+        con.execute(
+            "CREATE TABLE unrelated_application (value TEXT, external_id INTEGER REFERENCES unrelated_missing(id))"
+        )
         con.commit()
         con.close()
         capsys.readouterr()  # discard first run's output
@@ -382,6 +397,58 @@ def test_db_upgrade_adopts_create_all_schema(
     out = capsys.readouterr().out.lower()
     assert "adopted" in out
     assert {"alembic_version", "assistant_activity", "assistant_keys"} <= _table_names(db)
+    assert "unrelated_application" in _table_names(db)
+
+
+@pytest.mark.parametrize(
+    "schema_case", ["historical", "additive-startup", "missing-primary-key", "missing-webhook-unique"]
+)
+def test_db_upgrade_refuses_to_stamp_incomplete_legacy_schema(monkeypatch, tmp_path, schema_case):
+    from alembic import command
+
+    from app.db.migrations import make_alembic_config, upgrade
+
+    db = tmp_path / "legacy.db"
+    monkeypatch.setenv("CIAREN_DATABASE_URL", _sqlite_url(db))
+    _clear_settings_cache()
+    try:
+        command.upgrade(make_alembic_config(), "head" if schema_case.startswith("missing-") else "a7b8c9d0e1f2")
+        with sqlite3.connect(db) as con:
+            con.execute("DROP TABLE alembic_version")
+            if schema_case == "additive-startup":
+                con.execute("ALTER TABLE flow_runs ADD COLUMN webhook_idempotency_key VARCHAR(255)")
+            if schema_case == "missing-primary-key":
+                con.execute("DROP TABLE app_settings")
+                con.execute(
+                    "CREATE TABLE app_settings "
+                    "(key VARCHAR(64) NOT NULL, value_json JSON NOT NULL, updated_at DATETIME NOT NULL)"
+                )
+            con.execute(
+                "INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)",
+                ("dummy-key", '"dummy-value"'),
+            )
+        if schema_case == "missing-webhook-unique":
+            from alembic.migration import MigrationContext
+            from alembic.operations import Operations
+            from sqlalchemy import create_engine
+
+            engine = create_engine(f"sqlite:///{db.as_posix()}")
+            try:
+                with engine.begin() as connection:
+                    operations = Operations(MigrationContext.configure(connection))
+                    with operations.batch_alter_table("flow_runs") as batch:
+                        batch.drop_constraint("uq_flow_run_webhook_idempotency_key", type_="unique")
+            finally:
+                engine.dispose()
+        with pytest.raises(ValueError, match="cannot adopt"):
+            upgrade()
+        assert "alembic_version" not in _table_names(db)
+        with sqlite3.connect(db) as con:
+            assert con.execute("SELECT value_json FROM app_settings WHERE key = 'dummy-key'").fetchone() == (
+                '"dummy-value"',
+            )
+    finally:
+        _clear_settings_cache()
 
 
 def test_db_reset_requires_yes(monkeypatch: pytest.MonkeyPatch) -> None:

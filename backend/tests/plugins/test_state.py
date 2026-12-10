@@ -5,8 +5,107 @@ from __future__ import annotations
 import json
 import warnings
 
+import pytest
+
+from app.core.exceptions import ConflictError
 from app.plugin_api import Permission
 from app.plugins.state import PluginStateStore
+
+
+def test_stale_writer_cannot_restore_revoked_approval(tmp_path):
+    path = tmp_path / "state.json"
+    initial = PluginStateStore(path)
+    initial.set_approved("plugin", True)
+    initial.save()
+    stale = PluginStateStore(path)
+    revoked = PluginStateStore(path)
+    revoked.set_approved("plugin", False)
+    revoked.save()
+    stale.note_seen("another-plugin")
+    with pytest.raises(ConflictError):
+        stale.save()
+    assert not PluginStateStore(path).is_approved("plugin")
+
+
+def test_lock_waits_for_a_brief_concurrent_operation(tmp_path):
+    import threading
+    import time
+
+    from app.plugins.state import plugin_state_lock
+
+    path = tmp_path / "state.json"
+    held, release = threading.Event(), threading.Event()
+
+    def _hold() -> None:
+        with plugin_state_lock(path):
+            held.set()
+            release.wait(5)
+            time.sleep(0.2)
+
+    holder = threading.Thread(target=_hold)
+    holder.start()
+    try:
+        assert held.wait(5)
+        release.set()
+        # A concurrent registry load queues behind the operation instead of a 409.
+        with plugin_state_lock(path):
+            pass
+    finally:
+        release.set()
+        holder.join(5)
+
+
+def test_lock_contention_still_fails_closed_after_the_wait(tmp_path, monkeypatch):
+    import threading
+
+    from app.plugins import state as state_module
+
+    monkeypatch.setattr(state_module, "_LOCK_WAIT_SECONDS", 0.1)
+    path = tmp_path / "state.json"
+    held, release = threading.Event(), threading.Event()
+
+    def _hold() -> None:
+        with state_module.plugin_state_lock(path):
+            held.set()
+            release.wait(5)
+
+    holder = threading.Thread(target=_hold)
+    holder.start()
+    try:
+        assert held.wait(5)
+        with pytest.raises(ConflictError), state_module.plugin_state_lock(path):
+            pass
+    finally:
+        release.set()
+        holder.join(5)
+
+
+async def test_lock_contention_on_the_event_loop_fails_at_once(tmp_path):
+    import threading
+    import time
+
+    from app.plugins.state import plugin_state_lock
+
+    path = tmp_path / "state.json"
+    held, release = threading.Event(), threading.Event()
+
+    def _hold() -> None:
+        with plugin_state_lock(path):
+            held.set()
+            release.wait(10)
+
+    holder = threading.Thread(target=_hold)
+    holder.start()
+    try:
+        assert held.wait(5)
+        started = time.monotonic()
+        # API routes take the lock on the event loop; waiting there stalls every request.
+        with pytest.raises(ConflictError), plugin_state_lock(path):
+            pass
+        assert time.monotonic() - started < 1
+    finally:
+        release.set()
+        holder.join(10)
 
 
 def test_defaults_for_unknown_plugin(tmp_path):

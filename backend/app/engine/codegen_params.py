@@ -24,6 +24,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from app.engine.codegen_common import python_comment_text
 from app.engine.parameters import _FULL_REF, _REF, read_parameter_specs, resolve_values
 
 
@@ -66,7 +67,7 @@ def parameter_block_lines(graph: dict[str, Any]) -> list[str]:
     for spec in specs:
         name = spec["name"]
         desc = spec.get("description")
-        comment = f"  # {desc}" if desc else ""
+        comment = f"  # {python_comment_text(str(desc))}" if desc else ""
         lines.append(f"{name} = {values[name]!r}{comment}")
     return lines
 

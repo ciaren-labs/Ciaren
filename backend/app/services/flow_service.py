@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.exceptions import NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.db.models.flow import DISABLED_BY_DATASET, DISABLED_BY_PROJECT, DISABLED_MANUAL, Flow
 from app.db.models.project import Project
 from app.db.models.run import FlowRun
@@ -35,6 +35,7 @@ from app.schemas.flow import (
     FlowRead,
     FlowUpdate,
 )
+from app.services.dataset_service import LIVE_RUN_STATUSES, run_start_lock
 from app.services.flow_revision import claim_revision, next_revision
 from app.services.project_service import ProjectService
 
@@ -383,14 +384,17 @@ class FlowService:
         relationships must be loaded before ``session.delete`` — an unloaded
         lazy relationship can't be fetched during the async flush.
         """
-        result = await self.db.execute(
-            select(Flow).options(selectinload(Flow.runs), selectinload(Flow.schedules)).where(Flow.id == flow_id)
-        )
-        flow = result.scalar_one_or_none()
-        if flow is None:
-            raise NotFoundError("Flow", flow_id)
-        await self.db.delete(flow)
-        await self.db.commit()
+        async with run_start_lock:
+            result = await self.db.execute(
+                select(Flow).options(selectinload(Flow.runs), selectinload(Flow.schedules)).where(Flow.id == flow_id)
+            )
+            flow = result.scalar_one_or_none()
+            if flow is None:
+                raise NotFoundError("Flow", flow_id)
+            if any(run.status in LIVE_RUN_STATUSES for run in flow.runs):
+                raise ConflictError("This flow has an in-progress run. Wait for the run to finish before deleting it.")
+            await self.db.delete(flow)
+            await self.db.commit()
 
     async def disable_flows_for_dataset(self, dataset_id: str) -> None:
         """Disable all flows whose graph references the given dataset as an input.

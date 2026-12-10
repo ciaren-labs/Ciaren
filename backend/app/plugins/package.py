@@ -23,12 +23,19 @@ import hashlib
 import json
 import logging
 import os
+import stat
+import struct
+import unicodedata
+import zlib
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
-from typing import Literal
-from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
+from typing import BinaryIO, Literal
+from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from app.plugin_api import PluginManifest, validate_manifest
 from app.plugin_api.signing import SigningUnavailableError, sign, verify
@@ -36,6 +43,27 @@ from app.plugin_api.signing import SigningUnavailableError, sign, verify
 MANIFEST_FILENAME = "ciaren-plugin.json"
 SIGNATURE_FILENAME = "ciaren-signature.json"
 TRUSTED_KEYS_ENV = "CIAREN_TRUSTED_PLUGIN_KEYS"
+
+MAX_ENTRY_BYTES = 256 * 1024 * 1024
+MAX_TOTAL_BYTES = 1024 * 1024 * 1024
+MAX_ENTRIES = 10_000
+MAX_METADATA_BYTES = 1024 * 1024
+MAX_CENTRAL_DIRECTORY_BYTES = 16 * 1024 * 1024
+_WINDOWS_DEVICES = {
+    "con",
+    "prn",
+    "aux",
+    "nul",
+    "conin$",
+    "conout$",
+    *(f"com{i}" for i in "123456789¹²³"),
+    *(f"lpt{i}" for i in "123456789¹²³"),
+}
+_END_SIGNATURE = b"PK\x05\x06"
+_END_OF_DIRECTORY = struct.Struct("<4s4H2IH")
+# Central directory header, skipping fields unused by the bounded scan.
+_CENTRAL_HEADER = struct.Struct("<4s24x4H10x")
+_ZIP_READ_ERRORS = (BadZipFile, EOFError, NotImplementedError, UnicodeDecodeError, zlib.error)
 
 logger = logging.getLogger("app.plugins.package")
 
@@ -73,6 +101,70 @@ class PackageError(ValueError):
     """A malformed ``.ciarenplugin`` (not a zip, missing/invalid manifest)."""
 
 
+def is_portable_component(name: str) -> bool:
+    """Whether a path component has an unambiguous ordinary-file identity."""
+    return (
+        name not in ("", ".", "..")
+        and not name.endswith((".", " "))
+        and name.partition(".")[0].rstrip(" ").casefold() not in _WINDOWS_DEVICES
+        and not any(ord(character) < 32 or character in '/\\:<>"|?*' for character in name)
+    )
+
+
+def validate_archive(zf: ZipFile) -> list[ZipInfo]:
+    """Preflight all metadata before any decompression or destination writes.
+
+    Names must identify one portable destination: signatures sort names, while
+    extraction follows archive order. Aliases would make those disagree.
+    """
+    entries = zf.infolist()
+    if len(entries) > MAX_ENTRIES:
+        raise PackageError("package has too many entries")
+    destinations: list[tuple[tuple[str, ...], list[str], ZipInfo]] = []
+    total = 0
+    for entry in entries:
+        name = entry.filename
+        parts = name.removesuffix("/").split("/")
+        if name != entry.orig_filename or any(not is_portable_component(part) for part in parts):
+            raise PackageError(f"unsafe path in package: {entry.orig_filename!r}")
+        if (entry.external_attr >> 16) & 0o170000 == 0o120000:
+            raise PackageError(f"package contains a symlink entry: {name!r}")
+        if entry.compress_type not in (ZIP_STORED, ZIP_DEFLATED):
+            raise PackageError(f"unsupported compression for package entry {name!r}")
+        if entry.flag_bits & 1:
+            raise PackageError(f"encrypted package entry {name!r}")
+        limit = MAX_ENTRY_BYTES
+        if name in (MANIFEST_FILENAME, SIGNATURE_FILENAME):
+            limit = min(limit, MAX_METADATA_BYTES)
+        if entry.file_size > limit:
+            raise PackageError(f"entry {name!r} is too large ({entry.file_size} bytes)")
+        total += entry.file_size
+        if total > MAX_TOTAL_BYTES:
+            raise PackageError("package exceeds the maximum uncompressed size")
+        normalized_parts = (unicodedata.normalize("NFC", part) for part in parts)
+        # Windows uses uppercase mappings, while other filesystems can casefold.
+        key = tuple(unicodedata.normalize("NFC", part.casefold().upper()) for part in normalized_parts)
+        destinations.append((key, parts, entry))
+
+    # Sorting puts every spelling of a filesystem path, including implicit
+    # directory parents, together. Adjacent entries suffice to detect conflicts.
+    destinations.sort(key=lambda destination: destination[0])
+    for preceding, following in pairwise(destinations):
+        previous_key, previous_parts, previous = preceding
+        key, parts, entry = following
+        if previous_key == key:
+            raise PackageError(f"ambiguous path in package: {entry.filename!r}")
+        for index, (previous_part, part) in enumerate(zip(previous_key, key)):
+            if previous_part != part:
+                break
+            if previous_parts[index] != parts[index]:
+                raise PackageError(f"ambiguous path in package: {entry.filename!r}")
+        else:
+            if not previous.is_dir():
+                raise PackageError(f"file used as a directory in package: {previous.filename!r}")
+    return entries
+
+
 @dataclass
 class VerifyResult:
     """Outcome of verifying a ``.ciarenplugin``."""
@@ -85,6 +177,8 @@ class VerifyResult:
     #: The signing key's id ("" when unsigned) — recorded per install so a later
     #: reinstall under a *different* key can be detected and re-gated (TOFU).
     key_id: str = ""
+    #: Only populated after successful verification with a known public key.
+    signer_fingerprint: str = ""
 
     @property
     def ok(self) -> bool:
@@ -105,22 +199,33 @@ class VerifyResult:
 def compute_digest_from_zip(zf: ZipFile) -> str:
     """Deterministic SHA-256 over all entries except the signature file.
 
-    ``namelist()`` can contain the same name twice (a malformed build with
-    duplicate entries); ``sorted(set(...))`` collapses those so the digest matches
-    what extraction leaves on disk (last-writer-wins → one file per name)."""
+    Ambiguous destinations are rejected before reading any member."""
+    return _digest_members(zf, validate_archive(zf))
+
+
+def _digest_members(zf: ZipFile, entries: list[ZipInfo]) -> str:
     h = hashlib.sha256()
-    names = sorted({n for n in zf.namelist() if n != SIGNATURE_FILENAME and not n.endswith("/")})
-    for name in names:
-        data = zf.read(name)
-        h.update(name.encode("utf-8"))
-        h.update(len(data).to_bytes(8, "big"))
-        h.update(data)
+    for entry in sorted(entries, key=lambda item: item.filename):
+        if entry.filename == SIGNATURE_FILENAME or entry.is_dir():
+            continue
+        h.update(entry.filename.encode("utf-8"))
+        h.update(entry.file_size.to_bytes(8, "big"))
+        try:
+            with zf.open(entry) as source:
+                size = 0
+                while chunk := source.read(1024 * 1024):
+                    h.update(chunk)
+                    size += len(chunk)
+                if size != entry.file_size:
+                    raise PackageError(f"wrong uncompressed size for package entry {entry.filename!r}")
+        except _ZIP_READ_ERRORS as exc:
+            raise PackageError(f"could not read package entry {entry.filename!r}: {exc}") from exc
     return h.hexdigest()
 
 
 def compute_package_digest(path: str | os.PathLike[str]) -> str:
-    with _open_zip(path) as zf:
-        return compute_digest_from_zip(zf)
+    with open_package(path) as zf:
+        return _digest_members(zf, zf.infolist())
 
 
 def compute_manifest_digest(manifest_path: str | os.PathLike[str]) -> str:
@@ -131,16 +236,32 @@ def compute_manifest_digest(manifest_path: str | os.PathLike[str]) -> str:
     trust — ``license_required`` and the declared ``permissions`` are read from
     it — so a manifest edit deserves its own precise "manifest changed" error
     rather than a generic code-tamper message."""
-    return hashlib.sha256(Path(manifest_path).read_bytes()).hexdigest()
+    return hashlib.sha256(_read_installed_manifest_bytes(Path(manifest_path))).hexdigest()
+
+
+def read_installed_manifest(path: Path) -> PluginManifest:
+    """Read and validate a bounded manifest from a local plugin directory."""
+    return validate_manifest(json.loads(_read_installed_manifest_bytes(path).decode("utf-8")))
+
+
+def _read_installed_manifest_bytes(path: Path) -> bytes:
+    limit = min(MAX_METADATA_BYTES, MAX_ENTRY_BYTES)
+    with path.open("rb") as source:
+        raw = source.read(limit + 1)
+    if len(raw) > limit:
+        raise OSError(f"plugin manifest is too large: {path}")
+    return raw
 
 
 #: File suffixes covered by :func:`compute_directory_digest` — the files whose
-#: modification means *different code runs on import*: ``.py`` source, bare
-#: ``.pyc`` (how ``compile_python`` packages ship their code), and native
-#: extension modules. Deliberately NOT every file in the tree: a plugin that
-#: legitimately writes cache/data files inside its own install directory at
-#: runtime must never be mistaken for tampered.
-CODE_SUFFIXES = (".py", ".pyc", ".pyd", ".so")
+#: modification means *different code runs on import*: ``.py`` and ``.pyw``
+#: source (Windows imports both), bare ``.pyc`` (how ``compile_python`` packages
+#: ship their code), and native extension modules. The list is fixed rather than
+#: read from ``importlib.machinery`` so the digest does not depend on the host OS.
+#: Deliberately NOT every file in the tree: a plugin that legitimately writes
+#: cache/data files inside its own install directory at runtime must never be
+#: mistaken for tampered.
+CODE_SUFFIXES = (".py", ".pyw", ".pyc", ".pyd", ".so")
 
 
 def compute_directory_digest(plugin_dir: str | os.PathLike[str]) -> str:
@@ -175,58 +296,159 @@ def compute_directory_digest(plugin_dir: str | os.PathLike[str]) -> str:
     Best-effort like the manifest check: the recorded baseline lives in the same
     user-writable state file, so this is defense in depth, not DRM."""
     base = Path(plugin_dir)
+    if base.is_symlink() or base.is_junction():
+        raise OSError("plugin root is a filesystem link")
     h = hashlib.sha256()
     entries: list[tuple[str, Path]] = []
-    # os.walk(followlinks=False) never descends into a symlinked directory, so a
-    # symlink loop planted in the install dir can neither spin us forever nor walk
-    # us out of the tree.
-    for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
-        dirnames[:] = [d for d in dirnames if d != "__pycache__"]
-        for name in filenames:
-            path = Path(dirpath) / name
-            rel = path.relative_to(base).as_posix()
-            # Case-insensitive suffix match: on a case-insensitive filesystem
-            # (Windows/macOS) "evil.PY" is just as importable as "evil.py" and must
-            # not slip past the digest.
-            if path.suffix.lower() in CODE_SUFFIXES or rel == MANIFEST_FILENAME:
+    count = 0
+    pending = [base]
+    while pending:
+        with os.scandir(pending.pop()) as children:
+            for child in children:
+                path = Path(child.path)
+                is_directory = child.is_dir()
+                if is_directory and child.name == "__pycache__":
+                    continue
+                count += 1
+                if count > MAX_ENTRIES:
+                    raise OSError("plugin tree contains too many entries")
+                if path.is_junction() or (is_directory and child.is_symlink()):
+                    raise OSError(f"plugin directory is a filesystem link: {path}")
+                if is_directory:
+                    pending.append(path)
+                    continue
+                rel = path.relative_to(base).as_posix()
+                # Native and Python code suffixes are case-insensitive on some filesystems.
+                if path.suffix.lower() not in CODE_SUFFIXES and rel != MANIFEST_FILENAME:
+                    continue
+                if child.is_symlink():
+                    raise OSError(f"plugin code is a filesystem link: {path}")
+                if not child.is_file(follow_symlinks=False):
+                    raise OSError(f"plugin code is not a regular file: {path}")
                 entries.append((rel, path))
+    total = 0
     for rel, path in sorted(entries):
-        data = path.read_bytes()
-        h.update(rel.encode("utf-8"))
-        h.update(len(data).to_bytes(8, "big"))
-        h.update(data)
+        limit = min(MAX_METADATA_BYTES, MAX_ENTRY_BYTES) if rel == MANIFEST_FILENAME else MAX_ENTRY_BYTES
+        with path.open("rb") as source:
+            metadata = os.fstat(source.fileno())
+            if not stat.S_ISREG(metadata.st_mode):
+                raise OSError(f"plugin code is not a regular file: {path}")
+            size = metadata.st_size
+            if size > limit:
+                raise OSError(f"plugin file is too large: {path}")
+            total += size
+            if total > MAX_TOTAL_BYTES:
+                raise OSError("plugin tree exceeds the maximum uncompressed size")
+            h.update(rel.encode("utf-8"))
+            h.update(size.to_bytes(8, "big"))
+            remaining = size
+            while remaining and (chunk := source.read(min(remaining, 1024 * 1024))):
+                h.update(chunk)
+                remaining -= len(chunk)
+            if remaining or source.read(1):
+                raise OSError(f"plugin file size changed while reading: {path}")
     return h.hexdigest()
 
 
-def _open_zip(path: str | os.PathLike[str]) -> ZipFile:
+def _check_central_directory(source: BinaryIO) -> None:
+    """Bound the central directory before ZipFile allocates its metadata."""
+    source.seek(0, os.SEEK_END)
+    file_end = source.tell()
+    # The EOCD is at the end of the file, before a comment of at most 64 KiB.
+    source.seek(max(0, file_end - _END_OF_DIRECTORY.size - 0xFFFF))
+    tail = source.read(_END_OF_DIRECTORY.size + 0xFFFF)
+    end = tail.rfind(_END_SIGNATURE)
+    if end < 0 or end + _END_OF_DIRECTORY.size > len(tail):
+        raise PackageError("package is missing its ZIP end record")
+    _, disk, start_disk, disk_entries, entries, size, offset, comment_size = _END_OF_DIRECTORY.unpack_from(tail, end)
+    if end + _END_OF_DIRECTORY.size + comment_size != len(tail):
+        raise PackageError("invalid ZIP comment size")
+    directory_end = file_end - len(tail) + end
+    # The ZIP64 locator can override fields even without ZIP64 sentinel values.
+    if directory_end >= 20:
+        source.seek(directory_end - 20)
+        if source.read(4) == b"PK\x06\x07":
+            raise PackageError("ZIP64 plugin archives are not supported")
+    if disk or start_disk or disk_entries != entries:
+        raise PackageError("split plugin archives are not supported")
+    if entries > MAX_ENTRIES:
+        raise PackageError("package has too many entries")
+    if size > MAX_CENTRAL_DIRECTORY_BYTES:
+        raise PackageError("package central directory is too large")
+    if offset + size != directory_end:
+        raise PackageError("invalid package central directory offset")
+
+    count = 0
+    source.seek(offset)
+    while source.tell() < directory_end:
+        header = source.read(_CENTRAL_HEADER.size)
+        if len(header) != _CENTRAL_HEADER.size:
+            raise PackageError("truncated ZIP central directory header")
+        signature, name_size, extra_size, entry_comment_size, member_disk = _CENTRAL_HEADER.unpack(header)
+        if signature != b"PK\x01\x02" or member_disk:
+            raise PackageError("invalid ZIP central directory header")
+        source.seek(name_size + extra_size + entry_comment_size, os.SEEK_CUR)
+        count += 1
+        if count > MAX_ENTRIES:
+            raise PackageError("package has too many entries")
+    if source.tell() != directory_end or count != entries:
+        raise PackageError("invalid ZIP central directory size or entry count")
+
+
+@contextmanager
+def open_package(path: str | os.PathLike[str]) -> Iterator[ZipFile]:
+    """Open an archive only after applying the plugin package limits."""
     try:
-        return ZipFile(path)
-    except (BadZipFile, OSError) as exc:
-        raise PackageError(f"{path} is not a valid .ciarenplugin (zip) archive: {exc}") from exc
+        source = Path(path).open("rb")
+    except OSError as exc:
+        raise PackageError(f"could not open plugin package {path}: {exc}") from exc
+    with source:
+        try:
+            _check_central_directory(source)
+            with ZipFile(source) as archive:
+                validate_archive(archive)
+                yield archive
+        except _ZIP_READ_ERRORS as exc:
+            raise PackageError(f"{path} is not a valid .ciarenplugin (zip) archive: {exc}") from exc
 
 
 def read_manifest(path: str | os.PathLike[str]) -> PluginManifest:
-    with _open_zip(path) as zf:
+    with open_package(path) as zf:
         if MANIFEST_FILENAME not in zf.namelist():
             raise PackageError(f"{path} has no {MANIFEST_FILENAME}")
+        raw = _read_metadata_member(zf, MANIFEST_FILENAME)
         try:
-            data = json.loads(zf.read(MANIFEST_FILENAME))
-        except json.JSONDecodeError as exc:
-            raise PackageError(f"{MANIFEST_FILENAME} in {path} is not valid JSON: {exc}") from exc
-    return validate_manifest(data)
+            return validate_manifest(json.loads(raw))
+        except (ValueError, RecursionError) as exc:
+            raise PackageError(f"{MANIFEST_FILENAME} in {path} is malformed: {exc}") from exc
+
+
+def _read_metadata_member(zf: ZipFile, name: str) -> bytes:
+    limit = min(MAX_METADATA_BYTES, MAX_ENTRY_BYTES)
+    entry = zf.getinfo(name)
+    # Bound the decompression request itself. ZipFile.read() can inflate data
+    # before clipping the result to the entry's declared uncompressed size.
+    with zf.open(entry) as source:
+        raw = source.read(limit + 1)
+    if len(raw) > limit:
+        raise PackageError(f"entry {name!r} is too large ({len(raw)} bytes)")
+    if len(raw) != entry.file_size:
+        raise PackageError(f"wrong uncompressed size for package entry {name!r}")
+    return raw
 
 
 def read_signature(path: str | os.PathLike[str]) -> PackageSignature | None:
-    with _open_zip(path) as zf:
-        if SIGNATURE_FILENAME not in zf.namelist():
-            return None
-        raw = zf.read(SIGNATURE_FILENAME)
-    # A malformed signature file is a bad package, not a server error: surface it
-    # as PackageError (like a malformed manifest) so callers reject it cleanly
-    # instead of letting a raw JSON/validation error escape as a 500.
+    with open_package(path) as zf:
+        return _read_signature(zf, path)
+
+
+def _read_signature(zf: ZipFile, path: str | os.PathLike[str]) -> PackageSignature | None:
+    if SIGNATURE_FILENAME not in zf.namelist():
+        return None
+    raw = _read_metadata_member(zf, SIGNATURE_FILENAME)
     try:
         return PackageSignature.model_validate(json.loads(raw))
-    except (json.JSONDecodeError, ValidationError) as exc:
+    except (ValueError, RecursionError) as exc:
         raise PackageError(f"{SIGNATURE_FILENAME} in {path} is malformed: {exc}") from exc
 
 
@@ -322,8 +544,9 @@ def verify_package(path: str | os.PathLike[str], trusted_keys: dict[str, str] | 
     ``trusted_keys``), ``trusted`` (valid signature from a trusted key).
     """
     trusted = load_trusted_keys() if trusted_keys is None else trusted_keys
-    digest = compute_package_digest(path)
-    sig = read_signature(path)
+    with open_package(path) as archive:
+        digest = _digest_members(archive, archive.infolist())
+        sig = _read_signature(archive, path)
 
     if sig is None:
         return VerifyResult("unsigned", digest, signed=False, reason="package is not signed")
@@ -370,6 +593,7 @@ def verify_package(path: str | os.PathLike[str], trusted_keys: dict[str, str] | 
         reason="valid signature from a trusted key",
         publisher=sig.publisher,
         key_id=sig.key_id,
+        signer_fingerprint=hashlib.sha256(bytes.fromhex(public_hex)).hexdigest(),
     )
 
 
@@ -445,9 +669,13 @@ def sign_package(
     ``ciaren-signature.json``. Rewrites the archive (zips can't update entries).
     """
     src = Path(path)
-    with _open_zip(src) as zf:
-        entries = [(n, zf.read(n)) for n in zf.namelist() if n != SIGNATURE_FILENAME and not n.endswith("/")]
-        digest = compute_digest_from_zip(zf)
+    with open_package(src) as zf:
+        entries = [
+            (n, _read_metadata_member(zf, n) if n == MANIFEST_FILENAME else zf.read(n))
+            for n in zf.namelist()
+            if n != SIGNATURE_FILENAME and not n.endswith("/")
+        ]
+        digest = _digest_members(zf, zf.infolist())
 
     signature = PackageSignature(publisher=publisher, key_id=key_id, digest=digest, signature="")
     # Sign over the canonical payload (digest + signer metadata), not the bare

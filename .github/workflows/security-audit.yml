@@ -53,13 +53,13 @@ jobs:
 
       - name: Audit resolved dependencies
         working-directory: backend
-        # Audit the locked dependency set (all groups + ml extra), matching what
-        # the test job installs. The export includes all transitive dependencies,
+        # Include optional connector extras as well as core and test packages.
+        # The export includes all transitive dependencies,
         # so audit the pinned entries without creating a pip environment.
         # Known vulnerabilities (including unfixable ones) fail the job;
         # --strict also fails on dependency-collection errors or skipped entries.
         run: |
-          uv export --frozen --all-groups --extra ml --no-emit-project \
+          uv export --frozen --all-groups --all-extras --no-emit-project \
             --no-hashes --format requirements-txt > /tmp/requirements.txt
           uvx pip-audit --requirement /tmp/requirements.txt --no-deps --disable-pip --strict --progress-spinner off
 

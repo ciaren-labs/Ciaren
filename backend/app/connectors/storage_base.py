@@ -17,6 +17,7 @@ from typing import Any, Protocol, runtime_checkable
 import pandas as pd
 
 from app.connectors.base import ConnectorError
+from app.engine.excel_io import write_pandas_excel
 from app.engine.ingest import SNIFF_SAMPLE_BYTES, read_delimited, read_excel, sniff_csv_dialect
 
 log = logging.getLogger("app.connectors.storage")
@@ -49,7 +50,7 @@ def serialize_dataframe(df: pd.DataFrame, fmt: str) -> tuple[bytes, str]:
     elif fmt == "tsv":
         df.to_csv(buf, index=False, sep="\t")
     elif fmt == "excel":
-        df.to_excel(buf, index=False)
+        write_pandas_excel(df, buf)
     elif fmt == "parquet":
         df.to_parquet(buf, index=False)
     elif fmt == "json":

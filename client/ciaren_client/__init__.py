@@ -43,7 +43,7 @@ from ciaren_client._types import (
     WebhookStatus,
 )
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 __all__ = [
     "ActivityEntry",

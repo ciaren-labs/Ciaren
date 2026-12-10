@@ -3,7 +3,7 @@
 `ciaren-client` is the lightweight Python SDK for Ciaren. It talks to the
 Ciaren REST API without installing the full application.
 
-> The latest release in this checkout is `0.5.0`. For the unreleased additions below, install from this repository.
+> Version `0.6.0`. Breaking changes are listed in the changelog.
 
 ## Install
 

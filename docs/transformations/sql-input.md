@@ -100,9 +100,12 @@ df_1.to_parquet('result.parquet', index=False)
 import os
 import polars as pl
 from sqlalchemy import URL, create_engine
+from sqlalchemy import MetaData as _MetaData, Table as _Table, select as _select
 
 _engine_1 = create_engine(URL.create('postgresql+psycopg', username='reader', host='host', port=5432, database='shop', password=os.environ['PG_PASSWORD']))
-df_orders = pl.read_database('SELECT * FROM orders', _engine_1.connect())
+with _engine_1.connect() as _connection:
+    _table = _Table('orders', _MetaData(), autoload_with=_connection)
+    df_orders = pl.read_database(_select(_table), _connection)
 df_orders.write_parquet('result.parquet')
 ```
 
@@ -112,9 +115,12 @@ df_orders.write_parquet('result.parquet')
 import os
 import polars as pl
 from sqlalchemy import URL, create_engine
+from sqlalchemy import MetaData as _MetaData, Table as _Table, select as _select
 
 _engine_1 = create_engine(URL.create('sqlite', database='warehouse.db'))
-df_orders = pl.read_database('SELECT * FROM orders', _engine_1.connect())
+with _engine_1.connect() as _connection:
+    _table = _Table('orders', _MetaData(), autoload_with=_connection)
+    df_orders = pl.read_database(_select(_table), _connection)
 df_orders.write_parquet('result.parquet')
 ```
 

@@ -119,7 +119,7 @@ async def _upload_csv(client: AsyncClient, name: str, rows: int = 3) -> str:
     return r.json()["id"]
 
 
-async def test_cancel_running_run_via_api(client: AsyncClient) -> None:
+async def test_cancel_running_run_via_api(client: AsyncClient, isolated_requests) -> None:
     ds_id = await _upload_csv(client, "cancelme.csv")
     # A pythonTransform that sleeps per node gives us a window to cancel in.
     graph = {
@@ -176,7 +176,9 @@ async def test_cancel_running_run_via_api(client: AsyncClient) -> None:
     assert "cancelled" in again.json()["detail"]
 
 
-async def test_process_mode_cancel_refuses_when_siblings_share_the_pool(client: AsyncClient, monkeypatch) -> None:
+async def test_process_mode_cancel_refuses_when_siblings_share_the_pool(
+    client: AsyncClient, isolated_requests, monkeypatch
+) -> None:
     """Recycling the shared process pool would abort every other in-flight
     process run — the endpoint must refuse rather than fail innocent runs."""
     from concurrent.futures import Future
@@ -236,7 +238,7 @@ async def test_process_mode_cancel_refuses_when_siblings_share_the_pool(client: 
     assert finished["status"] == "cancelled"
 
 
-async def test_refused_cancel_leaves_no_cancel_mark(client: AsyncClient, monkeypatch) -> None:
+async def test_refused_cancel_leaves_no_cancel_mark(client: AsyncClient, isolated_requests, monkeypatch) -> None:
     """A refused process-mode cancel must leave the run's cancel event unset —
     otherwise the still-running run later records a genuine timeout/failure as
     "cancelled" (and skips the failure webhook), or in thread mode is actually
@@ -318,7 +320,7 @@ async def test_cancel_finished_run_is_400(client: AsyncClient) -> None:
     assert "success" in r.json()["detail"]
 
 
-async def test_cancelled_run_does_not_notify(client: AsyncClient, monkeypatch) -> None:
+async def test_cancelled_run_does_not_notify(client: AsyncClient, isolated_requests, monkeypatch) -> None:
     """A user stopping a run is not an alert-worthy failure."""
     events: list[str] = []
     from app.services import execution_service as es

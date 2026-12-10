@@ -79,6 +79,18 @@ async def test_trigger_disabled_when_no_secret(client: AsyncClient) -> None:
     assert "not configured" in r.json()["detail"].lower()
 
 
+@pytest.mark.parametrize("secret", ["", "   "])
+async def test_blank_configured_secret_disables_trigger(client, monkeypatch, secret):
+    monkeypatch.setenv("CIAREN_API_TOKEN", "separate-api-token")
+    monkeypatch.setenv("CIAREN_WEBHOOK_SECRET", secret)
+    get_settings.cache_clear()
+    response = await client.post("/api/flows/any-id/trigger", headers={"X-Ciaren-Secret": secret})
+    assert response.status_code == 404, response.text
+    assert "not configured" in response.json()["detail"].lower()
+    status = await client.get("/api/settings/webhook")
+    assert status.json() == {"configured": False}
+
+
 # ---------------------------------------------------------------------------
 # POST /api/flows/{id}/trigger — secret validation
 # ---------------------------------------------------------------------------

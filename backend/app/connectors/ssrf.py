@@ -12,11 +12,9 @@ non-global address.
 Off by default: the common local-first setup legitimately talks to ``localhost``
 or a private-network database, so this is opt-in for shared/untrusted deployments.
 
-When enabled the guard fails closed on ambiguous values: a host containing
-multi-host or URI metacharacters (``,`` ``/`` ``@`` ``?`` ``#`` whitespace, or a
-``scheme://`` prefix) is refused outright, because drivers such as libpq and
-pymongo would interpret it as a seed list or a full URI and dial an address the
-guard never checked.
+When enabled the guard refuses ambiguous values before looking up a host in DNS.
+Drivers can interpret an encoded host, seed list or malformed authority
+differently and dial an address the guard never checked.
 
 Limitation: the guard resolves DNS once, then the driver resolves again — a
 determined DNS-rebinding attacker could still race the two lookups. This is a
@@ -26,8 +24,9 @@ baseline control, not a substitute for network egress policy.
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 
 from app.connectors.base import ConnectorError
 
@@ -44,27 +43,22 @@ _NAT64_PREFIX = ipaddress.ip_network("64:ff9b::/96")
 
 # Characters a driver could interpret as a multi-host seed list, a URI, or
 # credentials-in-host (libpq comma lists, ``mongodb://`` URIs, ``user@host``).
-_HOST_METACHARS = (",", "/", "@", "?", "#")
+_HOST_METACHARS = (",", "/", "@", "?", "#", "%", "\\")
+# Match one host and optional port. urlsplit alone accepts suffixes after a
+# bracketed IPv6 address that an HTTP client can interpret differently.
+_ENDPOINT_HOST_PORT = re.compile(r"(?:\[[0-9a-fA-F:.]+\]|[^:\[\]]+)(?::[0-9]+)?")
 
 
 def _is_blocked(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    """Whether an address is off-limits: loopback, link-local (incl. cloud
-    metadata), private/RFC1918, unique-local, reserved, multicast, unspecified,
-    or an IPv6 address embedding a blocked IPv4 (NAT64 / IPv4-mapped)."""
+    """Block non-global, reserved and multicast addresses, including IPv6
+    addresses that embed a blocked IPv4 address (NAT64 or IPv4-mapped)."""
     if isinstance(ip, ipaddress.IPv6Address):
         if ip in _NAT64_PREFIX:
             return True
         mapped = ip.ipv4_mapped
         if mapped is not None and _is_blocked(mapped):
             return True
-    return (
-        ip.is_loopback
-        or ip.is_link_local
-        or ip.is_private  # RFC1918 / unique-local (fc00::/7)
-        or ip.is_reserved
-        or ip.is_multicast
-        or ip.is_unspecified
-    )
+    return not ip.is_global or ip.is_reserved or ip.is_multicast
 
 
 def _resolve(host: str) -> list[ipaddress.IPv4Address | ipaddress.IPv6Address]:
@@ -94,7 +88,7 @@ def _is_ambiguous(host: str) -> bool:
     """Whether a driver could read ``host`` as something other than a single
     hostname/IP: a ``scheme://`` URI, multi-host/URI metacharacters, or embedded
     whitespace."""
-    return "://" in host or any(ch in host for ch in _HOST_METACHARS) or any(ch.isspace() for ch in host.strip())
+    return not host.isascii() or any(ch in host for ch in _HOST_METACHARS) or any(ord(ch) <= 32 for ch in host)
 
 
 def guard_host(host: str | None) -> None:
@@ -103,26 +97,20 @@ def guard_host(host: str | None) -> None:
     no-op.
 
     Fails closed on values a driver could dial differently than the guard read
-    them: comma-separated seed lists are split and every token is guarded, and a
-    host carrying URI/multi-host metacharacters is refused outright even when no
-    token resolves to a blocked address."""
+    them, including code points a driver could unescape or treat as delimiters."""
     if not host or not _enabled():
         return
-    # Defense in depth: libpq treats a comma as a multi-host seed list, so guard
-    # every token before rejecting the ambiguous value as a whole.
-    for token in host.split(","):
-        blocked = [ip for ip in _resolve(token) if _is_blocked(ip)]
-        if blocked:
-            raise ConnectorError(
-                f"Connection to {host!r} is blocked: it resolves to a private/internal "
-                f"address ({blocked[0]}). Set CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS=false "
-                "to allow internal hosts."
-            )
     if _is_ambiguous(host):
         raise ConnectorError(
             f"Connection to {host!r} is blocked: the host contains characters a "
             "driver could interpret as multiple hosts or a URI, so it cannot be "
             "safely validated. Provide a single plain hostname or IP address."
+        )
+    if blocked := next((ip for ip in _resolve(host) if _is_blocked(ip)), None):
+        raise ConnectorError(
+            f"Connection to {host!r} is blocked: it resolves to a private/internal "
+            f"address ({blocked}). Set CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS=false "
+            "to allow internal hosts."
         )
 
 
@@ -130,9 +118,24 @@ def guard_endpoint(url: str | None) -> None:
     """Like :func:`guard_host` but for a full endpoint URL (S3/Azure)."""
     if not url or not _enabled():
         return
-    host = urlparse(url).hostname
-    if host is None:
-        # A bare host without a scheme isn't parsed as a netloc; treat the whole
-        # value as the host so we still guard it.
-        host = url.split("/")[0].split(":")[0]
-    guard_host(host)
+    # Plugins can pass a bare host or host:port. Give those values an authority
+    # so bracketed IPv6 follows the same validation as in an endpoint URL.
+    candidate = url if "://" in url or url.startswith("//") else f"//{url}"
+    try:
+        if any(ch in candidate for ch in "\t\r\n\\"):
+            raise ValueError
+        parsed = urlsplit(candidate)
+        # Accessing port validates its numeric range. Preserve an explicit zero.
+        _ = parsed.port
+        userinfo, separator, host_port = parsed.netloc.rpartition("@")
+        if (
+            "@" in userinfo
+            or separator
+            and not userinfo
+            or not _ENDPOINT_HOST_PORT.fullmatch(host_port)
+            or not parsed.hostname
+        ):
+            raise ValueError
+    except ValueError:
+        raise ConnectorError("Connection blocked: the endpoint host cannot be safely validated.") from None
+    guard_host(parsed.hostname)

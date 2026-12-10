@@ -160,33 +160,36 @@ class SchedulerRunner:
                 schedule = await db.get(Schedule, schedule_id)
                 if schedule is None or not schedule.is_enabled:
                     return
+                flow_id = schedule.flow_id
                 # Cross-path overlap guard: don't start if a manual "Run now" (or
                 # another schedule) is already running this flow. Shared with
                 # ScheduleService.run_now so the two paths never double-run a flow.
-                if not inflight.try_acquire(schedule.flow_id):
+                if not inflight.try_acquire(flow_id):
                     logger.info(
                         "Skipping scheduled fire for schedule %s: flow %s already has a run in flight",
                         schedule_id,
-                        schedule.flow_id,
+                        flow_id,
                     )
                     return
                 try:
                     await self._execute(db, schedule)
                 finally:
-                    inflight.release(schedule.flow_id)
+                    inflight.release(flow_id)
         except Exception:  # noqa: BLE001 - never let a fire crash the scheduler
             logger.exception("Scheduled fire failed for schedule %s", schedule_id)
         finally:
             self._in_flight.discard(schedule_id)
 
     async def _execute(self, db: AsyncSession, schedule: Schedule) -> None:
+        # Execution can roll back the session, expiring the loaded Schedule.
+        schedule_id, flow_id = schedule.id, schedule.flow_id
         status = "failed"
         run_id: str | None = None
         try:
             run = await ExecutionService(db).run(
-                schedule.flow_id,
+                flow_id,
                 FlowRunCreate(engine=schedule.engine, parameters=schedule.parameters_json),
-                schedule_id=schedule.id,
+                schedule_id=schedule_id,
                 trigger="schedule",
             )
             status, run_id = run.status, run.id
@@ -202,7 +205,7 @@ class SchedulerRunner:
             try:
                 result = await db.execute(
                     select(FlowRun.id)
-                    .where(FlowRun.schedule_id == schedule.id)
+                    .where(FlowRun.schedule_id == schedule_id)
                     .order_by(FlowRun.created_at.desc())
                     .limit(1)
                 )
@@ -211,9 +214,9 @@ class SchedulerRunner:
                 run_id = None
             raise
         except Exception:  # noqa: BLE001 - record on the schedule, then re-raise nothing
-            logger.exception("Run failed for schedule %s (flow %s)", schedule.id, schedule.flow_id)
+            logger.exception("Run failed for schedule %s (flow %s)", schedule_id, flow_id)
         finally:
-            await self._record_outcome(schedule.id, status, run_id)
+            await self._record_outcome(schedule_id, status, run_id)
 
     async def _record_outcome(self, schedule_id: str, status: str, run_id: str | None) -> None:
         """Persist the post-run bookkeeping in a fresh, short transaction.

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -55,6 +57,18 @@ def test_install_unsigned_then_uninstall(src, tmp_path):
     assert uninstall_plugin("community.inst", install_dir=install_dir) is False
 
 
+def test_uninstall_state_failure_is_reported_without_removing_files(src, tmp_path, monkeypatch):
+    installed = install_directory(src, install_dir=tmp_path / "installed")
+
+    def unavailable_state(self):
+        raise OSError("synthetic state-write failure")
+
+    monkeypatch.setattr(PluginStateStore, "save", unavailable_state)
+    with pytest.raises(OSError, match="state-write failure"):
+        uninstall_plugin("community.inst", install_dir=installed.location.parent)
+    assert (installed.location / "inst_plugin.py").is_file()
+
+
 def test_install_refuses_existing_without_force(src, tmp_path):
     pkg = package.pack_directory(src, tmp_path / "p.ciarenplugin")
     install_dir = tmp_path / "installed"
@@ -69,6 +83,87 @@ def test_install_from_directory(src, tmp_path):
     install_dir = tmp_path / "installed"
     res = install_directory(src, install_dir=install_dir)
     assert (res.location / "inst_plugin.py").is_file()
+
+
+@pytest.mark.parametrize("plugin_id", ["community.inst.", "CON", "nul.txt", "com1", "LPT9.plugin", "communitı.inst"])
+def test_install_refuses_nonportable_directory_id(src, tmp_path, plugin_id):
+    manifest = {**_MANIFEST, "id": plugin_id}
+    (src / "ciaren-plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(InstallError, match="invalid plugin id"):
+        install_directory(src, install_dir=tmp_path / "installed")
+
+
+def test_legacy_unicode_alias_cannot_be_replaced(src, tmp_path):
+    base = tmp_path / "installed"
+    legacy = base / "communıty.inst"
+    legacy.mkdir(parents=True)
+    (legacy / "inst_plugin.py").write_text("original = True\n", encoding="utf-8")
+    with pytest.raises(InstallError, match="case"):
+        install_directory(src, install_dir=base, force=True)
+    assert (legacy / "inst_plugin.py").read_text(encoding="utf-8") == "original = True\n"
+
+
+def test_install_rejects_resolved_parent_alias(src, tmp_path, monkeypatch):
+    (src / "LongDirectory").mkdir()
+    (src / "LongDirectory" / "first.txt").write_text("first", encoding="utf-8")
+    # The patched resolve below maps this directory onto LongDirectory, as an 8.3
+    # short name would. A literal "LONGDI~1" cannot be created here: on Windows
+    # volumes with 8.3 names it already exists as LongDirectory's real alias.
+    (src / "AliasDirectory").mkdir()
+    (src / "AliasDirectory" / "second.txt").write_text("second", encoding="utf-8")
+    archive = package.pack_directory(src, tmp_path / "alias.ciarenplugin")
+    original_resolve = Path.resolve
+
+    def resolve_alias(path, *args, **kwargs):
+        resolved = original_resolve(path, *args, **kwargs)
+        if resolved.parent.name == "AliasDirectory" and "payload" in resolved.parts:
+            return resolved.parent.with_name("LongDirectory") / resolved.name
+        return resolved
+
+    monkeypatch.setattr(Path, "resolve", resolve_alias)
+    with pytest.raises(InstallError, match="alias"):
+        install_ciarenplugin(archive, install_dir=tmp_path / "installed")
+
+
+def test_signed_alias_cannot_change_installed_bytes_by_member_order(tmp_path):
+    entries = {
+        "ciaren-plugin.json": json.dumps(_MANIFEST).encode(),
+        "inst_plugin.py": b"VALUE = 'canonical'\n",
+        "./inst_plugin.py": b"VALUE = 'alias'\n",
+    }
+    digest = hashlib.sha256()
+    for name, content in sorted(entries.items()):
+        digest.update(name.encode())
+        digest.update(len(content).to_bytes(8, "big"))
+        digest.update(content)
+    private, public = signing.generate_keypair()
+    signature = package.PackageSignature(key_id="fixture-key", digest=digest.hexdigest(), signature="")
+    signature.signature = signing.sign(private, signature.signed_message())
+    outcomes = []
+    for index, members in enumerate((list(entries.items()), list(reversed(entries.items())))):
+        archive = tmp_path / f"order-{index}.ciarenplugin"
+        with zipfile.ZipFile(archive, "w") as zf:
+            for name, content in members:
+                zf.writestr(name, content)
+            zf.writestr("ciaren-signature.json", signature.model_dump_json())
+        try:
+            installed = install_ciarenplugin(
+                archive,
+                install_dir=tmp_path / f"installed-{index}",
+                trusted_keys={"fixture-key": public},
+                require_trusted=True,
+            )
+        except InstallError:
+            outcomes.append("rejected")
+        else:
+            outcomes.append(
+                (
+                    installed.verification.outcome,
+                    installed.verification.digest,
+                    (installed.location / "inst_plugin.py").read_text(),
+                )
+            )
+    assert outcomes == ["rejected", "rejected"]
 
 
 def test_require_trusted_refuses_unsigned(src, tmp_path):
@@ -122,14 +217,14 @@ def test_install_rejects_symlink_entry(tmp_path):
 
 
 def test_install_rejects_too_many_entries(src, tmp_path, monkeypatch):
-    monkeypatch.setattr(install_mod, "MAX_ENTRIES", 1)
+    monkeypatch.setattr(package, "MAX_ENTRIES", 1)
     pkg = package.pack_directory(src, tmp_path / "p.ciarenplugin")  # manifest + module = 2 entries
     with pytest.raises(InstallError, match="too many entries"):
         install_ciarenplugin(pkg, install_dir=tmp_path / "i")
 
 
 def test_install_rejects_oversized_entry(src, tmp_path, monkeypatch):
-    monkeypatch.setattr(install_mod, "MAX_ENTRY_BYTES", 4)
+    monkeypatch.setattr(package, "MAX_ENTRY_BYTES", 4)
     pkg = package.pack_directory(src, tmp_path / "p.ciarenplugin")
     with pytest.raises(InstallError, match="too large"):
         install_ciarenplugin(pkg, install_dir=tmp_path / "i")
@@ -201,6 +296,245 @@ def test_reinstall_same_key_keeps_approval(src, tmp_path):
     assert s.is_approved("community.inst") is True
     assert s.entry("community.inst").key_id == "kid-1"
     assert s.signature("community.inst") == "trusted"
+
+
+@pytest.mark.parametrize("previous_trusted,next_trusted", [(False, False), (True, False), (False, True), (True, True)])
+def test_unverified_signer_continuity_withdraws_approval(src, tmp_path, previous_trusted, next_trusted):
+    """A package-supplied key label cannot prove continuity of approved code."""
+    pkg = package.pack_directory(src, tmp_path / "first.ciarenplugin")
+    first_private, first_public = signing.generate_keypair()
+    package.sign_package(pkg, first_private, key_id="publisher")
+    install_dir = tmp_path / "installed"
+    install_ciarenplugin(
+        pkg, install_dir=install_dir, trusted_keys={"publisher": first_public} if previous_trusted else {}
+    )
+    _approve("community.inst")
+
+    (src / "inst_plugin.py").write_text("raise RuntimeError('replacement imported')\n", encoding="utf-8")
+    replacement = package.pack_directory(src, tmp_path / "replacement.ciarenplugin")
+    other_private, other_public = signing.generate_keypair()
+    package.sign_package(replacement, other_private, key_id="publisher")
+    install_ciarenplugin(
+        replacement,
+        install_dir=install_dir,
+        trusted_keys={"publisher": other_public} if next_trusted else {},
+        force=True,
+    )
+
+    result = load_plugins(ServiceRegistry(), include_entry_points=False, plugin_dirs=[install_dir], state=_state())
+    assert result.errors == []
+    assert result.loaded == []
+    assert [item.plugin_id for item in result.gated] == ["community.inst"]
+    assert not _state().is_approved("community.inst")
+
+
+def test_failed_package_update_preserves_source_install(src, tmp_path):
+    """A rejected replacement must never inherit approval of an editable install."""
+    install_dir = tmp_path / "installed"
+    original = install_directory(src, install_dir=install_dir)
+    _approve("community.inst")
+    previous_code = (original.location / "inst_plugin.py").read_bytes()
+    previous_state = _state().path.read_bytes()
+    pkg = tmp_path / "invalid.ciarenplugin"
+    with zipfile.ZipFile(pkg, "w") as archive:
+        archive.writestr("ciaren-plugin.json", json.dumps(_MANIFEST))
+        archive.writestr("inst_plugin.py", "raise RuntimeError('unapproved replacement')\n")
+        archive.writestr("../outside.txt", "rejected entry")
+    with pytest.raises((InstallError, package.PackageError)):
+        install_ciarenplugin(pkg, install_dir=install_dir, force=True)
+    assert (original.location / "inst_plugin.py").read_bytes() == previous_code
+    assert _state().path.read_bytes() == previous_state
+
+
+@pytest.mark.parametrize("from_directory", [False, True])
+def test_failed_state_commit_restores_previous_install(src, tmp_path, monkeypatch, from_directory):
+    install_dir = tmp_path / "installed"
+    original = install_directory(src, install_dir=install_dir)
+    _approve("community.inst")
+    previous_code = (original.location / "inst_plugin.py").read_bytes()
+    previous_state = _state().path.read_bytes()
+    (src / "inst_plugin.py").write_text("replacement = True\n", encoding="utf-8")
+    pkg = package.pack_directory(src, tmp_path / "replacement.ciarenplugin")
+
+    def unavailable_state(self):
+        raise OSError("synthetic state-write failure")
+
+    monkeypatch.setattr(PluginStateStore, "save", unavailable_state)
+    with pytest.raises(OSError, match="state-write failure"):
+        if from_directory:
+            install_directory(src, install_dir=install_dir, force=True)
+        else:
+            install_ciarenplugin(pkg, install_dir=install_dir, force=True)
+    assert (original.location / "inst_plugin.py").read_bytes() == previous_code
+    assert _state().path.read_bytes() == previous_state
+
+
+def test_replacement_not_visible_before_approval_is_recorded(src, tmp_path, monkeypatch):
+    original = install_directory(src, install_dir=tmp_path / "installed")
+    _approve("community.inst")
+    old_code = (original.location / "inst_plugin.py").read_bytes()
+    (src / "inst_plugin.py").write_text("replacement = True\n", encoding="utf-8")
+    save = PluginStateStore.save
+
+    def observe_save(self):
+        assert (original.location / "inst_plugin.py").read_bytes() == old_code
+        save(self)
+
+    monkeypatch.setattr(PluginStateStore, "save", observe_save)
+    install_directory(src, install_dir=original.location.parent, force=True)
+    assert not _state().is_approved("community.inst")
+
+
+@pytest.mark.parametrize("failure", ["backup", "publish", "restore"])
+def test_failed_publication_preserves_recoverable_prior_install(src, tmp_path, monkeypatch, failure):
+    original = install_directory(src, install_dir=tmp_path / "installed")
+    _approve("community.inst")
+    previous_state = _state().path.read_bytes()
+    previous_code = (original.location / "inst_plugin.py").read_bytes()
+    (src / "inst_plugin.py").write_text("replacement = True\n", encoding="utf-8")
+    rename = Path.rename
+
+    def fail_rename(path, destination):
+        if (
+            failure == "backup"
+            and path == original.location
+            or failure in ("publish", "restore")
+            and path.name == "payload"
+            or failure == "restore"
+            and path.name == "previous"
+        ):
+            raise OSError("synthetic publication failure")
+        return rename(path, destination)
+
+    monkeypatch.setattr(Path, "rename", fail_rename)
+    with pytest.raises((OSError, InstallError)):
+        install_directory(src, install_dir=original.location.parent, force=True)
+    if failure == "restore":
+        backups = list(original.location.parent.glob(".ciaren-install-*/previous/inst_plugin.py"))
+        assert len(backups) == 1
+        assert backups[0].read_bytes() == previous_code
+    else:
+        assert (original.location / "inst_plugin.py").read_bytes() == previous_code
+        assert _state().path.read_bytes() == previous_state
+
+
+@pytest.mark.parametrize("contender_id", ["community.inst", "COMMUNITY.INST"])
+def test_staged_install_rechecks_winner_under_publication_lock(src, tmp_path, monkeypatch, contender_id):
+    contender = tmp_path / "contender"
+    contender.mkdir()
+    (contender / "ciaren-plugin.json").write_text(json.dumps({**_MANIFEST, "id": contender_id}), encoding="utf-8")
+    (contender / "inst_plugin.py").write_text("winner = True\n", encoding="utf-8")
+    base = tmp_path / "installed"
+    copytree = install_mod.shutil.copytree
+
+    def stage_and_publish_contender(source, destination, **kwargs):
+        result = copytree(source, destination, **kwargs)
+        if source == src:
+            install_directory(contender, install_dir=base)
+        return result
+
+    monkeypatch.setattr(install_mod.shutil, "copytree", stage_and_publish_contender)
+    with pytest.raises(InstallError):
+        install_directory(src, install_dir=base)
+    assert (base / contender_id / "inst_plugin.py").read_text(encoding="utf-8") == "winner = True\n"
+
+
+def test_loader_cannot_interleave_with_install_publication(src, tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import current_thread
+
+    from app.core.exceptions import ConflictError
+    from app.plugins import state as state_module
+
+    # A worker-thread loader waits _LOCK_WAIT_SECONDS for the lock before failing
+    # closed; shorten that wait so its ConflictError arrives within the timeout.
+    monkeypatch.setattr(state_module, "_LOCK_WAIT_SECONDS", 0.1)
+    original = install_directory(src, install_dir=tmp_path / "installed")
+    _approve("community.inst")
+    save = PluginStateStore.save
+    owner = current_thread()
+
+    def load_concurrently():
+        return load_plugins(
+            ServiceRegistry(),
+            plugin_dirs=[original.location.parent],
+            include_entry_points=False,
+            state=PluginStateStore(),
+        )
+
+    def concurrent_save(self):
+        if current_thread() is not owner:
+            return save(self)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            pending = executor.submit(load_concurrently)
+            with pytest.raises(ConflictError):
+                pending.result(timeout=2)
+        save(self)
+
+    monkeypatch.setattr(PluginStateStore, "save", concurrent_save)
+    install_directory(src, install_dir=original.location.parent, force=True)
+
+
+def test_other_process_cannot_write_state_during_publication(src, tmp_path, monkeypatch):
+    import subprocess
+    import sys
+
+    install_directory(src, install_dir=tmp_path / "installed")
+    save = PluginStateStore.save
+    child = """
+from app.core.exceptions import ConflictError
+from app.plugins.state import PluginStateStore
+state = PluginStateStore()
+state.note_seen('concurrent-writer')
+try:
+    state.save()
+except ConflictError:
+    raise SystemExit(0)
+raise SystemExit(1)
+"""
+
+    def concurrent_save(self):
+        # A cold child imports the plugin runtime before attempting the lock.
+        result = subprocess.run([sys.executable, "-c", child], capture_output=True, timeout=45)
+        assert result.returncode == 0, result.stderr.decode()
+        save(self)
+
+    monkeypatch.setattr(PluginStateStore, "save", concurrent_save)
+    install_directory(src, install_dir=tmp_path / "installed", force=True)
+
+
+def test_uninstall_rejects_differently_cased_id(src, tmp_path):
+    installed = install_directory(src, install_dir=tmp_path / "installed")
+    with pytest.raises(InstallError, match="case"):
+        uninstall_plugin("COMMUNITY.INST", install_dir=installed.location.parent)
+    assert (installed.location / "inst_plugin.py").is_file()
+
+
+def test_install_uses_verified_snapshot_when_source_changes(src, tmp_path, monkeypatch):
+    pkg = package.pack_directory(src, tmp_path / "original.ciarenplugin")
+    verified_code = (src / "inst_plugin.py").read_bytes()
+    (src / "inst_plugin.py").write_text("replacement = True\n", encoding="utf-8")
+    replacement = package.pack_directory(src, tmp_path / "replacement.ciarenplugin").read_bytes()
+    verify = install_mod.verify_package
+
+    def change_source_after_verification(path, trusted_keys):
+        result = verify(path, trusted_keys)
+        pkg.write_bytes(replacement)
+        return result
+
+    monkeypatch.setattr(install_mod, "verify_package", change_source_after_verification)
+    result = install_ciarenplugin(pkg, install_dir=tmp_path / "installed")
+    assert (result.location / "inst_plugin.py").read_bytes() == verified_code
+
+
+@pytest.mark.parametrize("alias", ["./inst_plugin.py", "INST_PLUGIN.PY", "inst_plugin.py.", "inst_plugin.py "])
+def test_install_rejects_ambiguous_archive_paths(src, tmp_path, alias):
+    """Signed names must map to unique portable destinations, independent of ZIP order."""
+    pkg = package.pack_directory(src, tmp_path / "aliases.ciarenplugin")
+    with zipfile.ZipFile(pkg, "a") as archive:
+        archive.writestr(alias, "different contents\n")
+    with pytest.raises((InstallError, package.PackageError)):
+        install_ciarenplugin(pkg, install_dir=tmp_path / "installed")
 
 
 @pytest.mark.skipif(not _HAS_CRYPTO, reason="cryptography not installed")

@@ -22,17 +22,33 @@ async def update_one(db: AsyncSession, statement: Update) -> bool:
     return result.rowcount == 1
 
 
+_STALE = "The saved flow changed. Open the latest version to compare your draft."
+
+
+def _stored(revision: datetime) -> datetime:
+    return revision.astimezone(UTC).replace(tzinfo=None) if revision.tzinfo is not None else revision
+
+
+def require_loaded_revision(loaded: datetime, revision: datetime | None) -> None:
+    """Refuse a graph loaded at another revision than the client's.
+
+    Checked before validation, so a stale client gets a conflict rather than errors
+    about a graph it has not seen; ``claim_revision`` later proves it is still current.
+    """
+    if revision is not None and loaded != _stored(revision):
+        raise ConflictError(_STALE)
+
+
 async def claim_revision(db: AsyncSession, flow_id: str, revision: datetime | None) -> None:
     if revision is None:
         return  # Older API clients and scheduled jobs use the current saved graph.
     # A conditional UPDATE also serializes writers on SQLite, where SELECT FOR
     # UPDATE is ignored. Preserve the timestamp until a real edit is committed.
-    if revision.tzinfo is not None:
-        revision = revision.astimezone(UTC).replace(tzinfo=None)
+    revision = _stored(revision)
     found = await update_one(
         db, update(Flow).where(Flow.id == flow_id, Flow.updated_at == revision).values(updated_at=Flow.updated_at)
     )
     if not found:
         if not await db.scalar(select(Flow.id).where(Flow.id == flow_id)):
             raise NotFoundError("Flow", flow_id)
-        raise ConflictError("The saved flow changed. Open the latest version to compare your draft.")
+        raise ConflictError(_STALE)

@@ -8,7 +8,7 @@ here (and the details there) means a cross-cutting change touches one small,
 well-named module instead of this bootstrap file.
 """
 
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 
 from app.api.errors import register_exception_handlers
 from app.api.middleware import register_middleware
@@ -27,18 +27,11 @@ __all__ = ["app", "create_app", "lifespan", "frontend_dist_path", "_ensure_web_m
 def create_app() -> FastAPI:
     settings = get_settings()
 
-    from app.core.auth import verify_api_token
-    from app.core.csrf import verify_browser_origin
-
     app = FastAPI(
         title="Ciaren",
         description="Visual data and ML workflow builder — local-first, dataframe-based",
         version=ciaren_version(),
         lifespan=lifespan,
-        # Optional API-token gate (no-op unless CIAREN_API_TOKEN is set) plus the
-        # browser-origin CSRF guard for the unauthenticated local posture. As
-        # dependencies rather than middleware, a 401/403 still passes through CORS.
-        dependencies=[Depends(verify_api_token), Depends(verify_browser_origin)],
     )
 
     register_middleware(app, settings)

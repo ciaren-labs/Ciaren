@@ -49,6 +49,7 @@ def test_guard_is_noop_when_disabled(monkeypatch):
         "10.1.2.3",
         "192.168.1.10",
         "172.16.0.1",
+        "100.64.0.1",  # RFC 6598 shared address space
         "0.0.0.0",
         "[::1]",
     ],
@@ -71,8 +72,7 @@ def test_internal_endpoint_blocked(guard_on):
 
 
 def test_multi_host_seed_list_blocked(guard_on):
-    # libpq treats a comma as a multi-host seed list; every token is guarded.
-    with pytest.raises(ConnectorError, match="private/internal address"):
+    with pytest.raises(ConnectorError, match="cannot be safely validated"):
         guard_host("169.254.169.254,169.254.169.254")
 
 
@@ -100,8 +100,28 @@ def test_whitespace_in_host_blocked(guard_on):
 
 
 def test_multi_host_endpoint_blocked(guard_on):
-    with pytest.raises(ConnectorError, match="private/internal address"):
+    with pytest.raises(ConnectorError, match="cannot be safely validated"):
         guard_endpoint("http://169.254.169.254,169.254.169.254:9000")
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://server%2Eexample.invalid",
+        "http://café.example.invalid",
+        "http://server.example.invalid\\@other.example.invalid",
+        "http://[2606:4700:4700::1111]ignored:80",
+        "http:///server.example.invalid",
+        "https://server.example.invalid:65536",
+    ],
+)
+def test_ambiguous_endpoint_fails_before_dns(guard_on, monkeypatch, endpoint):
+    def must_not_resolve(*args):
+        pytest.fail("An ambiguous endpoint reached DNS resolution.")
+
+    monkeypatch.setattr("app.connectors.ssrf._resolve", must_not_resolve)
+    with pytest.raises(ConnectorError, match="blocked"):
+        guard_endpoint(endpoint)
 
 
 @pytest.mark.parametrize(
@@ -167,7 +187,7 @@ def test_sql_connector_refuses_multi_host_seed_list(guard_on):
         database="d",
         username="u",
     )
-    with pytest.raises(ConnectorError, match="private/internal address"):
+    with pytest.raises(ConnectorError, match="cannot be safely validated"):
         conn.test_connection(spec)
 
 

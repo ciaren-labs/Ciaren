@@ -1,14 +1,10 @@
-"""Browser-origin (CSRF / DNS-rebinding) guard for mutating /api requests.
-
-Without an API token, a malicious website could fire cross-site "simple" POSTs
-(multipart uploads, bodyless POSTs) at the local API — reaching plugin install
-and enable, i.e. code execution. The guard refuses unsafe /api requests whose
-Origin is neither a CORS_ORIGINS entry nor a local/trusted hostname.
-"""
+"""Host and browser Origin enforcement on the HTTP API."""
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 
 from app.core.config import get_settings
+from app.main import app
 
 
 def _clear_token(monkeypatch) -> None:
@@ -22,6 +18,19 @@ async def test_cross_site_post_refused(client, monkeypatch):
     resp = await client.post("/api/projects", json={"name": "x"}, headers={"Origin": "https://evil.example"})
     assert resp.status_code == 403, resp.text
     assert "Cross-origin" in resp.json()["detail"]
+
+
+async def test_cross_site_post_refused_behind_path_prefix(client, monkeypatch):
+    _clear_token(monkeypatch)
+    async with AsyncClient(
+        transport=ASGITransport(app=app, root_path="/ciaren"), base_url="http://localhost/ciaren/"
+    ) as prefixed:
+        response = await prefixed.post(
+            "api/projects", json={"name": "prefix-csrf"}, headers={"Origin": "https://untrusted.example"}
+        )
+        assert response.status_code == 403, response.text
+        projects = await prefixed.get("api/projects")
+        assert all(project["name"] != "prefix-csrf" for project in projects.json())
 
 
 async def test_cross_site_plugin_enable_refused(client, monkeypatch):
@@ -100,9 +109,7 @@ _CODESPACE_ORIGIN = "https://fuzzy-train-abc123-8055.app.github.dev"
         ("http://fuzzy-train-abc123-8055.app.github.dev", 403),
     ],
 )
-async def test_codespaces_forwarded_origin(client, monkeypatch, origin, expected):
-    """.devcontainer/ciaren.sh trusts exactly the codespace's forwarded origin
-    through CIAREN_CORS_ORIGINS (the JSON list it exports)."""
+async def test_cors_origin_uses_exact_scheme_and_authority(client, monkeypatch, origin, expected):
     _clear_token(monkeypatch)
     monkeypatch.setenv("CIAREN_CORS_ORIGINS", f'["{_CODESPACE_ORIGIN}"]')
     get_settings.cache_clear()
@@ -110,11 +117,93 @@ async def test_codespaces_forwarded_origin(client, monkeypatch, origin, expected
     assert resp.status_code == expected, resp.text
 
 
-async def test_reads_not_guarded(client, monkeypatch):
-    """GETs are left to CORS (side-effect-free); the guard only gates mutations."""
+async def test_reads_do_not_require_a_trusted_origin(client, monkeypatch):
+    """A GET to an allowed host stays available; CORS controls cross-site reads."""
     _clear_token(monkeypatch)
     resp = await client.get("/api/projects", headers={"Origin": "https://evil.example"})
     assert resp.status_code == 200, resp.text
+
+
+@pytest.mark.parametrize(("method", "body"), [("GET", None), ("POST", {"name": "host-guard"})])
+@pytest.mark.parametrize("host", ["untrusted.example", "other.ciaren.lan", "localhost.evil"])
+async def test_api_refuses_untrusted_host_without_origin(client, monkeypatch, method, body, host):
+    _clear_token(monkeypatch)
+    monkeypatch.setenv("CIAREN_TRUSTED_HOSTS", '["ciaren.lan"]')
+    response = await client.request(
+        method,
+        "/api/projects",
+        headers={"Host": host},
+        json=body,
+    )
+    assert response.status_code == 403, response.text
+    assert "Host header" in response.json()["detail"]
+
+
+async def test_api_ignores_forwarded_host_headers(client, monkeypatch):
+    _clear_token(monkeypatch)
+    response = await client.get(
+        "/api/projects",
+        headers={"Host": "untrusted.example", "X-Forwarded-Host": "localhost", "Forwarded": "host=localhost"},
+    )
+    assert response.status_code == 403, response.text
+
+
+@pytest.mark.parametrize(
+    "hosts",
+    [
+        pytest.param([], id="missing"),
+        pytest.param([""], id="empty"),
+        pytest.param(["localhost", "127.0.0.1"], id="duplicate"),
+        pytest.param(["localhost", "localhost"], id="identical-duplicate"),
+        pytest.param(["localhost,127.0.0.1"], id="folded"),
+        pytest.param([" localhost"], id="whitespace"),
+        pytest.param(["local\thost"], id="embedded-control"),
+        pytest.param(["user@localhost"], id="userinfo"),
+        pytest.param(["localhost/path"], id="path"),
+        pytest.param(["localhost?key=value"], id="query"),
+        pytest.param(["localhost#fragment"], id="fragment"),
+        pytest.param(["localhost:"], id="empty-port"),
+        pytest.param(["localhost:65536"], id="port-out-of-range"),
+        pytest.param(["localhost:port"], id="non-numeric-port"),
+        pytest.param(["::1"], id="unbracketed-ipv6"),
+        pytest.param(["[::1]extra:8055"], id="ipv6-with-suffix"),
+        pytest.param(["[localhost]"], id="bracketed-name"),
+    ],
+)
+async def test_api_refuses_bad_host_header(client, monkeypatch, hosts):
+    _clear_token(monkeypatch)
+    request = client.build_request("GET", "/api/projects", headers=[("Host", host) for host in hosts])
+    if not hosts:
+        del request.headers["Host"]
+    response = await client.send(request)
+    assert response.status_code == 403, response.text
+    assert "Host header" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("host", ["LOCALHOST", "127.0.0.1:8055", "[::1]", "[::1]:8055", "Ciaren.Lan:8055"])
+async def test_api_accepts_allowed_host_header(client, monkeypatch, host):
+    _clear_token(monkeypatch)
+    monkeypatch.setenv("CIAREN_TRUSTED_HOSTS", '["ciaren.lan"]')
+    response = await client.get("/api/projects", headers={"Host": host, "X-Forwarded-Host": "other.example"})
+    assert response.status_code == 200, response.text
+
+
+async def test_api_does_not_treat_cors_origin_as_trusted_host(client, monkeypatch):
+    _clear_token(monkeypatch)
+    monkeypatch.setenv("CIAREN_CORS_ORIGINS", '["https://frontend.example"]')
+    response = await client.get(
+        "/api/projects", headers={"Host": "frontend.example", "Origin": "https://frontend.example"}
+    )
+    assert response.status_code == 403, response.text
+
+
+async def test_api_refuses_untrusted_host_behind_path_prefix(client, monkeypatch):
+    _clear_token(monkeypatch)
+    async with AsyncClient(
+        transport=ASGITransport(app=app, root_path="/ciaren"), base_url="http://untrusted.example/ciaren/"
+    ) as prefixed:
+        response = await prefixed.get("api/projects")
+    assert response.status_code == 403, response.text
 
 
 async def test_guard_steps_aside_when_token_configured(client, monkeypatch):
@@ -126,9 +215,11 @@ async def test_guard_steps_aside_when_token_configured(client, monkeypatch):
     resp = await client.post(
         "/api/projects",
         json={"name": "csrf-with-token"},
-        headers={"Origin": "https://app.example", "X-Ciaren-Token": "s3cret-token"},
+        headers={"Host": "app.example", "Origin": "https://app.example", "X-Ciaren-Token": "s3cret-token"},
     )
     assert resp.status_code in (200, 201), resp.text
     # ... while a token-less cross-site request still fails (401 from the token gate).
-    resp = await client.post("/api/projects", json={"name": "x"}, headers={"Origin": "https://evil.example"})
+    resp = await client.post(
+        "/api/projects", json={"name": "x"}, headers={"Host": "app.example", "Origin": "https://evil.example"}
+    )
     assert resp.status_code == 401, resp.text

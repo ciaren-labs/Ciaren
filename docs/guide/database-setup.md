@@ -48,7 +48,12 @@ A plain `sqlite://`, `postgresql://`, or `mysql://` URL fails to connect. Use th
 On startup, Ciaren creates any missing tables, so a new database needs no setup.
 For a database you keep, run `ciaren db upgrade` before you start a new version.
 It applies the Alembic migrations, and the startup path then leaves the schema to
-them. The Docker image runs it on every start. See
+them. Startup's additive column updates do not install missing constraints, so an
+existing database without migration history is adopted only when its existing
+tables, columns and constraints match the current models. If adoption is
+refused, back up the database and migrate it from its actual schema revision
+before retrying. Do not stamp an old schema as current: that skips the
+migrations it still needs. The Docker image runs it on every start. See
 [`ciaren db`](/guide/cli#ciaren-db) for the subcommands.
 
 ```bash

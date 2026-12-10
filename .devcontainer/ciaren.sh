@@ -85,10 +85,11 @@ editor_url() {
 
 prepare_env() {
   if [ -n "${CODESPACE_NAME:-}" ] && [ -n "${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-}" ]; then
-    # The browser loads the editor from the forwarded URL and sends it as the
-    # Origin of every write. Trust exactly that origin, not the forwarding
-    # domain every codespace shares, so the CSRF guard keeps refusing others.
-    export CIAREN_CORS_ORIGINS="[\"$(editor_url)\"]"
+    # Trust the forwarded origin for CORS and this editor's exact hostname for API ingress.
+    local origin
+    origin="$(editor_url)"
+    export CIAREN_CORS_ORIGINS="[\"$origin\"]"
+    export CIAREN_TRUSTED_HOSTS="[\"${origin#https://}\"]"
   fi
   mkdir -p "$DATA_DIR"
   cd "$DATA_DIR"

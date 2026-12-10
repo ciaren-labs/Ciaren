@@ -31,7 +31,7 @@ which source wins.
 | `CIAREN_DEFAULT_ENGINE` | `polars` | Dataframe engine for runs that do not pick one: `polars` or `pandas`. **UI** |
 | `CIAREN_EXECUTION_MODE` | `thread` | How compute is offloaded: `thread` or `process`. See [Execution tuning](/guide/execution-tuning). **UI** |
 | `CIAREN_RUN_TIMEOUT_SECONDS` | `0` | Abandon a run after this many seconds (`0` means no limit). **UI** |
-| `CIAREN_MAX_UPLOAD_SIZE_MB` | `100` | Maximum upload size in MB. **UI** |
+| `CIAREN_MAX_UPLOAD_SIZE_MB` | `100` | Maximum API request body and uploaded file size in MiB. Multipart bodies get an extra 64 KiB for form fields and framing. **UI** |
 | `CIAREN_DATASET_RETENTION_DAYS` | `30` | Days to keep the files of a soft-deleted dataset before they are purged. **UI** |
 | `CIAREN_SEED_DEMO` | `true` | Seed the Demo project on first start |
 | `CIAREN_SEED_RUN_FLOWS` | `false` | Run the newly seeded demo flows once |
@@ -43,7 +43,7 @@ which source wins.
 | `CIAREN_API_TOKEN` | None | Bearer token required for `/api/*` requests. Send it as `Authorization: Bearer <token>` or `X-Ciaren-Token` |
 | `CIAREN_WEBHOOK_SECRET` | None | Enables `POST /api/flows/{id}/trigger`, authenticated with `X-Ciaren-Secret`. See [Webhook Trigger](/guide/webhook) |
 | `CIAREN_CORS_ORIGINS` | `["http://localhost:5173"]` | Allowed CORS origins. The CSRF origin guard also trusts them |
-| `CIAREN_TRUSTED_HOSTS` | `[]` | Extra hostnames the CSRF origin guard trusts beyond localhost. See [production deployment](/guide/production-deployment#reverse-proxy-and-origins) |
+| `CIAREN_TRUSTED_HOSTS` | `[]` | Extra exact hostnames for the API `Host` and browser `Origin` checks when no API token is configured. See [production deployment](/guide/production-deployment#reverse-proxy-and-origins) |
 | `CIAREN_PYTHON_TRANSFORM_STRICT` | `false` | Stricter static checks for Python Transform scripts |
 | `CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS` | `false` | Refuse connector endpoints that resolve to private or internal addresses |
 | `CIAREN_STORAGE_ALLOWED_ROOTS` | `[]` | Confine Local Storage roots and SQLite or DuckDB files to these directories. Empty (the default) allows any folder |
@@ -82,7 +82,7 @@ protects.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `CIAREN_PLUGINS_DIR` | None | Extra plugin folders to scan (`os.pathsep`-separated), in addition to `~/.ciaren/plugins`. See [Writing a plugin](/plugins/writing-a-plugin) |
-| `CIAREN_REQUIRE_TRUSTED_PLUGINS` | `false` | Require trusted signatures for marketplace and UI installs |
+| `CIAREN_REQUIRE_TRUSTED_PLUGINS` | `false` | Require trusted signatures for API uploads and marketplace installs; clients cannot disable this policy |
 | `CIAREN_PLUGIN_PERMISSION_ENFORCEMENT` | `off` | `off`, `warn` (log ungranted actions), or `enforce` (block them). Not a sandbox: see [Plugin Security](/security/plugin-security#opt-in-runtime-enforcement) |
 | `CIAREN_MARKETPLACE_INDEX` | bundled catalog | Path to a local marketplace index JSON for Explore. `none` disables it |
 | `CIAREN_MARKETPLACE_LICENSE_ISSUER_KEYS` | unset | Registers a `TokenLicenseProvider` per issuer key, to validate plugin license tokens at startup |

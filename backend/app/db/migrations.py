@@ -60,6 +60,31 @@ def make_alembic_config() -> "Config":
     return cfg
 
 
+# Revision stamped on a legacy ``create_all`` schema. Later migrations are additive
+# and idempotent and create the tables they introduce; the startup ``create_all``
+# creates any older table the schema lacks.
+_LEGACY_HEAD = "c9d0e1f2a3b4"
+# Column types that a migration after the legacy head converts (MySQL ``fsp=6``).
+_LEGACY_TYPE_FIXES = {("flows", "updated_at")}
+
+
+def _tolerated_difference(diff: object, existing_tables: set[str]) -> bool:
+    """Whether a schema difference is safe to adopt and fix by later migrations.
+
+    A missing table is created whole, with all its constraints, and nonunique lookup
+    indexes do not change schema integrity. Any other difference on an existing
+    table blocks adoption.
+    """
+    if isinstance(diff, list):
+        return all(op[0] == "modify_type" and (op[2], op[3]) in _LEGACY_TYPE_FIXES for op in diff)
+    kind, obj = diff[0], diff[1]  # type: ignore[index]
+    if kind == "add_table":
+        return True
+    if kind in ("add_index", "remove_index"):
+        return obj.table.name not in existing_tables or not obj.unique
+    return False
+
+
 def _inspect_state(url: str) -> tuple[bool, bool]:
     """Return ``(has_alembic_version, has_app_tables)`` for the live database."""
     app_tables = _app_table_names()
@@ -70,8 +95,41 @@ def _inspect_state(url: str) -> tuple[bool, bool]:
             async with engine.connect() as conn:
 
                 def check(sync_conn: Connection) -> tuple[bool, bool]:
-                    names = set(inspect(sync_conn).get_table_names())
-                    return ("alembic_version" in names, bool(app_tables & names))
+                    inspector = inspect(sync_conn)
+                    names = set(inspector.get_table_names())
+                    has_version = "alembic_version" in names
+                    has_tables = bool(app_tables & names)
+                    if has_tables and not has_version:
+                        from alembic.autogenerate import compare_metadata
+                        from alembic.migration import MigrationContext
+
+                        from app.core.database import Base
+
+                        context = MigrationContext.configure(
+                            sync_conn,
+                            opts={
+                                "include_name": lambda name, kind, parent_names: kind != "table" or name in app_tables
+                            },
+                        )
+                        differences = [
+                            diff
+                            for diff in compare_metadata(context, Base.metadata)
+                            if not _tolerated_difference(diff, names)
+                        ]
+                        # Alembic autogenerate does not compare primary keys.
+                        primary_keys_match = all(
+                            inspector.get_pk_constraint(table.name)["constrained_columns"]
+                            == [column.name for column in table.primary_key.columns]
+                            for table in Base.metadata.sorted_tables
+                            if table.name in names
+                        )
+                        if differences or not primary_keys_match:
+                            raise ValueError(
+                                "Existing schema differs from the current models; cannot adopt it automatically. "
+                                "Back up the database, then make its tables match the current models or move "
+                                "the data to a new database before retrying."
+                            )
+                    return has_version, has_tables
 
                 return await conn.run_sync(check)
         finally:
@@ -85,9 +143,12 @@ def upgrade(revision: str = "head") -> bool:
 
     If the database already has the application tables but no ``alembic_version``
     row, it was bootstrapped by the startup ``create_all`` path before migrations
-    were managed. We *adopt* it by stamping the pre-activity revision instead of letting
-    Alembic try to re-create tables that already exist. The later additive migration also
-    accepts schemas that already contain its table. Returns ``True`` when an existing schema was adopted this way.
+    were managed. Adopt it only if every existing table matches the current models,
+    including constraints: ``create_all`` does not update existing tables, and
+    startup's additive column DDL does not install constraints. Tables the schema
+    lacks are tolerated: the additive migrations after the stamped legacy revision
+    create the tables they introduce, and startup's ``create_all`` creates older ones.
+    Returns ``True`` when an existing schema was adopted.
     """
     from alembic import command
 
@@ -100,7 +161,7 @@ def upgrade(revision: str = "head") -> bool:
     if not has_version and has_tables:
         # Legacy create_all installations can predate the activity table.
         # Replay the idempotent additive migrations after the last legacy head.
-        command.stamp(cfg, "c9d0e1f2a3b4")
+        command.stamp(cfg, _LEGACY_HEAD)
         adopted = True
 
     command.upgrade(cfg, revision)

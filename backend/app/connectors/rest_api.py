@@ -26,8 +26,8 @@ no generic table-write semantics.
 Security: the base URL must be http(s); the host passes the same SSRF guard as
 every other connector (``CONNECTOR_BLOCK_PRIVATE_HOSTS``), and every HTTP
 redirect hop is re-guarded before it is followed (non-http(s) redirect targets
-are refused outright, and auth headers are stripped when a redirect crosses to
-a different host); with the guard enabled, ``verify_tls: false`` is also
+are refused outright, and credential headers are stripped when a redirect
+crosses origins); with the guard enabled, ``verify_tls: false`` is also
 refused, so the secret never travels over an unauthenticated TLS channel.
 Errors are scrubbed
 of the secret before they leave this module; responses are size-capped before
@@ -51,7 +51,7 @@ import pandas as pd
 from app.connectors.base import ConnectionSpec, ConnectorError, TableRef
 from app.connectors.ssrf import guard_endpoint
 from app.core.config import get_settings
-from app.core.secrets import scrub
+from app.core.secrets import SECRET_HEADER_NAMES, scrub
 
 AUTH_STYLES = ("none", "api_key", "bearer", "basic", "query_param")
 RESPONSE_FORMATS = ("auto", "json", "csv")
@@ -225,17 +225,17 @@ class _GuardedRedirectHandler(urllib.request.HTTPRedirectHandler):
     the hop is allowed, and non-http(s) targets (``file:``, ``ftp:``, ...) are
     refused outright.
 
-    Credentials never cross hosts: urllib's own ``redirect_request`` strips
+    Credentials never cross origins: urllib's own ``redirect_request`` strips
     only content headers, so ``Authorization`` (bearer/basic) and any custom
     API-key header would be forwarded verbatim to a redirect target on a
-    *different* host — a cross-host credential leak. When the hop changes
-    hostname, every sensitive header (the connector's auth headers, plus
-    ``Authorization`` always) is removed from the follow-up request.
+    *different* origin — a credential leak, including same-host port changes
+    or HTTPS downgrades. On an origin change, remove the connector's auth
+    headers and any custom headers with recognized credential names.
     """
 
     def __init__(self, sensitive_headers: Iterable[str] = ()) -> None:
         super().__init__()
-        self._sensitive = {h.lower() for h in sensitive_headers} | {"authorization"}
+        self._sensitive = SECRET_HEADER_NAMES.union(h.lower() for h in sensitive_headers)
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
         target = urllib.parse.urljoin(req.full_url, newurl)
@@ -246,7 +246,13 @@ class _GuardedRedirectHandler(urllib.request.HTTPRedirectHandler):
             )
         guard_endpoint(target)  # no-op unless CONNECTOR_BLOCK_PRIVATE_HOSTS is enabled
         new = super().redirect_request(req, fp, code, msg, headers, target)
-        if new is not None and (urllib.parse.urlsplit(target).hostname != urllib.parse.urlsplit(req.full_url).hostname):
+
+        def origin(url: str) -> tuple[str, str | None, int]:
+            parsed = urllib.parse.urlsplit(url)
+            port = parsed.port if parsed.port is not None else (443 if parsed.scheme == "https" else 80)
+            return parsed.scheme, parsed.hostname, port
+
+        if new is not None and origin(target) != origin(req.full_url):
             # Compared case-insensitively: urllib re-capitalizes header names
             # when it builds the follow-up request.
             for name in list(new.headers):

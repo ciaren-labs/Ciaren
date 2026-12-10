@@ -6,13 +6,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import asc, desc, select
+from pydantic import ValidationError as PydanticValidationError
+from sqlalchemy import asc, desc, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.enums import ExecutionMode
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.notifications import notify_in_background
+from app.db.models.dataset import Dataset
 from app.db.models.flow import Flow
 from app.db.models.run import FlowRun
 from app.engine.backends import available_engines
@@ -40,8 +43,8 @@ from app.engine.run_context import run_context
 from app.plugin_api.events import EventBus, Hook
 from app.schemas.run import FlowRunCreate, FlowRunRead, FlowRunSummary, NodeDrift, RunDrift
 from app.services.dataset_resolver import build_dataset_paths
-from app.services.dataset_service import DatasetService
-from app.services.flow_revision import claim_revision
+from app.services.dataset_service import DatasetService, run_start_lock
+from app.services.flow_revision import claim_revision, require_loaded_revision
 from app.services.sql_resolver import materialize_sql_inputs, push_sql_outputs
 from app.services.storage_resolver import materialize_storage_inputs, push_storage_outputs
 
@@ -141,21 +144,12 @@ class ExecutionService:
         trigger: str = "manual",
         webhook_idempotency_key: str | None = None,
     ) -> FlowRunRead:
-        await claim_revision(self.db, flow_id, data.expected_revision)
         flow = await self._get_flow(flow_id)
+        # The snapshot below must be the graph of the revision claimed under the lock.
+        require_loaded_revision(flow.updated_at, data.expected_revision)
 
         if flow.is_disabled:
             raise ValidationError("This flow is disabled and cannot be run.")
-
-        # An explicit input_dataset_id is recorded verbatim on the run (lineage +
-        # run filtering). Validate it resolves to a real dataset in the flow's own
-        # project before it's stored, so a run can't point at a non-existent or
-        # cross-project dataset. Absent/None keeps the current "default to the
-        # first resolved input" behavior below.
-        if data.input_dataset_id is not None:
-            dataset = await DatasetService(self.db).get(data.input_dataset_id)  # 404 if missing
-            if dataset.project_id != flow.project_id:
-                raise ValidationError(f"input_dataset_id '{data.input_dataset_id}' is not in this flow's project.")
 
         self._guard_ml_enabled(flow.graph_json)
 
@@ -205,23 +199,10 @@ class ExecutionService:
             parameters_json=param_values or None,
             webhook_idempotency_key=webhook_idempotency_key,
         )
-        self.db.add(run)
-        # A concurrent duplicate webhook delivery reusing the same idempotency
-        # key can raise IntegrityError here (flows_run's unique (flow_id,
-        # webhook_idempotency_key) constraint) — before any dataset resolution
-        # or actual execution has happened, so the loser does no wasted work.
-        # The webhook route catches it and returns the winner's run instead.
-        await self.db.flush()  # assign run.id without committing
-
         timeout = await self._effective_timeout(data, schedule_id)
-        if data.expected_revision is not None:
-            # Complete admission with the exact checked graph. Release the flow's
-            # write lock before any input materialization or pipeline execution.
-            await self.db.commit()
-        # Registered before any awaitable work so the exception handlers below
-        # can always consult it, and so a cancel arriving during input
-        # materialization is honored rather than racing the registration.
-        cancel_event = register_run(run.id)
+        flow_name = flow.name
+        response: FlowRunRead
+        cancel_event = None
         # Initialized before the try: the exception handlers consult it, and a
         # failure during input materialization (before the compute is even
         # submitted) must not turn into a NameError inside the handler.
@@ -233,7 +214,52 @@ class ExecutionService:
         resolved_versions: list[dict[str, Any]] | None = None
 
         try:
-            dataset_paths, resolved_versions = await build_dataset_paths(self.db, graph)
+            async with run_start_lock:
+                # Claim the client's revision under the lock: the conditional UPDATE
+                # takes SQLite's writer lock, so claiming first and then waiting here
+                # could block another holder that needs to write until it times out.
+                await claim_revision(self.db, flow_id, data.expected_revision)
+                # Deletion can win while this request prepares its graph snapshot.
+                # Read current rows, even on a database using a repeatable-read snapshot.
+                flow_row = await self.db.execute(select(Flow.project_id).where(Flow.id == flow_id).with_for_update())
+                project_id = flow_row.scalar_one_or_none()
+                if project_id is None:
+                    raise NotFoundError("Flow", flow_id)
+                # An explicit dataset ID records lineage even when it is separate from
+                # the graph inputs. It must still exist in the flow's project.
+                if data.input_dataset_id is not None:
+                    dataset_row = await self.db.execute(
+                        select(Dataset.project_id).where(Dataset.id == data.input_dataset_id).with_for_update()
+                    )
+                    dataset_project_id = dataset_row.scalar_one_or_none()
+                    if dataset_project_id is None:
+                        raise NotFoundError("Dataset", data.input_dataset_id)
+                    if dataset_project_id != project_id:
+                        raise ValidationError(
+                            f"input_dataset_id '{data.input_dataset_id}' is not in this flow's project."
+                        )
+                self.db.add(run)
+                # A duplicate webhook key fails before registration or work. The
+                # webhook route catches the IntegrityError and returns the winner.
+                await self.db.flush()
+                # Cancellation must be registered before any input preparation.
+                cancel_event = register_run(run.id)
+
+                dataset_paths, resolved_versions = await build_dataset_paths(self.db, graph)
+                run.input_datasets_json = resolved_versions
+                # Keep runs filterable by dataset when no override was provided.
+                if run.input_dataset_id is None and resolved_versions:
+                    run.input_dataset_id = resolved_versions[0]["dataset_id"]
+                # Publish every resolved input before the purge can check active
+                # runs and before the worker can start opening files.
+                try:
+                    await self.db.commit()
+                except SQLAlchemyError:
+                    unregister_run(run.id)
+                    cancel_event = None
+                    await self.db.rollback()
+                    raise
+
             output_dir = Path(self.settings.DATA_DIR) / "outputs" / run.id
             output_dir.mkdir(parents=True, exist_ok=True)
             # Read any SQL inputs live (in this async parent, which holds the DB
@@ -427,6 +453,8 @@ class ExecutionService:
                 run.error_message = result.error
                 run.logs_json = [{"level": "error", "message": result.error}]
         except asyncio.TimeoutError:
+            if cancel_event is None:
+                raise
             # In process mode, drop the pool so the abandoned worker doesn't starve
             # later runs; in thread mode the thread keeps running but the run is
             # abandoned and the event loop is freed.
@@ -456,6 +484,8 @@ class ExecutionService:
                 run.error_message = f"Run exceeded the {timeout}s time limit and was abandoned."
                 run.logs_json = [{"level": "error", "message": run.error_message}]
         except asyncio.CancelledError:
+            if cancel_event is None:
+                raise
             # Two distinct sources land here. (1) The surrounding task was
             # hard-cancelled: the scheduler's shutdown grace expired, or the
             # server is stopping mid-request. (2) A *queued* process-mode task
@@ -494,6 +524,8 @@ class ExecutionService:
                 # scheduler) gets the finalized cancelled run back normally.
                 raise
         except Exception as exc:  # noqa: BLE001 - capture any failure on the run record
+            if cancel_event is None:
+                raise
             if cancel_event.is_set() and not compute_finished:
                 # Process-mode cancel recycles the pool under the worker; the
                 # resulting BrokenProcessPool/cancelled future is the cancel
@@ -508,37 +540,62 @@ class ExecutionService:
                 run.error_message = str(exc)
                 run.logs_json = [{"level": "error", "message": str(exc)}]
         finally:
-            unregister_run(run.id)
-            # Honor a recycle another run's timeout deferred (see above): once
-            # this was the last active run, the pool can be swapped safely.
-            # Unconditional (not gated on execution_mode) so a runtime switch
-            # to thread mode can't strand a pending recycle; no-op when clear.
-            recycle_pool_if_pending()
-            if resolved_versions is not None:
-                run.input_datasets_json = resolved_versions
-                if run.input_dataset_id is None and resolved_versions:
-                    run.input_dataset_id = resolved_versions[0]["dataset_id"]
-            run.finished_at = datetime.now(UTC).replace(tzinfo=None)
-            events = self._event_bus()
-            if events is not None:
-                events.emit(Hook.after_graph_execute, flow_id=flow_id, run_id=run.id, status=run.status)
-            await self.db.commit()
-            await self.db.refresh(run)
-            if run.status == "failed":
-                notify_in_background(
-                    "run_failed",
-                    {
-                        "flow_id": flow_id,
-                        "flow_name": flow.name,
-                        "run_id": run.id,
-                        "trigger": trigger,
-                        "engine": engine,
-                        # Capped: a node error can embed megabytes of data.
-                        "error": (run.error_message or "")[:2000],
-                    },
-                )
+            if cancel_event is not None:
+                run_id = run.id
+                unregister_run(run_id)
+                # Honor a recycle another run's timeout deferred (see above): once
+                # this was the last active run, the pool can be swapped safely.
+                # Unconditional (not gated on execution_mode) so a runtime switch
+                # to thread mode can't strand a pending recycle; no-op when clear.
+                recycle_pool_if_pending()
+                finished_at = datetime.now(UTC).replace(tzinfo=None)
+                run.finished_at = finished_at
+                events = self._event_bus()
+                try:
+                    await self.db.flush()
+                    response = FlowRunRead.model_validate(run)
+                    await self.db.commit()
+                except (SQLAlchemyError, PydanticValidationError):
+                    await self._record_finalization_failure(run_id, finished_at)
+                    raise
+                if events is not None:
+                    events.emit(Hook.after_graph_execute, flow_id=flow_id, run_id=run_id, status=response.status)
+                if response.status == "failed":
+                    notify_in_background(
+                        "run_failed",
+                        {
+                            "flow_id": flow_id,
+                            "flow_name": flow_name,
+                            "run_id": run_id,
+                            "trigger": trigger,
+                            "engine": engine,
+                            # Capped: a node error can embed megabytes of data.
+                            "error": (response.error_message or "")[:2000],
+                        },
+                    )
 
-        return FlowRunRead.model_validate(run)
+        return response
+
+    async def _record_finalization_failure(self, run_id: str, finished_at: datetime) -> None:
+        """Release active-run references when saving the execution result fails."""
+        message = "The run result could not be saved."
+        try:
+            await self.db.rollback()
+            # A lost commit acknowledgement can leave a successfully persisted
+            # terminal result. Only repair a row that still says it is running.
+            await self.db.execute(
+                update(FlowRun)
+                .where(FlowRun.id == run_id, FlowRun.status == "running")
+                .values(
+                    status="failed",
+                    finished_at=finished_at,
+                    error_message=message,
+                    logs_json=[{"level": "error", "message": message}],
+                )
+            )
+            await self.db.commit()
+        except SQLAlchemyError:
+            logger.exception("Could not record finalization failure for run %s", run_id)
 
     async def get(self, run_id: str) -> FlowRunRead:
         result = await self.db.execute(select(FlowRun).where(FlowRun.id == run_id))

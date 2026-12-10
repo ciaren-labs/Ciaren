@@ -317,7 +317,7 @@ def delete_keyring_secret(name: str) -> None:
 # model. Applied to the core REST connector and, equally, to plugin-contributed
 # connectors whose options can carry the same shapes.
 
-_SECRET_HEADER_NAMES = frozenset({"authorization", "proxy-authorization", "cookie", "x-api-key"})
+SECRET_HEADER_NAMES = frozenset({"authorization", "proxy-authorization", "cookie", "x-api-key"})
 _SECRET_QUERY_PARAM_NAMES = frozenset(
     {
         "api_key",
@@ -356,7 +356,7 @@ def _mapping_option(options: dict[str, object] | None, key: str) -> dict[str, ob
 
 def _reject_secret_headers(options: dict[str, object] | None) -> None:
     for header in _mapping_option(options, "headers"):
-        if str(header).strip().lower() in _SECRET_HEADER_NAMES:
+        if str(header).strip().lower() in SECRET_HEADER_NAMES:
             raise ValidationError(
                 f"Custom header '{header}' would store a credential in plain text. "
                 "Use the connection's authentication settings instead — the secret "

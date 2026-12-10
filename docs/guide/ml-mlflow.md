@@ -28,6 +28,14 @@ store is reachable, or edit its **Tracking URI** to point at a remote server
 Every training run and the **Models** page read the URI from this connection, so
 a change applies everywhere without a restart.
 
+With `CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS=true`, MLflow tracking and registry
+destinations must use a local folder, a local SQLite store, or an HTTP(S)
+endpoint that passes the private-host check. Ciaren disables MLflow HTTP
+redirects in this mode, so use the final tracking server URL directly. The
+check covers the configured tracking and registry endpoints. Artifact locations
+returned by those servers and MLflow workspace settings remain subject to the
+SDK and your deployment's network policy; this is not an egress firewall.
+
 :::tip Pointing Ciaren at an MLflow you already use
 Ciaren logs runs under an experiment named `ciaren` by default and never deletes
 experiments or runs. **Test connection** only reads (it lists one experiment),

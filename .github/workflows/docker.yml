@@ -13,21 +13,22 @@ on:
       - backend/**
       - frontend/**
       - .github/workflows/docker.yml
-  # Release tags run the full build including the heavy ML image; the weekly
-  # schedule keeps the image buildable even without a change landing.
-  push:
-    tags:
-      - "[0-9]+.[0-9]+.[0-9]+"
-      - "[0-9]+.[0-9]+.[0-9]+-*"
+  # The weekly schedule keeps the image buildable even without a change landing.
   schedule:
     - cron: "37 6 * * 1"
   workflow_dispatch:
+  # Release tags run the full build, including the heavy ML image, through
+  # package.yml, which waits for it before publishing the image to GHCR. Do not
+  # also trigger this workflow on the tag and duplicate its cost.
+  workflow_call:
 
 permissions:
   contents: read
 
+# Not github.workflow: in a called workflow that is the caller's name, so the
+# group would collide with the calling run's own concurrency group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: docker-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

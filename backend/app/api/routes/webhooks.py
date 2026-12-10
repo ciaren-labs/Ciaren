@@ -10,15 +10,15 @@ The endpoint is disabled (returns 404) when CIAREN_WEBHOOK_SECRET is not
 configured so there is no accidental open trigger surface on fresh installs.
 """
 
-import hmac
 import logging
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import ExecutionServiceDep
+from app.core.auth import verify_webhook_secret
 from app.core.config import get_settings
 from app.schemas.run import FlowRunCreate, FlowRunRead
 
@@ -61,17 +61,7 @@ async def trigger_flow(
     blocking response) return the original run instead of starting a second
     one — without it, every request always starts a fresh run.
     """
-    settings = get_settings()
-    if settings.WEBHOOK_SECRET is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Webhook trigger is not configured. Set CIAREN_WEBHOOK_SECRET to enable it.",
-        )
-    if x_ciaren_secret is None or not hmac.compare_digest(x_ciaren_secret.encode(), settings.WEBHOOK_SECRET.encode()):
-        raise HTTPException(
-            status_code=403,
-            detail="Invalid or missing X-Ciaren-Secret header.",
-        )
+    verify_webhook_secret(x_ciaren_secret)
 
     if idempotency_key:
         existing = await service.find_by_webhook_idempotency_key(flow_id, idempotency_key)

@@ -37,10 +37,9 @@ Known limitations include:
 - **No encryption at rest** — data is stored in plaintext (use SQLite for local-only setups)
 - **No authentication by default** — assumes a trusted local environment; set
   `CIAREN_API_TOKEN` when binding outside loopback or placing Ciaren behind
-  an authenticating reverse proxy. State-changing API requests from a browser
-  are protected by an origin guard (CSRF/DNS-rebinding defense): the `Origin`
-  must be a `CIAREN_CORS_ORIGINS` entry or a local/`CIAREN_TRUSTED_HOSTS`
-  hostname
+  an authenticating reverse proxy. The local API checks the `Host` header on
+  reads and writes, and checks any browser `Origin` on state-changing requests.
+  See [Local-First Trust Model](docs/security/local-first-trust-model.md).
 - **Evolving input validation** — edge cases continue to be hardened as the
   project matures
 - **Limited audit logging** — detailed administrative audit logs are not yet a
@@ -106,12 +105,14 @@ Known limitations include:
 ## Dependencies
 
 We use:
+
 - **FastAPI** — actively maintained, good security track record
 - **SQLAlchemy** — parameterized queries prevent SQL injection
 - **Pandas** — well-tested, but be aware of its limitations with untrusted data
 - **Pydantic** — validates inputs before processing
 
 **Keep dependencies updated:**
+
 ```bash
 # Backend
 pip list --outdated

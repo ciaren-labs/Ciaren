@@ -73,10 +73,11 @@ server {
 nginx rejects bodies over 1 MB by default, so raise `client_max_body_size` or
 uploads fail before they reach Ciaren.
 
-Browser requests that change data are checked against the page's origin. With
-`CIAREN_API_TOKEN` set, the token already defeats cross-site requests and the
-check steps aside. Without a token, add the public hostname to
-`CIAREN_TRUSTED_HOSTS`, or the UI gets `403` on every save:
+Without an API token, every API request must carry a `Host` header for a local
+hostname or one listed in `CIAREN_TRUSTED_HOSTS`, and browser requests that
+change data are also checked against the page's origin. With `CIAREN_API_TOKEN`
+set, the token replaces both checks. Without a token, add the public hostname to
+`CIAREN_TRUSTED_HOSTS`, or the UI gets `403` on every request:
 
 ```bash
 CIAREN_TRUSTED_HOSTS='["ciaren.example.com"]'

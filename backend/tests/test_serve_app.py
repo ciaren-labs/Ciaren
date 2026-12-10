@@ -88,7 +88,7 @@ async def test_serves_spa_and_keeps_api_json_404(tmp_path, monkeypatch, _restore
 
         app = create_app()
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as c:
             # root serves the SPA shell
             root = await c.get("/")
             assert root.status_code == 200 and "id='root'" in root.text

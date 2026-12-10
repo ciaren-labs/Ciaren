@@ -1,41 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Browser-origin guard for state-changing API requests (CSRF / DNS rebinding).
+"""Host and origin checks for the API when no API token is configured.
 
-Ciaren's default posture is local-first and unauthenticated: the API is safe
-because it is only reachable from the user's own machine. But the user's own
-*browser* is also on that machine — and any website it visits can fire
-cross-site POSTs at ``http://127.0.0.1:<port>``. CORS does not help: it gates
-*reading* responses, not causing side effects, and several sensitive endpoints
-are reachable with "simple" requests that never trigger a preflight (multipart
-uploads, bodyless POSTs). Left open, a malicious page could install and enable
-a plugin — arbitrary code execution.
-
-The guard: for every unsafe-method request to ``/api/*``, if the browser
-attached an ``Origin`` header it must be one we trust —
-
-- an origin listed in ``CORS_ORIGINS`` (the dev frontend), or
-- an origin whose hostname is local (``localhost`` / ``127.0.0.1`` / ``::1``)
-  or listed in ``TRUSTED_HOSTS``.
-
-Trust is anchored to the *hostname*, not a same-origin match with the request's
-Host, for two reasons: it is what actually distinguishes an attack (a malicious
-page is served from the attacker's hostname — also true under DNS rebinding,
-where page and request share ``evil.example``), and the Vite dev proxy rewrites
-the Host header so a strict same-origin comparison would reject the legitimate
-dev UI.
-
-Requests without an ``Origin`` header pass — browsers always attach one to
-cross-site unsafe requests, so an Origin-less request is a non-browser client
-(CLI, curl, server-to-server) that plain CSRF cannot forge.
-
-When ``API_TOKEN`` is set the guard steps aside: a cross-site request cannot
-present the token (custom headers require a CORS preflight), so the token
-already defeats CSRF — and skipping avoids false 403s behind TLS-terminating
-proxies where the visible scheme/host differ.
+Validate Host even for reads and requests without Origin. Under DNS rebinding
+the browser may reach a loopback socket while still using a foreign hostname.
+For writes, also validate any browser Origin because a page can send cross-site
+requests directly to an allowed Host. Separate allowlists preserve the Vite dev
+proxy, which rewrites Host but forwards the browser's Origin.
 """
 
 from __future__ import annotations
 
+import re
+from ipaddress import IPv6Address
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
@@ -47,10 +23,30 @@ _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 #: Hostnames the backend expects to serve the UI from in the local-first setup.
 _LOCAL_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "::1"})
 
+_HOST_LABEL = r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
+_HOST_AUTHORITY = re.compile(
+    rf"(?:(?P<hostname>{_HOST_LABEL}(?:\.{_HOST_LABEL})*\.?)|\[(?P<ipv6>[0-9a-fA-F:.]+)\])(?::(?P<port>[0-9]+))?"
+)
 
-def _origin_is_trusted(origin: str) -> bool:
-    settings = get_settings()
-    if origin in settings.CORS_ORIGINS:
+
+def _host_header_hostname(authority: str) -> str | None:
+    match = _HOST_AUTHORITY.fullmatch(authority)
+    if match is None:
+        return None
+    port = (match["port"] or "").lstrip("0")
+    if len(port) > 5 or (port and int(port) > 65535):
+        return None
+    if ipv6 := match["ipv6"]:
+        try:
+            IPv6Address(ipv6)
+        except ValueError:
+            return None
+        return ipv6.lower()
+    return match["hostname"].lower()
+
+
+def _origin_is_trusted(origin: str, cors_origins: list[str], trusted_hosts: frozenset[str]) -> bool:
+    if origin in cors_origins:
         return True
     try:
         parsed = urlsplit(origin)
@@ -58,25 +54,27 @@ def _origin_is_trusted(origin: str) -> bool:
         return False
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         return False
-    hostname = parsed.hostname.lower()
-    return hostname in _LOCAL_HOSTNAMES or hostname in {h.lower() for h in settings.TRUSTED_HOSTS}
+    return parsed.hostname.lower() in trusted_hosts
 
 
-async def verify_browser_origin(request: Request) -> None:
-    """Global dependency: reject cross-site browser requests to mutating
-    ``/api/*`` endpoints. No-op for safe methods, non-``/api`` paths,
-    Origin-less (non-browser) clients, and token-protected deployments.
-    """
-    if request.method not in _UNSAFE_METHODS:
+def verify_browser_request(request: Request) -> None:
+    """Validate the Host and any required Origin at API ingress."""
+    settings = get_settings()
+    if settings.API_TOKEN:
         return
-    if not request.url.path.startswith("/api/"):
-        return
-    if get_settings().API_TOKEN:
-        return  # the token gate already defeats cross-site requests
+    trusted_hosts = _LOCAL_HOSTNAMES | {host.lower() for host in settings.TRUSTED_HOSTS}
+    hosts = request.headers.getlist("Host")
+    if len(hosts) != 1 or _host_header_hostname(hosts[0]) not in trusted_hosts:
+        raise HTTPException(
+            status_code=403,
+            detail="Untrusted or invalid Host header. To allow a hostname, add it to CIAREN_TRUSTED_HOSTS.",
+        )
     origin = request.headers.get("Origin")
-    if origin is None:
-        return
-    if not _origin_is_trusted(origin):
+    if (
+        request.method in _UNSAFE_METHODS
+        and origin is not None
+        and not _origin_is_trusted(origin, settings.CORS_ORIGINS, trusted_hosts)
+    ):
         raise HTTPException(
             status_code=403,
             detail=(

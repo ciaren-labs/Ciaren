@@ -128,7 +128,7 @@ def test_examples_are_discovered():
 
 
 @each_example
-def test_example_builds_installs_and_registers(loaded_example):
+def test_example_builds_installs_and_registers(loaded_example, example_dir):
     manifest, location, registry, result = loaded_example
     assert [e.error for e in result.errors] == []
     assert manifest.id in {p.metadata.id for p in result.loaded}
@@ -139,7 +139,12 @@ def test_example_builds_installs_and_registers(loaded_example):
     for node_id in manifest.ui.nodes:
         get_transformation(node_id)  # bridged into the engine, or KeyError
     entry_module = sys.modules[manifest.entrypoint.partition(":")[0]]
-    assert Path(entry_module.__file__).is_relative_to(location)
+    # An approved install is imported from a private, digest-checked copy of the
+    # install (app.plugins.loader._generation_root), never from the source tree.
+    entry_file = Path(entry_module.__file__).resolve()
+    relative = entry_file.relative_to(entry_file.parents[entry_module.__name__.count(".")])
+    assert not entry_file.is_relative_to(example_dir.resolve())
+    assert entry_file.read_bytes() == (location / relative).read_bytes()
 
 
 @each_example

@@ -78,10 +78,11 @@ the app with `?api_token=<token>` on the URL. The editor keeps the token for tha
 browser tab session and removes it from the address bar, so repeat this in a new
 session. Scripts send `Authorization: Bearer <token>`.
 
-## 403 "Cross-origin request was refused"
+## 403 "Untrusted or invalid Host header" or "Cross-origin request was refused"
 
 You open Ciaren by a non-local hostname and no API token is set, so Ciaren refuses
-browser writes from an origin it does not trust. Add the hostname to
+API requests for a host it does not trust, and browser writes from an untrusted
+origin. Add the hostname to
 `CIAREN_TRUSTED_HOSTS`, or set `CIAREN_API_TOKEN`. See
 [Production deployment](/guide/production-deployment#reverse-proxy-and-origins).
 

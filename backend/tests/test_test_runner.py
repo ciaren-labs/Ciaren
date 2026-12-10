@@ -156,6 +156,22 @@ def test_release_publication_waits_for_full_matrix_and_both_builds() -> None:
     }
 
 
+def test_release_image_publishes_after_pypi_and_docker_smoke_test() -> None:
+    workflows = RUNNER.parents[2] / ".github" / "workflows"
+    package = yaml.load((workflows / "package.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    docker = yaml.load((workflows / "docker.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    image = package["jobs"]["publish-image"]
+    assert set(image["needs"]) == {"publish-server", "release-image-tests"}
+    assert "always()" not in image["if"]
+    assert "github.event_name == 'push'" in image["if"]
+    assert image["permissions"] == {"contents": "read", "packages": "write"}
+    assert "packages" not in package.get("permissions", {})
+    assert package["jobs"]["release-image-tests"]["uses"] == "./.github/workflows/docker.yml"
+    # The release smoke test runs only through package.yml, never twice per tag.
+    assert "workflow_call" in docker["on"]
+    assert "push" not in docker["on"]
+
+
 def test_codeql_steps_share_a_version() -> None:
     github = RUNNER.parents[2] / ".github"
     workflow = yaml.load((github / "workflows/codeql.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)

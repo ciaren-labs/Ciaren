@@ -14,12 +14,33 @@ breaking changes may still happen between `0.x` releases.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
+This release publishes a Docker image for every release tag, hardens the local
+API, plugin installs, connectors and exports, and turns off MLflow usage
+telemetry. No database upgrade is needed. A deployment reached by a non-local
+hostname without `CIAREN_API_TOKEN` must list that hostname in
+`CIAREN_TRUSTED_HOSTS`; see the upgrade note under Security.
+
 ### Added
 
 - Both Python SDK clients can import an exported or versioned flow document,
   read saved assistant activity, set upload dialects and Excel sheets, and
   require a saved revision when updating or running a flow. Webhook callers
   can reuse a delivery's idempotency key when retrying.
+- **Docker image on GHCR.** Each release tag publishes a `linux/amd64` and
+  `linux/arm64` image to `ghcr.io/ciaren-labs/ciaren` under its version tag,
+  and final releases also move `latest`, so
+  `docker run -p 127.0.0.1:8055:8055 -v ciaren-data:/data ghcr.io/ciaren-labs/ciaren`
+  needs no checkout. `docker compose up` pulls that image and builds the
+  checkout when it cannot; `CIAREN_IMAGE_TAG` pins a release.
+
+### Changed
+
+- The install docs and README lead with `uvx ciaren serve`, which runs the
+  latest release in one line and lets uv download Python 3.12+ when needed. The
+  README now opens with the canvas, previews and code export, and presents the
+  Flow assistant as optional.
 
 ### Fixed
 
@@ -37,13 +58,47 @@ breaking changes may still happen between `0.x` releases.
 - **Named SQL and storage outputs.** A `dataset_name` on an SQL or storage
   output now registers the run's copy as a Parquet dataset. Before, the copy
   was read as CSV, so registration failed and the run only logged a warning.
+- **PyPI project page.** Every relative link and image in the package
+  description now points to GitHub, so the README images, changelog, license
+  and contributing links work on pypi.org.
 
 ### Security
 
+- MLflow's usage telemetry is off by default, so Ciaren sends nothing to
+  MLflow's servers. Set `MLFLOW_DISABLE_TELEMETRY=false` to turn it back on.
 - MLflow now requires 3.18.0 or later (CVE-2026-53995). The frontend moves to
   React Router 7, which fixes open-redirect and ReDoS advisories with no 6.x
   patch, and its lock file picks up patched cross-spawn, minimatch, Vitest and
   typescript-eslint releases.
+- **Local API ingress checks.** Without `CIAREN_API_TOKEN`, every `/api` request,
+  reads included, must carry a `Host` header for a local hostname or one listed
+  in `CIAREN_TRUSTED_HOSTS`; state-changing browser requests also need a trusted
+  `Origin`. Token, webhook-secret and request-size checks run before the body
+  is read, and streamed bodies are capped at the upload limit. Docker Compose
+  publishes the port on `127.0.0.1` only. **Upgrade note:** a deployment reached
+  by a non-local hostname without a token must add that hostname to
+  `CIAREN_TRUSTED_HOSTS`.
+- **Plugin installs.** Approval survives an update only when both installs
+  verify as `trusted` with the same key and public-key fingerprint. Package
+  archives reject duplicate and aliased names before extraction, installs stage
+  and roll back atomically, and a client can no longer override
+  `CIAREN_REQUIRE_TRUSTED_PLUGINS=true`. A pinned installation fails closed when
+  its files cannot be verified, and `.pyw` modules count as code in its digest.
+- **Exports and outputs.** New Excel workbooks store text that looks like a
+  formula or URL as literal text, and exported scripts and notebooks keep
+  user-supplied names and metric labels inside comments and strings.
+- **Connectors and MLflow.** The private-host guard blocks every non-global
+  address and refuses percent-encoded, non-ASCII and malformed hosts before any
+  DNS lookup, and with `CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS=true`
+  MLflow tracking and registry URIs must pass it, with HTTP redirects disabled.
+  SQL connections refuse options that redirect the connection or touch local
+  files, such as `local_infile`, `Failover_Partner`, `FILEDSN`, `SAVEFILE` and
+  Snowflake proxy settings, and the SQL Server `driver` option must name an
+  installed ODBC driver.
+- **Runs and deletes.** Starting a run, deleting a flow and purging datasets
+  are serialized, so a delete can no longer remove inputs of a run that is
+  starting. `ciaren db upgrade` adopts a database without migration history only
+  when its existing tables match the current models, constraints included.
 
 ## [0.5.0] - 2026-11-29
 

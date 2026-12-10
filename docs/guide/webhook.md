@@ -32,6 +32,9 @@ When the variable is unset, the trigger endpoint returns **404**, so a fresh
 install has no open trigger surface. The endpoint is exempt from
 `CIAREN_API_TOKEN`: it authenticates with the webhook secret alone.
 
+If Ciaren runs without `CIAREN_API_TOKEN` and callers use a non-loopback hostname,
+add the exact hostname to the server's `CIAREN_TRUSTED_HOSTS`.
+
 ::: tip Generating a strong secret
 
 ```bash
@@ -116,14 +119,17 @@ curl -X POST http://localhost:8055/api/flows/FLOW_ID/trigger \
 
 A second request with the same key for the same flow returns the **original** run
 instead of starting a new one, so you can retry safely. A different flow, or a
-request with no key, always starts a fresh run.
+request with no key, always starts a fresh run. If the original run is still
+executing, a duplicate request returns its current `running` status immediately.
+Only the request that starts the run waits for it to finish; retrying with the
+same key later returns the updated status.
 
 ## Error responses
 
 | Status | Reason |
 | --- | --- |
 | `404` | `CIAREN_WEBHOOK_SECRET` is not configured, or the flow ID does not exist |
-| `403` | The header is missing or does not match the secret |
+| `403` | The header is missing or does not match the secret, or the request fails the [local API checks](/api/rest-api#conventions) |
 | `400` | The flow is disabled, the engine is unknown, or the body sets `parameters` the flow does not declare |
 
 ## GitHub Actions example

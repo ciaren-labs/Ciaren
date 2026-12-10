@@ -101,6 +101,32 @@ async def test_default_dialect_records_no_options(client: AsyncClient) -> None:
     assert ds["parse_options"] is None
 
 
+async def test_excel_normalization_preserves_literal_strings(client: AsyncClient) -> None:
+    from openpyxl import Workbook, load_workbook
+
+    workbook = Workbook()
+    sheet = workbook.create_sheet("Selected")
+    values = ["=header", "=1+1", "{=1+1}", "https://example.invalid/data"]
+    for row, value in enumerate(values, start=1):
+        cell = sheet.cell(row, 1, value)
+        cell.data_type = "s"
+    payload = io.BytesIO()
+    workbook.save(payload)
+    workbook.close()
+    dataset = await _upload(client, "literal.xlsx", payload.getvalue(), params="?sheet=Selected")
+    response = await client.get(f"/api/datasets/{dataset['id']}/versions/1/download")
+    assert response.status_code == 200, response.text
+    normalized = load_workbook(io.BytesIO(response.content), data_only=False)
+    try:
+        for row, expected in enumerate(values, start=1):
+            cell = normalized.active.cell(row, 1)
+            assert cell.value == expected
+            assert cell.data_type == "s"
+            assert cell.hyperlink is None
+    finally:
+        normalized.close()
+
+
 async def test_excel_sheet_selection(client: AsyncClient) -> None:
     buf = io.BytesIO()
     with pd.ExcelWriter(buf) as writer:

@@ -132,7 +132,7 @@ class AssertNotNullTransformation(_BaseAssertion):
         cols = config.get("columns") or None
         mode = config.get("mode", "error")
         cols_expr = f"{cols!r}" if cols else f"list({src}.columns)"
-        msg = f'f"assertNotNull: {{_null_mask.sum()}} row(s) contain nulls in {cols_expr}"'
+        msg = f"'assertNotNull: {{}} row(s) contain nulls in {{}}'.format(_null_mask.sum(), {cols_expr})"
         action = self._violation_action(mode, msg)
         return (
             f"{dst} = {src}\n_null_mask = {dst}[{cols_expr}].isnull().any(axis=1)\nif _null_mask.any():\n    {action}"
@@ -143,7 +143,7 @@ class AssertNotNullTransformation(_BaseAssertion):
         cols = config.get("columns") or None
         mode = config.get("mode", "error")
         cols_expr = f"{cols!r}" if cols else f"{src}.columns"
-        msg = f'f"assertNotNull: {{_null_count}} row(s) contain nulls in {cols_expr}"'
+        msg = f"'assertNotNull: {{}} row(s) contain nulls in {{}}'.format(_null_count, {cols_expr})"
         action = self._violation_action(mode, msg)
         return (
             f"{dst} = {src}\n"
@@ -274,7 +274,7 @@ class AssertValueRangeTransformation(_BaseAssertion):
         if hi is not None:
             parts.append(f"(pd.to_numeric({dst}[{col!r}], errors='coerce') {le} {hi!r})")
         valid_expr = " & ".join(parts)
-        msg = f'f"assertValueRange: {{(~_range_mask).sum()}} row(s) in {col!r} outside range"'
+        msg = f"'assertValueRange: {{}} row(s) in {{!r}} outside range'.format((~_range_mask).sum(), {col!r})"
         action = self._violation_action(mode, msg)
         return f"{dst} = {src}\n_range_mask = {valid_expr}\nif not _range_mask.all():\n    {action}"
 
@@ -294,7 +294,7 @@ class AssertValueRangeTransformation(_BaseAssertion):
         if hi is not None:
             parts.append(f"({column} {le} {hi!r})")
         valid_expr = " & ".join(parts)
-        msg = f'f"assertValueRange: {{_range_violations}} row(s) in {col!r} outside range"'
+        msg = f"'assertValueRange: {{}} row(s) in {{!r}} outside range'.format(_range_violations, {col!r})"
         action = self._violation_action(mode, msg)
         return (
             f"{dst} = {src}\n"
@@ -350,7 +350,7 @@ class AssertExpressionTransformation(_BaseAssertion):
         src, dst = input_vars["in"], output_vars["out"]
         expr = config["expression"]
         mode = config.get("mode", "error")
-        msg = f'f"assertExpression: {{_expr_mask.sum()}} row(s) violate {expr!r}"'
+        msg = f"'assertExpression: {{}} row(s) violate {{!r}}'.format(_expr_mask.sum(), {expr!r})"
         action = self._violation_action(mode, msg)
         return f"{dst} = {src}\n_expr_mask = ~{dst}.eval({expr!r}).astype(bool)\nif _expr_mask.any():\n    {action}"
 
@@ -358,7 +358,7 @@ class AssertExpressionTransformation(_BaseAssertion):
         src, dst = input_vars["in"], output_vars["out"]
         expr = config["expression"]
         mode = config.get("mode", "error")
-        msg = f'f"assertExpression: {{_expr_violations}} row(s) violate {expr!r}"'
+        msg = f"'assertExpression: {{}} row(s) violate {{!r}}'.format(_expr_violations, {expr!r})"
         action = self._violation_action(mode, msg)
         return (
             f"{dst} = {src}\n"
@@ -418,7 +418,7 @@ class AssertValuesInSetTransformation(_BaseAssertion):
         in_set = f"{dst}[{col!r}].isin({allowed!r})"
         if allow_null:
             in_set += f" | {dst}[{col!r}].isna()"
-        msg = f'f"assertValuesInSet: {{(~_set_mask).sum()}} row(s) in {col!r} outside the allowed set"'
+        msg = f"'assertValuesInSet: {{}} row(s) in {{!r}} outside the allowed set'.format((~_set_mask).sum(), {col!r})"
         action = self._violation_action(mode, msg)
         return f"{dst} = {src}\n_set_mask = {in_set}\nif not _set_mask.all():\n    {action}"
 
@@ -431,7 +431,7 @@ class AssertValuesInSetTransformation(_BaseAssertion):
         in_set = f"pl.col({col!r}).is_in({allowed!r})"
         if allow_null:
             in_set += f" | pl.col({col!r}).is_null()"
-        msg = f'f"assertValuesInSet: {{_set_violations}} row(s) in {col!r} outside the allowed set"'
+        msg = f"'assertValuesInSet: {{}} row(s) in {{!r}} outside the allowed set'.format(_set_violations, {col!r})"
         action = self._violation_action(mode, msg)
         return (
             f"{dst} = {src}\n_set_violations = {dst}.filter(~({in_set})).height\nif _set_violations > 0:\n    {action}"
@@ -488,7 +488,7 @@ class AssertRowCountTransformation(_BaseAssertion):
         if hi is not None:
             conditions.append(f"len({dst}) > {hi!r}")
         cond = " or ".join(conditions)
-        msg = f'f"assertRowCount: got {{len({dst})}} row(s), expected [{lo}, {hi}]"'
+        msg = f"'assertRowCount: got {{}} row(s), expected [{{}}, {{}}]'.format(len({dst}), {lo!r}, {hi!r})"
         action = self._violation_action(mode, msg)
         return f"{dst} = {src}\nif {cond}:\n    {action}"
 
@@ -502,6 +502,6 @@ class AssertRowCountTransformation(_BaseAssertion):
         if hi is not None:
             conditions.append(f"{dst}.height > {hi!r}")
         cond = " or ".join(conditions)
-        msg = f'f"assertRowCount: got {{{dst}.height}} row(s), expected [{lo}, {hi}]"'
+        msg = f"'assertRowCount: got {{}} row(s), expected [{{}}, {{}}]'.format({dst}.height, {lo!r}, {hi!r})"
         action = self._violation_action(mode, msg)
         return f"{dst} = {src}\nif {cond}:\n    {action}"

@@ -6,8 +6,10 @@ secret) reachable.
 """
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 
 from app.core.config import get_settings
+from app.main import app
 
 
 def _set_token(monkeypatch, token: str | None) -> None:
@@ -30,6 +32,110 @@ async def test_token_required_when_configured(client, monkeypatch):
     resp = await client.get("/api/projects")
     assert resp.status_code == 401, resp.text
     assert resp.headers.get("WWW-Authenticate") == "Bearer"
+
+
+@pytest.mark.parametrize(
+    ("token", "origin", "expected"),
+    [("body-gate-token", "http://localhost:5173", 401), (None, "https://untrusted.example", 403)],
+)
+async def test_denied_request_does_not_read_body(client, monkeypatch, token, origin, expected):
+    _set_token(monkeypatch, token)
+    chunks_read = 0
+
+    async def body():
+        nonlocal chunks_read
+        chunks_read += 1
+        yield b'{"name":"body-gate-project"}'
+
+    response = await client.post(
+        "/api/projects", headers={"Origin": origin, "Content-Type": "application/json"}, content=body()
+    )
+
+    assert response.status_code == expected, response.text
+    assert chunks_read == 0
+    if expected == 401:
+        assert response.headers["WWW-Authenticate"] == "Bearer"
+        assert response.headers["Access-Control-Allow-Origin"] == origin
+
+
+@pytest.mark.parametrize(("secret", "expected"), [(None, 404), ("webhook-test-secret", 403)])
+async def test_denied_webhook_does_not_read_body(client, monkeypatch, secret, expected):
+    if secret is None:
+        monkeypatch.delenv("CIAREN_WEBHOOK_SECRET", raising=False)
+    else:
+        monkeypatch.setenv("CIAREN_WEBHOOK_SECRET", secret)
+    get_settings.cache_clear()
+    chunks_read = 0
+
+    async def body():
+        nonlocal chunks_read
+        chunks_read += 1
+        yield b"{}"
+
+    response = await client.post(
+        "/api/flows/body-gate/trigger", content=body(), headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == expected
+    assert chunks_read == 0
+
+
+@pytest.mark.parametrize(("content_length", "expected_reads"), [(None, 3), ("512", 3), ("2097152", 0)])
+async def test_api_request_body_limit_counts_multipart_bytes(client, monkeypatch, content_length, expected_reads):
+    from starlette import formparsers
+
+    spooled_files = []
+    create_spooled_file = formparsers.SpooledTemporaryFile
+
+    def tracked_file(*args, **kwargs):
+        temporary = create_spooled_file(*args, **kwargs)
+        spooled_files.append(temporary)
+        return temporary
+
+    monkeypatch.setattr(formparsers, "SpooledTemporaryFile", tracked_file)
+    _set_token(monkeypatch, "body-gate-token")
+    monkeypatch.setenv("CIAREN_MAX_UPLOAD_SIZE_MB", "1")
+    headers = {
+        "Authorization": "Bearer body-gate-token",
+        "Content-Type": "multipart/form-data; boundary=test-boundary",
+        "Origin": "http://localhost:5173",
+    }
+    if content_length is not None:
+        headers["Content-Length"] = content_length
+    chunks_read = 0
+
+    async def body():
+        nonlocal chunks_read
+        first = (
+            b'--test-boundary\r\nContent-Disposition: form-data; name="file"; filename="sample.csv"\r\n\r\n'
+            b'a\n1\n\r\n--test-boundary\r\nContent-Disposition: form-data; name="extra"; filename="extra.dat"\r\n\r\n'
+        )
+        data = b"a" * (512 * 1024)
+        for chunk in (first + data, data, data, b"\r\n--test-boundary--\r\n"):
+            chunks_read += 1
+            yield chunk
+
+    response = await client.post("/api/datasets/upload", headers=headers, content=body())
+
+    assert response.status_code == 413, response.text
+    assert chunks_read == expected_reads
+    if expected_reads:
+        assert spooled_files
+        assert all(temporary.closed for temporary in spooled_files)
+    assert response.headers["Access-Control-Allow-Origin"] == headers["Origin"]
+
+
+@pytest.mark.parametrize("root_path", ["/ciaren", "/api/proxy"])
+async def test_token_required_behind_path_prefix(client, monkeypatch, root_path):
+    _set_token(monkeypatch, "test-prefix-token")
+    async with AsyncClient(
+        transport=ASGITransport(app=app, root_path=root_path), base_url=f"http://test{root_path}/"
+    ) as prefixed:
+        denied = await prefixed.get("api/projects")
+        assert denied.status_code == 401, denied.text
+        allowed = await prefixed.get("api/projects", headers={"Authorization": "Bearer test-prefix-token"})
+        assert allowed.status_code == 200, allowed.text
+        status = await prefixed.get("api/settings/webhook")
+        assert status.status_code == 200, status.text
 
 
 async def test_bearer_token_accepted(client, monkeypatch):
@@ -136,3 +242,20 @@ async def test_webhook_trigger_not_blocked_by_api_token(client, monkeypatch):
     resp = await client.post("/api/flows/some-id/trigger")
     assert resp.status_code == 404, resp.text
     assert resp.status_code != 401
+
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("GET", "/api/flows/some-id/trigger"),
+        ("DELETE", "/api/flows/some-id/trigger"),
+        ("POST", "/api/flows/trigger"),
+        ("POST", "/api/flows/some-id/runs/trigger"),
+    ],
+)
+async def test_only_the_exact_webhook_post_skips_the_api_token(client, monkeypatch, method, path):
+    """The token exemption covers POST on the trigger route only, not any method
+    or any path that merely ends in /trigger."""
+    _set_token(monkeypatch, "s3cret-token")
+    resp = await client.request(method, path)
+    assert resp.status_code == 401, resp.text

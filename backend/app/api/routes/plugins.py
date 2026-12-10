@@ -266,7 +266,14 @@ async def plugin_diagnostics() -> PluginDiagnostics:
     )
 
 
-def install_package_and_report(package_path: str, *, require_trusted: bool) -> PluginInstallResult:
+def install_package_and_report(
+    package_path: str,
+    *,
+    require_trusted: bool,
+    expected_digest: str | None = None,
+    expected_plugin_id: str | None = None,
+    expected_version: str | None = None,
+) -> PluginInstallResult:
     """Verify + install a local ``.ciarenplugin``, rebuild the registry live, and
     report the result. Shared by the upload endpoint and the marketplace install
     endpoint. Installation never imports plugin code — a freshly installed plugin
@@ -279,7 +286,14 @@ def install_package_and_report(package_path: str, *, require_trusted: bool) -> P
         # install_ciarenplugin records the verification outcome + signing key in the
         # plugin state (trust badge, TOFU pin) and withdraws approval if the signer
         # changed or the trust level dropped since the previous install.
-        result = install_ciarenplugin(package_path, require_trusted=require_trusted, force=True)
+        result = install_ciarenplugin(
+            package_path,
+            require_trusted=require_trusted,
+            force=True,
+            expected_digest=expected_digest,
+            expected_plugin_id=expected_plugin_id,
+            expected_version=expected_version,
+        )
     except (InstallError, PackageError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     reload_plugins()
@@ -296,12 +310,12 @@ async def install_plugin(
     require_trusted: bool | None = Form(default=None),
 ) -> PluginInstallResult:
     """Install an uploaded ``.ciarenplugin``. Refuses tampered/invalid packages always;
-    refuses unsigned/untrusted ones when ``require_trusted`` (defaults to the
-    ``REQUIRE_TRUSTED_PLUGINS`` setting)."""
+    refuses unsigned/untrusted ones when the server requires trusted plugins or
+    the caller requests the stricter policy."""
     from app.core.config import get_settings
 
     settings = get_settings()
-    must_trust = settings.REQUIRE_TRUSTED_PLUGINS if require_trusted is None else require_trusted
+    must_trust = settings.REQUIRE_TRUSTED_PLUGINS or bool(require_trusted)
     limit = settings.max_upload_bytes
 
     # Stream the upload to disk in bounded chunks, aborting as soon as the size

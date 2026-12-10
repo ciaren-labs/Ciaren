@@ -37,13 +37,12 @@ class DropNullsTransformation(BaseTransformation):
         subset = config.get("subset")
         how = config.get("how", "any")
         if how == "all":
-            cols = subset or "all columns"
             # collect_schema().names() works on DataFrame and LazyFrame alike
             # (LazyFrame.columns raises PerformanceWarning, removal candidate).
             cols_expr = f"{subset!r}" if subset else f"{src}.collect_schema().names()"
             return (
                 f"{dst} = {src}.filter(~pl.all_horizontal("
-                f"[pl.col(c).is_null() for c in {cols_expr}]))  # drop rows all-null in {cols}"
+                f"[pl.col(c).is_null() for c in {cols_expr}]))  # drop rows where every selected column is null"
             )
         if subset:
             return f"{dst} = {src}.drop_nulls(subset={one_or_list(subset)!r})"

@@ -182,7 +182,6 @@ async def install_from_marketplace(plugin_id: str) -> PluginInstallResult:
     Also serves **updates**: installing over an existing version force-replaces it,
     and the TOFU signer pin withdraws approval if the publisher's key changed."""
     from app.core.config import get_settings
-    from app.plugins.package import compute_package_digest
 
     index = _load_configured_index_or_400()
     index_path = marketplace.configured_index_path()
@@ -215,6 +214,10 @@ async def install_from_marketplace(plugin_id: str) -> PluginInstallResult:
             status_code=400,
             detail=f"catalog entry for {plugin_id!r} has no digest; refusing to install an unverifiable artifact",
         )
-    if await asyncio.to_thread(compute_package_digest, artifact) != entry.digest:
-        raise HTTPException(status_code=400, detail="artifact digest does not match the catalog entry")
-    return install_package_and_report(str(artifact), require_trusted=get_settings().REQUIRE_TRUSTED_PLUGINS)
+    return install_package_and_report(
+        str(artifact),
+        require_trusted=get_settings().REQUIRE_TRUSTED_PLUGINS,
+        expected_digest=entry.digest,
+        expected_plugin_id=entry.id,
+        expected_version=entry.version,
+    )

@@ -17,21 +17,105 @@ ever imported*; it does not constrain what the code does once it runs.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
-from collections.abc import Iterable
+import sys
+import tempfile
+import threading
+import time
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.exceptions import ConflictError
 from app.plugin_api import Permission
 
 logger = logging.getLogger("app.plugins.state")
 
 STATE_FILENAME = "plugin_state.json"
 STATE_ENV_VAR = "CIAREN_PLUGIN_STATE_FILE"
+_operation_lock = threading.RLock()
+_held_locks = threading.local()
+# A plugin operation (install, gate change, registry load) holds the lock for a
+# moment; a bounded wait lets worker and CLI loads queue instead of failing with
+# 409. Callers on the event loop never wait: that would stall every request.
+_LOCK_WAIT_SECONDS = 5.0
+_LOCK_POLL_SECONDS = 0.05
+_BUSY = "Another plugin operation is in progress; retry the request."
+
+
+def _on_event_loop() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
+@contextmanager
+def plugin_state_lock(path: Path | None = None) -> Iterator[None]:
+    """Serialize publication, gating and state writes across threads/processes.
+
+    Off the event loop, contention waits up to ``_LOCK_WAIT_SECONDS``; on it,
+    contention fails at once. Either way it fails closed rather than blocking
+    indefinitely. The persistent lock file must not be removed while another
+    process uses it.
+    """
+    lock_path = (path or default_state_path()).resolve().with_suffix(".lock")
+    wait = 0.0 if _on_event_loop() else _LOCK_WAIT_SECONDS
+    deadline = time.monotonic() + wait
+    if not _operation_lock.acquire(timeout=wait):
+        raise ConflictError(_BUSY)
+    held: set[Path] = getattr(_held_locks, "paths", set())
+    try:
+        if lock_path in held:
+            yield
+            return
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with lock_path.open("a+b") as lock:
+            if sys.platform == "win32":
+                import msvcrt
+
+                if lock.seek(0, os.SEEK_END) == 0:
+                    lock.write(b"0")
+                    lock.flush()
+                while True:
+                    lock.seek(0)
+                    try:
+                        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                        break
+                    except OSError as exc:
+                        if time.monotonic() >= deadline:
+                            raise ConflictError(_BUSY) from exc
+                        time.sleep(_LOCK_POLL_SECONDS)
+            else:
+                import fcntl
+
+                while True:
+                    try:
+                        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError as exc:
+                        if time.monotonic() >= deadline:
+                            raise ConflictError(_BUSY) from exc
+                        time.sleep(_LOCK_POLL_SECONDS)
+            _held_locks.paths = held | {lock_path}
+            try:
+                yield
+            finally:
+                _held_locks.paths = held
+                if sys.platform == "win32":
+                    lock.seek(0)
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+    finally:
+        _operation_lock.release()
 
 
 class PluginStateEntry(BaseModel):
@@ -61,6 +145,9 @@ class PluginStateEntry(BaseModel):
     #: trust-on-first-use pin. A reinstall under a different key means a different
     #: publisher now controls this plugin id, so approval must not carry over.
     key_id: str = ""
+    #: Verified key material, not a package-supplied label. Empty legacy pins
+    #: require renewed approval on the next update.
+    signer_fingerprint: str = ""
     #: SHA-256 of the plugin's manifest, recorded at install ("" for source/dev
     #: installs, which aren't packaged). The loader re-hashes the installed manifest
     #: at startup and refuses to import the plugin if it differs — catching a
@@ -103,13 +190,15 @@ class PluginStateStore:
         self.path = path or default_state_path()
         self._entries: dict[str, PluginStateEntry] = {}
         self._dirty = False
+        self._snapshot: bytes | None = None
         self._load()
 
     def _load(self) -> None:
         if not self.path.is_file():
             return
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
+            self._snapshot = self.path.read_bytes()
+            raw = json.loads(self._snapshot)
             for plugin_id, data in (raw.get("plugins") or {}).items():
                 # Backward compat: state files written before the `approved` field
                 # predate the explicit-approval gate. A plugin already recorded then
@@ -126,13 +215,35 @@ class PluginStateStore:
     def save(self) -> None:
         if not self._dirty:
             return
-        payload = {"plugins": {pid: e.model_dump(mode="json") for pid, e in self._entries.items()}}
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        # Write atomically so a crash mid-write can't truncate the state file.
-        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
-        tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        tmp.replace(self.path)
-        self._dirty = False
+        with plugin_state_lock(self.path):
+            self.assert_current()
+            payload = {"plugins": {pid: e.model_dump(mode="json") for pid, e in self._entries.items()}}
+            encoded = json.dumps(payload, indent=2).encode("utf-8")
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            # A unique sibling avoids sharing a partially written temporary file.
+            with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as output:
+                temporary = Path(output.name)
+                try:
+                    output.write(encoded)
+                except BaseException:
+                    output.close()
+                    temporary.unlink()
+                    raise
+            try:
+                temporary.replace(self.path)
+            finally:
+                temporary.unlink(missing_ok=True)
+            self._snapshot = encoded
+            self._dirty = False
+
+    def assert_current(self) -> None:
+        """Reject a stale permission snapshot instead of restoring old grants."""
+        try:
+            current = self.path.read_bytes()
+        except FileNotFoundError:
+            current = None
+        if current != self._snapshot:
+            raise ConflictError("Plugin state changed; refresh and retry the request.")
 
     # -- queries --------------------------------------------------------------
 
@@ -200,13 +311,14 @@ class PluginStateStore:
             entry.approved = approved
             self._dirty = True
 
-    def set_signature(self, plugin_id: str, outcome: str, key_id: str = "") -> None:
+    def set_signature(self, plugin_id: str, outcome: str, key_id: str = "", signer_fingerprint: str = "") -> None:
         """Record how a package verified at install time (and which key signed it),
         for later display and TOFU comparison on reinstall."""
         entry = self._entries.setdefault(plugin_id, PluginStateEntry(first_seen=datetime.now(UTC).isoformat()))
-        if entry.signature != outcome or entry.key_id != key_id:
+        if (entry.signature, entry.key_id, entry.signer_fingerprint) != (outcome, key_id, signer_fingerprint):
             entry.signature = outcome
             entry.key_id = key_id
+            entry.signer_fingerprint = signer_fingerprint
             self._dirty = True
 
     def set_manifest_digest(self, plugin_id: str, digest: str) -> None:
@@ -258,4 +370,12 @@ class PluginStateStore:
         """Drop a plugin's state entirely (used when uninstalling)."""
         if plugin_id in self._entries:
             del self._entries[plugin_id]
+            self._dirty = True
+
+    def restore_entry(self, plugin_id: str, previous: PluginStateEntry | None) -> None:
+        """Restore one entry after a failed install while holding the operation lock."""
+        if previous is None:
+            self.forget(plugin_id)
+        else:
+            self._entries[plugin_id] = previous.model_copy(deep=True)
             self._dirty = True

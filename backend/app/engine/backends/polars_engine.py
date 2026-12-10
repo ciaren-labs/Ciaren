@@ -17,6 +17,7 @@ from app.engine.backends.base import (
     rule_combine_all,
     rule_conditions,
 )
+from app.engine.excel_io import write_polars_excel
 
 # Rolling aggregation function name -> polars Expr method.
 _ROLLING_POLARS = {
@@ -135,7 +136,7 @@ class PolarsEngine:
         elif source_type == "parquet":
             df.write_parquet(path)
         elif source_type == "excel":
-            df.write_excel(path)
+            write_polars_excel(df, path)
         elif source_type == "json":
             df.write_json(path)
         elif source_type == "jsonl":

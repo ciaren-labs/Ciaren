@@ -7,22 +7,37 @@ gate so a network-exposed instance (e.g. the Docker image, which binds
 ``0.0.0.0``) isn't an open door to flow execution / plugin install — both of which
 reach arbitrary code execution. See SECURITY.md for the deployment posture.
 
-The check is wired as a global FastAPI dependency (``create_app``), so a rejection
-is a normal ``HTTPException`` that still flows through the CORS middleware. The
-token may be presented as ``Authorization: Bearer <token>`` or in the
-``X-Ciaren-Token`` header, and is compared in constant time.
+The API ingress middleware checks the token before reading the request body.
+CORS still applies to rejections. The token may be presented as
+``Authorization: Bearer <token>`` or in the ``X-Ciaren-Token`` header, and is
+compared in constant time.
 """
 
 from __future__ import annotations
 
 import hmac
+import re
 
 from fastapi import HTTPException, Request
+from starlette._utils import get_route_path
 
 from app.core.config import get_settings
 
 #: Header carrying the token, as an alternative to ``Authorization: Bearer``.
 API_TOKEN_HEADER = "X-Ciaren-Token"
+
+
+def verify_webhook_secret(presented: str | None) -> None:
+    """Reject disabled or unauthenticated triggers before body processing."""
+    secret = get_settings().WEBHOOK_SECRET
+    if secret is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Webhook trigger is not configured. Set CIAREN_WEBHOOK_SECRET to enable it.",
+        )
+    if presented is None or not hmac.compare_digest(presented.encode(), secret.encode()):
+        raise HTTPException(status_code=403, detail="Invalid or missing X-Ciaren-Secret header.")
+
 
 #: Non-``/api`` paths plus these exact routes are always reachable without a token:
 #: health/readiness probes and the API schema/docs (needed to load the UI and to
@@ -59,9 +74,19 @@ def _is_exempt(path: str, method: str) -> bool:
     # behind the token gate.
     if path == "/api/settings/webhook" and method == "GET":
         return True
-    if path.startswith("/api/flows/") and path.endswith("/trigger"):
-        return True
-    return False
+    return is_webhook_trigger(path, method)
+
+
+_WEBHOOK_TRIGGER = re.compile(r"/api/flows/[^/]+/trigger")
+
+
+def is_webhook_trigger(path: str, method: str) -> bool:
+    """Whether a request is the webhook trigger, which authenticates with its secret.
+
+    Only ``POST`` on the exact route: any other method or a path that merely ends
+    in ``/trigger`` stays behind the token gate.
+    """
+    return method == "POST" and _WEBHOOK_TRIGGER.fullmatch(path) is not None
 
 
 def _presented_token(request: Request) -> str | None:
@@ -76,7 +101,7 @@ def _presented_token(request: Request) -> str | None:
 
 
 async def verify_api_token(request: Request) -> None:
-    """Global dependency: enforce the API token when one is configured.
+    """Enforce the API token when one is configured.
 
     No-op when ``API_TOKEN`` is unset (the default local-first posture) or the
     request is exempt. Raises 401 otherwise.
@@ -84,7 +109,9 @@ async def verify_api_token(request: Request) -> None:
     token = get_settings().API_TOKEN
     if not token:
         return
-    if _is_exempt(request.url.path, request.method):
+    # Use the same root-relative path as Starlette routing. The URL includes
+    # deployment prefixes; inner APIRoute paths can omit include_router prefixes.
+    if _is_exempt(get_route_path(request.scope), request.method):
         return
     presented = _presented_token(request)
     # Compare as bytes: compare_digest raises TypeError on non-ASCII str input,

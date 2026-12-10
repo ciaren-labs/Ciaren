@@ -321,7 +321,7 @@ class ReduceDimensionsTransformation(MLTransformation):
             f"_cols = {cols_expr}\n"
             f"_pca = PCA(n_components={n_expr}, random_state={config.get('seed')!r})\n"
             f"_comp = _pca.fit_transform({src}[_cols])\n"
-            f"_names = [f'{prefix}_{{i + 1}}' for i in range(_comp.shape[1])]\n"
+            f"_names = ['{{}}_{{}}'.format({prefix!r}, i + 1) for i in range(_comp.shape[1])]\n"
             f"{dst} = pd.concat([{src}.drop(columns=_cols), "
             f"pd.DataFrame(_comp, columns=_names, index={src}.index)], axis=1)"
         )

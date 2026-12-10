@@ -7,6 +7,8 @@ POST       /api/connections/{id}/test
 GET        /api/connections/{id}/tables
 """
 
+import sys
+
 import pandas as pd
 import pytest
 from httpx import AsyncClient
@@ -21,6 +23,33 @@ def _seed_sqlite(path: str) -> None:
     spec = ConnectionSpec(provider="sqlite", database=path)
     df = pd.DataFrame({"id": [1, 2], "name": ["a", "b"]})
     conn.write_table(spec, df, "users", None, "replace")
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows resolves '..' before links, so the driver and the check already agree"
+)
+def test_sqlite_uses_the_confined_canonical_file(tmp_path, monkeypatch):
+    """The driver must open the same file whose resolved path was authorized."""
+    from app.core.config import get_settings
+
+    allowed = tmp_path / "allowed"
+    child = allowed / "child"
+    child.mkdir(parents=True)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "alias").symlink_to(child, target_is_directory=True)
+    _seed_sqlite(str(allowed / "warehouse.db"))
+    connector = get_connector(get_provider("sqlite"))
+    connector.write_table(
+        ConnectionSpec(provider="sqlite", database=str(outside / "warehouse.db")),
+        pd.DataFrame({"id": [1]}),
+        "outside_only",
+        None,
+        "replace",
+    )
+    monkeypatch.setattr(get_settings(), "STORAGE_ALLOWED_ROOTS", [str(allowed)])
+    spec = ConnectionSpec(provider="sqlite", database=str(outside / "alias" / ".." / "warehouse.db"))
+    assert {table.name for table in connector.list_tables(spec)} == {"users"}
 
 
 async def _create(client: AsyncClient, **overrides) -> dict:
@@ -417,7 +446,49 @@ async def test_unknown_secret_scheme_rejected(client: AsyncClient):
     assert r.status_code == 422
 
 
-def test_sql_options_cannot_override_target():
+@pytest.fixture
+def odbc_drivers(monkeypatch):
+    """Stand in for pyodbc, which lists the ODBC drivers installed on the host."""
+    import types
+
+    installed = ["ODBC Driver 18 for SQL Server", "SQL Server Native Client 11.0"]
+    monkeypatch.setitem(sys.modules, "pyodbc", types.SimpleNamespace(drivers=lambda: installed))
+
+
+@pytest.mark.parametrize(
+    ("option", "expected"),
+    [
+        ("flag;Server", "not allowed"),
+        ("flag=value", "not allowed"),
+        ("Server ", "not allowed"),
+        ("flag\x00", "not allowed"),
+        ("TrustServerCertificate", "Accepted driver attributes"),
+    ],
+)
+def test_sql_option_names_cannot_inject_driver_attributes(monkeypatch, odbc_drivers, option, expected):
+    from sqlalchemy.dialects.mssql.pyodbc import MSDialect_pyodbc
+
+    from app.connectors.base import ConnectorError
+    from app.connectors.sql import SqlConnector
+
+    def driver_handoff(url, **kwargs):
+        args, _ = MSDialect_pyodbc().create_connect_args(url)
+        assert "DRIVER={ODBC Driver 18 for SQL Server}" in args[0]
+        assert "TrustServerCertificate=dummy" in args[0]
+        raise ConnectorError("Accepted driver attributes")
+
+    monkeypatch.setattr("app.connectors.sql.create_engine", driver_handoff)
+    spec = ConnectionSpec(
+        provider="mssql",
+        host="db.example.invalid",
+        database="dummy",
+        options={"driver": "ODBC Driver 18 for SQL Server", option: "dummy"},
+    )
+    with pytest.raises(ConnectorError, match=expected):
+        SqlConnector().test_connection(spec)
+
+
+def test_sql_options_cannot_override_target(odbc_drivers):
     """Driver options that redirect the connection (host/odbc_connect/…) are
     refused — they would bypass the SSRF guard, which only checks spec.host."""
     from app.connectors.base import ConnectorError
@@ -429,10 +500,25 @@ def test_sql_options_cannot_override_target():
         {"port": "9999"},
         {"service": "other-target"},  # psycopg: loads the target from pg_service.conf
         {"read_default_file": "/tmp/evil.cnf"},  # pymysql: option file with host/creds
+        {"local_infile": "1"},  # pymysql: lets the server read files on this host
+        {"Failover_Partner": "evil"},  # ODBC: a second target
+        {"failover partner": "evil"},
+        {"FILEDSN": "\\\\attacker\\share\\x.dsn"},  # ODBC: target from a DSN file
+        {"SaveFile": "C:\\Users\\x.dsn"},  # ODBC: writes a file on this host
+        {"servername": "other"},  # FreeTDS: target from freetds.conf
+        {"proxy_host": "internal"},  # snowflake: a proxy for the whole process
+        {"sslkeylogfile": "/tmp/keys"},  # libpq: writes TLS secrets to any path
     ):
         spec = ConnectionSpec(provider="postgresql", host="db.example.com", database="d", options=options)
         with pytest.raises(ConnectorError, match="not allowed"):
             SqlConnector()._url(spec)
+    for driver in ("/tmp/evil.so", "C:\\evil\\driver.dll", "libevil"):
+        spec = ConnectionSpec(provider="mssql", host="db.example.com", database="d", options={"driver": driver})
+        with pytest.raises(ConnectorError, match="installed ODBC driver"):
+            SqlConnector()._url(spec)
+    for driver in ("SQL Server Native Client 11.0", "odbc driver 18 for sql server"):
+        spec = ConnectionSpec(provider="mssql", host="db.example.com", database="d", options={"driver": driver})
+        assert SqlConnector()._url(spec).query["driver"] == driver
     # Benign driver options still pass through.
     spec = ConnectionSpec(provider="postgresql", host="db.example.com", database="d", options={"sslmode": "require"})
     assert SqlConnector()._url(spec).query["sslmode"] == "require"
@@ -518,9 +604,192 @@ async def test_mlflow_connection_requires_uri(client: AsyncClient):
     assert "tracking uri" in r.json()["detail"].lower()
 
 
+@pytest.fixture
+def mlflow_sdk(monkeypatch):
+    import sys
+    from importlib.machinery import ModuleSpec
+    from types import SimpleNamespace
+
+    sdk = SimpleNamespace(
+        __spec__=ModuleSpec("mlflow", loader=None),
+        tracking_uri=None,
+        registry_uri=None,
+        searched=False,
+    )
+    sdk.set_tracking_uri = lambda uri: setattr(sdk, "tracking_uri", uri)
+    sdk.get_tracking_uri = lambda: sdk.tracking_uri
+    sdk.set_registry_uri = lambda uri: setattr(sdk, "registry_uri", uri)
+    sdk.get_registry_uri = lambda: sdk.registry_uri or sdk.tracking_uri
+    sdk.search_experiments = lambda **kwargs: setattr(sdk, "searched", True) or []
+    sdk.tracking = SimpleNamespace(MlflowClient=lambda **kwargs: SimpleNamespace(search_registered_models=lambda: []))
+    monkeypatch.setitem(sys.modules, "mlflow", sdk)
+    monkeypatch.setattr("app.services.ml_service.ml_extension_ready", lambda: True)
+    return sdk
+
+
+@pytest.fixture
+def hardened_mlflow(monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS", "true")
+    monkeypatch.setenv("MLFLOW_ALLOW_HTTP_REDIRECTS", "true")
+    get_settings.cache_clear()
+
+
+@pytest.mark.parametrize("saved", [False, True])
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "http://127.0.0.1:5000",
+        "https://server%2Eexample.invalid/",
+        "postgresql://localhost/mlflow",
+        "file://server.invalid/share/mlruns",
+        "file:///%2Fserver.invalid/share/mlruns",
+        r"\\server.invalid\share\mlruns",
+        "sqlite://///server.invalid/share/mlflow.db",
+        "sqlite:///file:mlflow.db?uri=true",
+    ],
+)
+async def test_mlflow_connection_test_obeys_private_host_policy(client, mlflow_sdk, hardened_mlflow, saved, uri):
+    payload = {"name": "blocked-mlflow", "provider": "mlflow", "database": uri}
+    if saved:
+        created = await _create(client, **payload)
+        response = await client.post(f"/api/connections/{created['id']}/test")
+    else:
+        response = await client.post("/api/connections/test-config", json=payload)
+    assert response.status_code == 200, response.text
+    assert response.json()["ok"] is False
+    assert "blocked" in response.json()["message"].lower()
+    assert mlflow_sdk.tracking_uri is None
+    assert not mlflow_sdk.searched
+
+
+@pytest.mark.parametrize(
+    ("target", "uri"),
+    [
+        ("tracking", "postgresql://subject:synthetic-secret@localhost/mlflow"),
+        ("ciaren_registry", "postgresql://subject:synthetic-secret@localhost/mlflow"),
+        ("sdk_registry", "postgresql://subject:synthetic-secret@localhost/mlflow"),
+        ("tracking", "https://subject:synthetic-secret@8.8.8.8:65536"),
+    ],
+    ids=["network-tracking", "network-ciaren-registry", "network-sdk-registry", "invalid-port"],
+)
+async def test_mlflow_models_reject_denied_destination_without_echoing_uri(
+    client, monkeypatch, mlflow_sdk, hardened_mlflow, target, uri
+):
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("CIAREN_ML_ENABLED", "true")
+    if target == "tracking":
+        await _create(client, name="blocked-mlflow", provider="mlflow", database=uri)
+    elif target == "ciaren_registry":
+        monkeypatch.setenv("CIAREN_MLFLOW_REGISTRY_URI", uri)
+    else:
+        mlflow_sdk.registry_uri = uri
+    get_settings.cache_clear()
+
+    response = await client.get("/api/ml/models")
+
+    assert response.status_code == 400, response.text
+    assert "blocked" in response.json()["detail"].lower()
+    assert "synthetic-secret" not in response.text
+    if target == "tracking":
+        assert mlflow_sdk.tracking_uri is None
+
+
+async def test_mlflow_models_wait_for_fluent_tracking_operation(client, mlflow_sdk, monkeypatch):
+    import asyncio
+
+    from app.ml import tracking
+
+    lock = tracking.mlflow_tracking_lock()
+    entered = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    class ObservedLock:
+        def __enter__(self):
+            loop.call_soon_threadsafe(entered.set)
+            return lock.__enter__()
+
+        def __exit__(self, *args):
+            return lock.__exit__(*args)
+
+    monkeypatch.setattr(tracking, "mlflow_tracking_lock", ObservedLock)
+    mlflow_sdk.tracking_uri = "file:///training"
+    constructor_uris = []
+
+    def client_factory(**kwargs):
+        constructor_uris.append(kwargs)
+        return mlflow_sdk.tracking_client
+
+    mlflow_sdk.tracking_client = mlflow_sdk.tracking.MlflowClient()
+    mlflow_sdk.tracking.MlflowClient = client_factory
+    uri = "file:///editor"
+    await _create(client, name="editor-mlflow", provider="mlflow", database=uri)
+
+    with lock:
+        response_task = asyncio.create_task(client.get("/api/ml/models"))
+        lock_attempt = asyncio.create_task(entered.wait())
+        try:
+            await asyncio.wait({response_task, lock_attempt}, timeout=5, return_when=asyncio.FIRST_COMPLETED)
+            tracking_during_lock = mlflow_sdk.tracking_uri
+            attempted_while_locked = entered.is_set()
+        finally:
+            lock_attempt.cancel()
+
+    response = await asyncio.wait_for(response_task, timeout=5)
+    assert tracking_during_lock == "file:///training"
+    assert attempted_while_locked
+    assert response.status_code == 200, response.text
+    assert constructor_uris == [{"tracking_uri": uri, "registry_uri": uri}]
+
+
+@pytest.mark.parametrize("hardened", [False, True])
+async def test_mlflow_connection_redirect_policy(client, monkeypatch, mlflow_sdk, hardened):
+    import os
+
+    from app.core.config import get_settings
+
+    effective_settings = []
+
+    def search_experiments(**kwargs):
+        effective_settings.append(os.environ.get("MLFLOW_ALLOW_HTTP_REDIRECTS", "true"))
+        return []
+
+    monkeypatch.setenv("MLFLOW_ALLOW_HTTP_REDIRECTS", "true")
+    monkeypatch.setenv("CIAREN_CONNECTOR_BLOCK_PRIVATE_HOSTS", str(hardened).lower())
+    mlflow_sdk.search_experiments = search_experiments
+    get_settings.cache_clear()
+
+    response = await client.post(
+        "/api/connections/test-config",
+        json={"name": "public-mlflow", "provider": "mlflow", "database": "https://8.8.8.8"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["ok"] is True, response.text
+    assert effective_settings == ["false" if hardened else "true"]
+
+
 async def test_mlflow_connection_type_is_mlflow(client: AsyncClient, tmp_path):
     created = await _create(client, name="ml-conn", provider="mlflow", database=str(tmp_path / "mlruns"))
     assert created["connection_type"] == "mlflow"
+
+
+@pytest.mark.parametrize("store", ["folder", "file-uri", "sqlite"])
+async def test_mlflow_connection_test_allows_local_store(client, tmp_path, mlflow_sdk, hardened_mlflow, store):
+    path = tmp_path / "mlruns"
+    uri = {
+        "folder": str(path),
+        "file-uri": path.as_uri(),
+        "sqlite": f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}",
+    }[store]
+    created = await _create(client, name="ml-local", provider="mlflow", database=uri)
+    r = await client.post(f"/api/connections/{created['id']}/test")
+    assert r.status_code == 200, r.text
+    assert r.json()["ok"] is True, r.text
+    assert mlflow_sdk.tracking_uri == (path.as_uri() if store == "folder" else uri)
+    assert mlflow_sdk.searched
 
 
 async def test_mlflow_connection_test_succeeds_for_local_store(client: AsyncClient, tmp_path):

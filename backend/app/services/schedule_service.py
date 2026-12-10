@@ -119,17 +119,18 @@ class ScheduleService:
 
     async def run_now(self, schedule_id: str) -> FlowRunRead:
         schedule = await self._get_or_raise(schedule_id)
+        flow_id = schedule.flow_id
         # Respect the same overlap guard the background scheduler uses: refuse to
         # start a manual run while this flow already has a scheduler-owned run in
         # flight, so "Run now" during an in-flight scheduled run can't double-run
         # the flow (which would duplicate writes to external SQL/storage sinks).
-        if not inflight.try_acquire(schedule.flow_id):
+        if not inflight.try_acquire(flow_id):
             raise ConflictError("This flow already has a run in progress; wait for it to finish before running now.")
         try:
             run = await ExecutionService(self.db).run(
-                schedule.flow_id,
+                flow_id,
                 FlowRunCreate(engine=schedule.engine, parameters=schedule.parameters_json),
-                schedule_id=schedule.id,
+                schedule_id=schedule_id,
                 trigger="schedule",
             )
             # Reflect the manual fire on the schedule, but leave next_run_at untouched
@@ -147,7 +148,7 @@ class ScheduleService:
             await self.db.commit()
             return run
         finally:
-            inflight.release(schedule.flow_id)
+            inflight.release(flow_id)
 
     # -- Internals ------------------------------------------------------
 

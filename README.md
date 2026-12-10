@@ -8,20 +8,22 @@
 <h3 align="center">Pipelines you can see. Code you can keep.</h3>
 
 <p align="center">
-  Open-source visual ETL on your machine. Wire the flow, run it on pandas or Polars, export the Python.<br>
-  The optional Flow assistant uses your own provider key, and nothing is saved until you approve it.
+  Ciaren is an open-source visual ETL tool that runs on your machine. Drag nodes to
+  load, clean, join, validate and model data, preview every step on your real rows,
+  then export the flow as a plain <b>pandas</b> or <b>Polars</b> script, or a Jupyter notebook,
+  that runs without Ciaren.
 </p>
 
 <p align="center">
-  <a href="docs/guide/flow-assistant-quick-start.md">AI quick start</a>
-  · <a href="docs/guide/flow-assistant-examples.md">Prompt examples</a>
-  · <a href="https://ciaren.com/docs/latest/guide/quick-start">Manual quick start</a>
-  · <a href="docs/guide/flow-assistant.md">Assistant guide</a>
+  <a href="#quickstart"><b>Install in one line</b></a>
+  · <a href="https://codespaces.new/ciaren-labs/Ciaren?quickstart=1">Try it in your browser</a>
+  · <a href="https://ciaren.com/docs/latest/guide/quick-start">Quick start</a>
   · <a href="https://ciaren.com/docs/latest">Docs</a>
+  · <a href="https://ciaren.com/docs/latest/guide/comparison">vs KNIME, Alteryx and Flowfile</a>
+  · <a href="docs/guide/flow-assistant-quick-start.md">AI quick start</a>
   · <a href="https://ciaren.com/docs/latest/plugins/overview">Plugins</a>
   · <a href="https://github.com/ciaren-labs/Ciaren/discussions">Discussions</a>
   · <a href="CONTRIBUTING.md">Contributing</a>
-  · <a href="https://github.com/ciaren-labs/Ciaren/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Good first issues</a>
 </p>
 
 <p align="center">
@@ -36,46 +38,37 @@
   <a href="https://github.com/ciaren-labs/Ciaren"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ciaren-labs/Ciaren?style=social"></a>
 </p>
 
-![A Ciaren user asks to join orders and customers, filter and aggregate revenue, and produce a chart and CSV. They review the proposed workflow, apply it to the canvas, and run it to see the revenue chart.](brand-assets/assistant-build.gif)
+![Ciaren editor: a File Input (CSV) and a SQL Input joined, cleaned, and fed through Scale Features, Train/Test Split, a Random Forest classifier and Predict, previewed on real data, exported to clean Polars code, run end to end, and inspected through a Bar Chart node](docs/public/screenshots/hero-ml-pipeline.gif)
 
-One request asks for the whole flow: join orders and customers, keep completed 2025 orders, sum revenue by region and month, chart it and write a CSV. The assistant proposes every step in the chat, and nothing changes until you apply. The recording uses synthetic CSVs. [Watch it and the Diagnose recording on ciaren.com](https://ciaren.com/), or [try the shipping cost example](examples/shipping-regression/README.md).
+```bash
+uvx ciaren serve        # or: python -m pip install ciaren && ciaren serve
+```
 
-To use the assistant, add a provider key under **Connections → Assistant API
-keys** and open a flow. See the [AI quick start](docs/guide/flow-assistant-quick-start.md).
+Open `http://localhost:8055`, then **Projects -> Demo**: sample datasets and
+working flows are seeded on first start. No account or model API key is needed. The
+[manual quick start](https://ciaren.com/docs/latest/guide/quick-start) builds a
+first flow in five minutes, and the [Quickstart](#quickstart) lists pip, Docker,
+Codespaces and source installs.
 
-## From a prompt to a running pipeline
+Ciaren runs on a single machine for small and medium data and is v0.x, so pin a
+version for anything you depend on.
 
-1. **Describe.** Open a flow, choose **Assistant → Build**, and write the result you want in your own words, for example "join orders with customers, compute revenue per country and chart it" or "train a random forest with 5-fold cross validation and show feature importance". On an empty canvas, first pick the project dataset (and optionally a second one to join). On an existing flow, the assistant works from its input.
-2. **Review.** The assistant looks up node settings in the installed catalog, reads column types, edits a working copy of the flow and validates it. A draft it could not finish checking within its limits is marked as not checked. You see the nodes, every changed setting and the connections.
-3. **Apply and save.** Nothing changes until you choose **Apply and save**. A saved proposal is a normal flow, and **Activity** can preview and reverse a saved assistant change.
-4. **Edit.** The result is ordinary nodes on the canvas. Change a setting, add a node or rewire anything by hand, exactly as in a flow you built yourself.
-5. **Run and export.** Choose **Run** to execute locally with pandas or Polars. The assistant never runs a pipeline for you. Export the flow as standalone pandas, Polars or lazy Polars Python, or as a Jupyter notebook.
-
-**What it can propose.** File inputs from your project's datasets and file outputs. Cleaning, joins and concatenation, group by, pivot, unpivot and window steps. Data-quality assertions and the eight chart nodes. Machine learning: split, scaling, encoding, feature selection, classifiers and regressors, training, clustering, predict, evaluate, cross-validate and feature importance. It can also **Diagnose** a failed run and propose a repair, and answer questions from the bundled guides with a source link.
-
-**What it cannot do.** It does not write Python Transform nodes, SQL or cloud-storage connectors, plugin nodes or forecasting models, and it cannot change data connections, credentials or file paths. Add those in the editor. A request it cannot meet ends with an explanation instead of a proposal. Complete flows need a model with tool calling, which covers the listed OpenAI, Anthropic, DeepSeek, Google Gemini and AWS Bedrock models. The listed OpenCode Console models use guided plans in Ciaren.
-
-**Your key, your provider.** Add an API key under **Connections → Assistant API keys** for OpenAI, Anthropic, DeepSeek, OpenCode Console, Google Gemini or AWS Bedrock (US). Ciaren stores it in the OS keychain. By default the provider receives your request text, node types, wiring, column types and profile counts (rows, nulls, distinct values). Dataset rows are never sent, and column names are shared only when you opt in for a request. The provider can bill you for calls. Details are in the [assistant guide](docs/guide/flow-assistant.md).
-
-Start with the [AI quick start](docs/guide/flow-assistant-quick-start.md), browse [20 tested prompts and the flows they built](docs/guide/flow-assistant-examples.md), or read an assistant-built [Join diagnosis and reversal](docs/guide/flow-assistant.md#walkthrough-recover-a-missing-order). To drive Ciaren from your own agent, try the [read-only SDK example](docs/guide/external-agent.md).
-
-## Or build it by hand
-
-Ciaren is also a visual ETL tool on its own. You drag nodes onto a canvas to load, clean, join, validate and transform data, train lightweight machine-learning models, and schedule runs. Every node previews real data, and the flow exports to the pandas or Polars code you would write by hand, with no proprietary runtime.
-
-Follow the [manual quick start](https://ciaren.com/docs/latest/guide/quick-start) with the seeded Demo project or your own CSV. No model API key is required, and connectors that reach external services may need their own credentials. To see exported code without installing Ciaren, [audit five orders against a product catalog](examples/orders-audit/README.md) in pandas or Polars, then import the same flow on the canvas.
+> **Optional:** describe a flow in plain language and the
+> [Flow assistant](#ai-flow-assistant-optional) drafts the nodes for you to
+> review. It uses your own provider key, dataset rows are never sent, and nothing
+> is saved until you approve it.
 
 ## Why It Feels Different
 
 | You get | Why it matters |
 | --- | --- |
-| **Prompt-to-flow assistant** | Describe a pipeline, review the proposed nodes and connections, then apply, edit and run them. Bring your own provider API key. |
 | **Visual workflow building** | Design pipelines faster than writing every dataframe step by hand. |
 | **Live node previews** | Inspect data samples and schema changes before running the full flow. |
 | **Clean Python export** | Generate standalone pandas, Polars, or lazy Polars scripts you can review and run outside Ciaren. |
 | **Local-first execution** | SQLite works out of the box, and your data does not need to leave your machine. |
 | **Data engineering + ML** | Ingest, clean, validate, engineer features, train, evaluate, predict, and export from one canvas. |
 | **Plugin-first architecture** | Add custom nodes, connectors, and ML model types outside core. Engine, exporter, and validator extension points are defined for later releases. |
+| **Prompt-to-flow assistant** | Describe a pipeline, review the proposed nodes and connections, then apply, edit and run them. Bring your own provider API key. |
 
 Ciaren is not a hosted no-code black box. Every node maps to understandable
 dataframe behavior, every run leaves inspectable results, and every flow can
@@ -88,10 +81,26 @@ editor, so there is no separate frontend package.
 
 | Route | Gets you | Assistant key |
 | --- | --- | --- |
+| `uvx ciaren serve` | Latest PyPI release | Saved on the Connections page |
 | `pip install ciaren` | Latest PyPI release | Saved on the Connections page |
 | GitHub Codespaces | Latest PyPI release | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
-| Docker from a checkout | The checked-out source | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
+| Docker image | Latest release, or the checked-out source with Compose | [Server-managed key](docs/guide/flow-assistant.md#server-managed-keys) |
 | Source checkout (below) | The current source | Saved on the Connections page |
+
+### Run With uv (One Line)
+
+```bash
+uvx ciaren serve
+```
+
+[uv](https://docs.astral.sh/uv/getting-started/installation/) installs the latest
+PyPI release in a cached environment and starts it. Ciaren needs Python 3.12+;
+if your machine has no compatible Python, uv downloads one for you. Data is
+stored in the directory where you run the command, as with a pip install.
+
+Open `http://localhost:8055`, then open **Projects -> Demo**. The first start
+seeds sample datasets and working example flows, so you can preview, run, and
+export something real before uploading your own data.
 
 ### Install From PyPI
 
@@ -101,14 +110,11 @@ python -m pip install ciaren
 ciaren serve
 ```
 
-Open `http://localhost:8055`, then open **Projects -> Demo**. The first start
-seeds sample datasets and working example flows, so you can preview, run, and
-export something real before uploading your own data.
-
 For repeatable evaluation, pin the release version:
 
 ```bash
-python -m pip install "ciaren==0.5.0"
+uvx ciaren@0.6.0 serve
+python -m pip install "ciaren==0.6.0"
 ```
 
 ### Try Ciaren in your browser
@@ -121,12 +127,20 @@ free GitHub Codespaces hours. Nothing to install.
 ### Run With Docker
 
 ```bash
+docker run -p 127.0.0.1:8055:8055 -v ciaren-data:/data ghcr.io/ciaren-labs/ciaren
+```
+
+Release images for `linux/amd64` and `linux/arm64` are published to GHCR
+starting with 0.6.0. To run the checked-out source instead:
+
+```bash
 git clone https://github.com/ciaren-labs/Ciaren.git
 cd Ciaren
 docker compose up --build
 ```
 
-Open `http://localhost:8055`. A container has no OS keychain, so give the
+Open `http://localhost:8055`. `docker run` keeps data in the `ciaren-data` volume;
+Compose prefixes the project name, so the checkout keeps it in `ciaren_ciaren-data`. A container has no OS keychain, so give the
 assistant its provider key through a server secret instead of the Connections
 page. See [Deployment and credentials](docs/guide/flow-assistant.md#deployment-and-credentials).
 
@@ -182,7 +196,7 @@ and Swagger docs stay on `http://localhost:8055`.
 Every flow exports to a standalone Python script (pandas, eager Polars, or
 lazy Polars), so the visual pipeline never traps your logic.
 
-[Watch a CSV and SQL workflow export to Polars](docs/public/screenshots/hero-ml-pipeline.gif).
+To see exported code without installing Ciaren, [audit five orders against a product catalog](examples/orders-audit/README.md) in pandas or Polars, then import the same flow on the canvas.
 
 A simple read -> clean -> aggregate -> write flow can export to code like this:
 
@@ -199,12 +213,38 @@ The same flow can also export pandas or lazy Polars variants where supported,
 and each variant can be downloaded as a Jupyter notebook (`.ipynb`). That makes Ciaren useful for prototyping, teaching, code review, and migration
 from visual exploration into normal Python projects.
 
+## AI Flow Assistant (Optional)
+
+![A Ciaren user asks to join orders and customers, filter and aggregate revenue, and produce a chart and CSV. They review the proposed workflow, apply it to the canvas, and run it to see the revenue chart.](brand-assets/assistant-build.gif)
+
+One request asks for the whole flow: join orders and customers, keep completed 2025 orders, sum revenue by region and month, chart it and write a CSV. The assistant proposes every step in the chat, and nothing changes until you apply. The recording uses synthetic CSVs. [Watch it and the Diagnose recording on ciaren.com](https://ciaren.com/), or [try the shipping cost example](examples/shipping-regression/README.md).
+
+To use the assistant, add a provider key under **Connections → Assistant API
+keys** and open a flow. See the [AI quick start](docs/guide/flow-assistant-quick-start.md).
+
+### From a prompt to a running pipeline
+
+1. **Describe.** Open a flow, choose **Assistant → Build**, and write the result you want in your own words, for example "join orders with customers, compute revenue per country and chart it" or "train a random forest with 5-fold cross validation and show feature importance". On an empty canvas, first pick the project dataset (and optionally a second one to join). On an existing flow, the assistant works from its input.
+2. **Review.** The assistant looks up node settings in the installed catalog, reads column types, edits a working copy of the flow and validates it. A draft it could not finish checking within its limits is marked as not checked. You see the nodes, every changed setting and the connections.
+3. **Apply and save.** Nothing changes until you choose **Apply and save**. A saved proposal is a normal flow, and **Activity** can preview and reverse a saved assistant change.
+4. **Edit.** The result is ordinary nodes on the canvas. Change a setting, add a node or rewire anything by hand, exactly as in a flow you built yourself.
+5. **Run and export.** Choose **Run** to execute locally with pandas or Polars. The assistant never runs a pipeline for you. Export the flow as standalone pandas, Polars or lazy Polars Python, or as a Jupyter notebook.
+
+**What it can propose.** File inputs from your project's datasets and file outputs. Cleaning, joins and concatenation, group by, pivot, unpivot and window steps. Data-quality assertions and the eight chart nodes. Machine learning: split, scaling, encoding, feature selection, classifiers and regressors, training, clustering, predict, evaluate, cross-validate and feature importance. It can also **Diagnose** a failed run and propose a repair, and answer questions from the bundled guides with a source link.
+
+**What it cannot do.** It does not write Python Transform nodes, SQL or cloud-storage connectors, plugin nodes or forecasting models, and it cannot change data connections, credentials or file paths. Add those in the editor. A request it cannot meet ends with an explanation instead of a proposal. Complete flows need a model with tool calling, which covers the listed OpenAI, Anthropic, DeepSeek, Google Gemini and AWS Bedrock models. The listed OpenCode Console models use guided plans in Ciaren.
+
+**Your key, your provider.** Add an API key under **Connections → Assistant API keys** for OpenAI, Anthropic, DeepSeek, OpenCode Console, Google Gemini or AWS Bedrock (US). Ciaren stores it in the OS keychain. By default the provider receives your request text, node types, wiring, column types and profile counts (rows, nulls, distinct values). Dataset rows are never sent, and column names are shared only when you opt in for a request. The provider can bill you for calls. Details are in the [assistant guide](docs/guide/flow-assistant.md).
+
+Start with the [AI quick start](docs/guide/flow-assistant-quick-start.md), browse [20 tested prompts and the flows they built](docs/guide/flow-assistant-examples.md), or read an assistant-built [Join diagnosis and reversal](docs/guide/flow-assistant.md#walkthrough-recover-a-missing-order). To drive Ciaren from your own agent, try the [read-only SDK example](docs/guide/external-agent.md).
+
 ## How It Compares
 
 | If you use… | Ciaren gives you… |
 | --- | --- |
 | **Jupyter notebooks or pandas scripts** | The same dataframe code, but built as a repeatable, previewable, schedulable flow. |
-| **Visual ETL / data-prep tools** (for example KNIME, Alteryx, Orange) | A drag-and-drop canvas whose output is plain pandas or Polars Python, not a proprietary workflow format. |
+| **KNIME or Alteryx** | KNIME saves workflows as `.knwf` files and Alteryx as `.yxmd` files. Ciaren exports each flow as a pandas or Polars script that runs without Ciaren, and Alteryx is commercial while Ciaren is free and open source. |
+| **Flowfile** | The closest open-source tool, built on Polars, also exports Polars scripts. Ciaren exports the same flow to pandas or Polars, and its ML nodes train scikit-learn models with MLflow tracking. |
 | **Airflow, dbt, or Spark** | A lightweight, single-machine option for small and medium datasets, with no cluster or warehouse to set up. Ciaren does not replace these tools at scale. |
 
 Read the full [comparison with notebooks, orchestrators, and visual ETL tools](https://ciaren.com/docs/latest/guide/comparison).
@@ -354,8 +394,8 @@ file):
   title   = {Ciaren},
   url     = {https://github.com/ciaren-labs/Ciaren},
   license = {AGPL-3.0-only},
-  version = {0.5.0},
-  date    = {2026-11-29}
+  version = {0.6.0},
+  date    = {2026-12-09}
 }
 ```
 
@@ -372,7 +412,7 @@ Other open-source projects by the same author:
 
 ## Project Status
 
-- Latest release: `0.5.0` (first public release was `0.1.0`); see the
+- Latest release: `0.6.0` (first public release was `0.1.0`); see the
   [CHANGELOG](CHANGELOG.md) for what's included and for breaking changes.
 - Pin a version in production and read the changelog before upgrading.
 

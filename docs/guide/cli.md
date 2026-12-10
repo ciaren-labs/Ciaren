@@ -161,13 +161,17 @@ ciaren db reset --yes        # DROP every table and rebuild from migrations
 
 All three accept `--env-file` so you can target a specific environment's config.
 
-:::tip Upgrading an existing database is safe
-`ciaren serve` creates any missing tables on startup, so an existing
-Ciaren database has the full schema but no migration history. The first
-`ciaren db upgrade` detects this and **adopts** the schema (records the
-current revision) instead of trying to re-create existing tables, so adopting
-Alembic never destroys or rewrites your data. From then on, upgrades apply only
-the new migrations.
+:::tip Adopting a database without migration history
+`ciaren serve` creates missing tables, but its additive column updates do not
+install missing constraints. Before recording a revision, `ciaren db upgrade`
+compares every existing application table with the models, including
+primary-key, unique and foreign-key constraints. Missing tables, nonunique lookup
+indexes and unrelated tables do not block adoption. The migrations it then
+applies create the tables they introduce, and the next `ciaren serve` creates
+any older missing table. If structural differences remain, it refuses to stamp
+the database. Back it up, then make the reported tables match the current models
+or move the data to a new database, before retrying. This check does not repair a database previously stamped at the
+wrong revision or validate the contents of existing rows.
 :::
 
 :::warning `db reset` deletes all data

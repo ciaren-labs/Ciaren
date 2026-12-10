@@ -1,5 +1,6 @@
 """Coverage for low-level infra: the database helpers and logging setup."""
 
+import ipaddress
 import json
 import logging
 import os
@@ -20,6 +21,74 @@ from sqlalchemy.pool import StaticPool
 from app.core import database as db_mod
 from app.core.config import get_settings
 from app.core.logging import setup_logging
+
+
+def test_compose_quickstart_publishes_only_on_loopback():
+    import yaml
+
+    compose = Path(__file__).resolve().parents[2] / "docker-compose.yml"
+    configuration = yaml.safe_load(compose.read_text(encoding="utf-8"))
+    for binding in configuration["services"]["ciaren"]["ports"]:
+        # Split once: interpolation of the published port itself contains ':'.
+        address = binding.split(":", 1)[0]
+        assert ipaddress.ip_address(address).is_loopback
+
+
+@pytest.mark.parametrize(
+    ("project", "package", "minimum"),
+    [("frontend", "vite", "8.3.7"), ("docs", "vite", "6.4.6"), ("frontend", "vitest", "4.1.12")],
+)
+def test_vite_dependency_excludes_virtual_module_injection(project, package, minimum):
+    root = Path(__file__).resolve().parents[2] / project
+    manifest = json.loads((root / "package.json").read_text(encoding="utf-8"))
+    lock = json.loads((root / "package-lock.json").read_text(encoding="utf-8"))
+    declared = (
+        manifest["devDependencies"][package] if project == "frontend" else manifest["overrides"]["vitepress"][package]
+    )
+    assert Version(declared.removeprefix("^")) >= Version(minimum)
+    resolved = [entry["version"] for path, entry in lock["packages"].items() if path.endswith(f"/{package}")]
+    assert resolved
+    assert all(Version(version) >= Version(minimum) for version in resolved)
+
+
+def test_dependency_audit_covers_optional_connectors():
+    import shlex
+
+    import yaml
+
+    path = Path(__file__).resolve().parents[2] / ".github/workflows/security-audit.yml"
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    exports = [step["run"] for step in workflow["jobs"]["backend"]["steps"] if "uv export" in step.get("run", "")]
+    assert len(exports) == 1
+    assert "--all-extras" in shlex.split(exports[0])
+
+
+@pytest.mark.parametrize(
+    ("groups", "name", "minimum"),
+    [
+        (("core",), "mako", "1.4.2"),
+        (("core",), "opentelemetry-api", "1.45.2"),
+        (("mongo", "all", "all-connectors"), "pymongo", "4.18.3"),
+        (("mongo", "all", "all-connectors"), "dnspython", "2.9.2"),
+        (("snowflake", "all", "all-connectors"), "snowflake-sqlalchemy", "1.11.0"),
+        (("snowflake", "all", "all-connectors"), "snowflake-connector-python", "4.8.1"),
+        (("snowflake", "all", "all-connectors"), "filelock", "4.2.1"),
+        (("snowflake", "all", "all-connectors"), "pyjwt", "2.15.0"),
+    ],
+)
+def test_security_floors_cover_optional_installation_paths(groups, name, minimum):
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    lock = tomllib.loads((root / "uv.lock").read_text(encoding="utf-8"))
+    locked = next(item["version"] for item in lock["package"] if item["name"] == name)
+    assert Version(locked) >= Version(minimum)
+    for group in groups:
+        declared = project["dependencies"] if group == "core" else project["optional-dependencies"][group]
+        requirements = {item.name.lower(): item for item in map(Requirement, declared)}
+        assert name in requirements, f"{group} must protect fresh installations of {name}"
+        specifier = requirements[name].specifier
+        assert any(part.operator == ">=" and Version(part.version) >= Version(minimum) for part in specifier)
+        assert locked in specifier
 
 
 @pytest.mark.parametrize(
@@ -389,3 +458,13 @@ def test_pool_workers_drop_assistant_keys(assistant_key_env):
     ) as pool:
         fields, names = pool.submit(_worker_key_probe).result(timeout=120)
     assert fields == [] and names == []
+
+
+@pytest.mark.parametrize(("configured", "expected"), [(None, True), ("false", False)])
+def test_mlflow_usage_telemetry_is_off_unless_the_operator_enables_it(configured, expected):
+    env = {key: value for key, value in os.environ.items() if key != "MLFLOW_DISABLE_TELEMETRY"}
+    if configured is not None:
+        env["MLFLOW_DISABLE_TELEMETRY"] = configured
+    code = "import app; from mlflow.environment_variables import MLFLOW_DISABLE_TELEMETRY as v; print(v.get())"
+    result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == str(expected)
