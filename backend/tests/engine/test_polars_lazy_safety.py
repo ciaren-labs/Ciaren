@@ -125,7 +125,7 @@ def test_explode_rows_stays_lazy() -> None:
 
 
 def test_bin_quantile_stays_lazy_but_equalwidth_materializes() -> None:
-    # Lazy safety is config-aware for binColumn: quantile is a pure .qcut()
+    # Lazy safety is config-aware for binColumn: quantile is a pure
     # expression and must not break the lazy plan; equal-width needs eager
     # min/max, so the driver materializes around it.
     gen = PolarsCodeGenerator()

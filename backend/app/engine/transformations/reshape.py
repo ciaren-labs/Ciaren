@@ -310,7 +310,9 @@ class UnpivotTransformation(BaseTransformation):
 
 class PivotTransformation(BaseTransformation):
     type = "pivot"
-    polars_lazy_safe = False  # LazyFrame has no .pivot()
+    # LazyFrame.pivot needs the output columns up front (on_columns), and they
+    # come from the data.
+    polars_lazy_safe = False
 
     # pandas' pivot_table(aggfunc=...) accepts any reducer name pandas knows
     # (e.g. "std", "var", "nunique"), but polars' DataFrame.pivot(aggregate_function=...)
