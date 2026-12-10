@@ -60,9 +60,15 @@ df_2 = df_1.assign(amount_band=pd.cut(df_1['amount'], bins=4).astype('string'))
 ### Polars
 
 ```python
+_x = pl.col('amount').cast(pl.Float64)
 _lo, _hi = df_1['amount'].min(), df_1['amount'].max()
-_breaks = [_lo + (_hi - _lo) / 4 * i for i in range(1, 4)]
-df_2 = df_1.with_columns(pl.col('amount').cut(_breaks).cast(pl.Utf8).alias('amount_band'))
+_edges = [pl.lit(_lo + (_hi - _lo) / 4 * i) for i in range(1, 4)]
+_text = [pl.lit('-inf'), *(_e.cast(pl.Utf8).str.replace(r'\.0$', '') for _e in _edges), pl.lit('inf')]
+_labels = [pl.format('({}, {}]', _a, _b) for _a, _b in zip(_text, _text[1:])]
+_bins = pl.when(_x.is_nan()).then(None)
+for _e, _label in zip(_edges, _labels):
+    _bins = _bins.when(_x <= _e).then(_label)
+df_2 = df_1.with_columns(_bins.when(_x.is_not_null()).then(_labels[-1]).alias('amount_band'))
 ```
 
 ## Tips & common mistakes
@@ -74,7 +80,7 @@ df_2 = df_1.with_columns(pl.col('amount').cut(_breaks).cast(pl.Utf8).alias('amou
   ended. A value equal to an edge goes into the lower bin. When ties make two
   edges equal, the bin between them stays empty and the other bins keep their
   labels, so a label can go unused. A column whose values are all equal lands
-  in the first bin. Nulls stay null. Both engines and both exports put every
+  in the first bin. Nulls stay null, and Polars treats NaN as null. Both engines and both exports put every
   row in the same bin.
 - **Custom `labels` must match the bin count** (one label per bin); the node
   rejects any other count before it runs.

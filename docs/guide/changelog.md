@@ -14,6 +14,18 @@ breaking changes may still happen between `0.x` releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Bin Column no longer uses Polars' deprecated `cut` and `qcut`.** Polars 2.0
+  deprecated both, so exported Polars scripts warned and would break once they
+  are removed. The Polars engine and export now build the same right-closed
+  `(a, b]` bins from comparisons that work on every supported Polars version,
+  with the same edges and labels. Default labels now write edges of magnitude
+  at least 1e16 or below 1e-5 in exponent notation. Polars NaN values are
+  treated as null and leave the quantile edges unchanged, as in Polars 2.x; on
+  Polars 1.x they counted as data. An equal-width bin of a column with a single
+  distinct value puts every row in the first bin instead of failing.
+
 ## [0.6.0] - 2026-12-09
 
 This release publishes a Docker image for every release tag, hardens the local

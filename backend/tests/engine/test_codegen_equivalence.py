@@ -599,6 +599,47 @@ def test_bin_quantile_edge_cases_agree_on_runtime_and_export(
     assert len({a for a, _ in pairs}) == len({b for _, b in pairs}) == len(pairs)
 
 
+def _deprecated_binning(*_args: Any, **_kwargs: Any) -> None:
+    raise AssertionError("Expr.cut and Expr.qcut are deprecated since Polars 2.0")
+
+
+@pytest.mark.filterwarnings("error::DeprecationWarning")
+@pytest.mark.parametrize(
+    ("labels", "expected"),
+    [
+        (_BIN_LABELS, ["low", "low", "mid", "high", None, None]),
+        # The labels Polars' cut/qcut produced, so existing outputs keep their text.
+        (None, ["(-inf, 1]", "(-inf, 1]", "(1, 2]", "(2, inf]", None, None]),
+    ],
+    ids=["labels", "default-labels"],
+)
+@pytest.mark.parametrize("method", ["equalwidth", "quantile"])
+def test_polars_bins_stay_right_closed_without_deprecated_cut(
+    monkeypatch: pytest.MonkeyPatch, method: str, labels: list[str] | None, expected: list[str | None]
+) -> None:
+    """Both methods put edges 1 and 2 over [0, 1, 2, 3]: a value on an edge
+    belongs to the lower (a, b] bin, and NaN is missing like null, in the engine
+    and in every export, without Polars' deprecated cut/qcut."""
+    monkeypatch.setattr(pl.Expr, "cut", _deprecated_binning)
+    monkeypatch.setattr(pl.Expr, "qcut", _deprecated_binning)
+    node = get_transformation("binColumn")
+    config = {"column": "x", "new_column": "tier", "method": method, "bins": 3, "labels": labels}
+    frame = pl.DataFrame({"x": [0.0, 1.0, 2.0, 3.0, float("nan"), None]})
+
+    executed = node.execute(PolarsEngine(), {"in": frame}, config)["out"]
+    assert executed["tier"].to_list() == expected
+
+    code = node.to_polars_code({"in": "source"}, {"out": "result"}, config)
+    # Only the quantile export is lazy-safe; equal-width reads min/max eagerly.
+    sources = [frame, frame.lazy()] if method == "quantile" else [frame]
+    for source in sources:
+        scope: dict[str, Any] = {"pl": pl, "source": source}
+        exec(compile(code, "<polars_bins>", "exec"), scope)  # noqa: S102 - exercising exported code
+        result = scope["result"]
+        exported = result.collect() if isinstance(result, pl.LazyFrame) else result
+        assert exported["tier"].to_list() == expected
+
+
 def test_polars_fill_mode_all_null_column_is_left_untouched() -> None:
     """Regression: mode() with nulls present can make null itself the mode, and
     fill_null(None) raises. The emitter must drop nulls first and, like the

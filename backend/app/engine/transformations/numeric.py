@@ -162,13 +162,13 @@ class RoundNumbersTransformation(BaseTransformation):
 
 class BinColumnTransformation(BaseTransformation):
     type = "binColumn"
-    # equalwidth needs the column min/max as concrete numbers for .cut()'s
-    # break list — computed via series subscripts a LazyFrame doesn't support.
+    # equalwidth needs the column min/max as concrete numbers for its edge
+    # list — computed via series subscripts a LazyFrame doesn't support.
     polars_lazy_safe = False
 
     def polars_lazy_safe_for(self, config: dict[str, Any]) -> bool:
-        # quantile mode is a pure .qcut() expression — no reason to break the
-        # lazy plan for it.
+        # quantile mode is a pure expression (quantile edges) — no reason to
+        # break the lazy plan for it.
         return bool(config.get("method", "equalwidth") == "quantile")
 
     _METHODS = {"equalwidth", "quantile"}
@@ -245,15 +245,32 @@ class BinColumnTransformation(BaseTransformation):
         col, new = config["column"], config["new_column"]
         bins = _codegen_num(config.get("bins", 4), int)
         labels = config.get("labels") or None
-        label_arg = f", labels={labels!r}" if labels else ""
+        # Mirrors polars_engine._right_closed_bins: (a, b] bins from comparisons,
+        # since Expr.cut/qcut are deprecated in Polars 2.0 and their successors
+        # do not exist in Polars 1.x.
+        code = f"_x = pl.col({col!r}).cast(pl.Float64)\n"
         if config.get("method", "equalwidth") == "quantile":
-            # qcut accepts a bin count directly (uniform-probability bins) —
-            # the same quantile points the engine computes by hand.
-            expr = f"pl.col({col!r}).qcut({bins!r}{label_arg}, allow_duplicates=True)"
-            return f"{dst} = {src}.with_columns({expr}.cast(pl.Utf8).alias({new!r}))"
-        return (
-            f"_lo, _hi = {src}[{col!r}].min(), {src}[{col!r}].max()\n"
-            f"_breaks = [_lo + (_hi - _lo) / {bins!r} * i for i in range(1, {bins!r})]\n"
-            f"{dst} = {src}.with_columns("
-            f"pl.col({col!r}).cut(_breaks{label_arg}).cast(pl.Utf8).alias({new!r}))"
+            code += (
+                "# Linear quantiles of the sorted values, NaN counted as missing\n"
+                "_edges = [_x.fill_nan(None).sort().quantile(i / "
+                f"{bins!r}, interpolation='linear') for i in range(1, {bins!r})]\n"
+            )
+        else:
+            code += (
+                f"_lo, _hi = {src}[{col!r}].min(), {src}[{col!r}].max()\n"
+                f"_edges = [pl.lit(_lo + (_hi - _lo) / {bins!r} * i) for i in range(1, {bins!r})]\n"
+            )
+        if labels:
+            code += f"_labels = [pl.lit(_label) for _label in {labels!r}]\n"
+        else:
+            code += (
+                "_text = [pl.lit('-inf'), *(_e.cast(pl.Utf8).str.replace(r'\\.0$', '') for _e in _edges), "
+                "pl.lit('inf')]\n"
+                "_labels = [pl.format('({}, {}]', _a, _b) for _a, _b in zip(_text, _text[1:])]\n"
+            )
+        return code + (
+            "_bins = pl.when(_x.is_nan()).then(None)\n"
+            "for _e, _label in zip(_edges, _labels):\n"
+            "    _bins = _bins.when(_x <= _e).then(_label)\n"
+            f"{dst} = {src}.with_columns(_bins.when(_x.is_not_null()).then(_labels[-1]).alias({new!r}))"
         )

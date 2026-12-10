@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as _dt
 from collections.abc import Callable
 from decimal import Decimal
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import pandas as pd
 import polars as pl
@@ -19,6 +19,9 @@ from app.engine.backends.base import (
 )
 from app.engine.excel_io import write_polars_excel
 
+if TYPE_CHECKING:
+    from polars.expr.whenthen import ChainedThen, Then
+
 # Rolling aggregation function name -> polars Expr method.
 _ROLLING_POLARS = {
     "mean": "rolling_mean",
@@ -28,6 +31,32 @@ _ROLLING_POLARS = {
     "std": "rolling_std",
     "median": "rolling_median",
 }
+
+
+def _right_closed_bins(x: pl.Expr, edges: list[pl.Expr], labels: list[str] | None) -> pl.Expr:
+    """Label ``x`` by the bins (-inf, e1], (e1, e2], ..., (ek, inf] over ``edges``.
+
+    Replaces Expr.cut/qcut, deprecated in Polars 2.0. Their successors
+    (bin_intervals/bin_quantiles) do not exist before 2.0, default to left-closed
+    bins, require labels, and bin_quantiles takes no interpolated edges, so the
+    bins are built from comparisons that every supported Polars version has.
+    A repeated edge leaves its bin empty and the following bins keep their
+    positional labels, as qcut(allow_duplicates=True) did. Default labels are
+    cut's "(a, b]" text with each edge formatted by Polars' string cast. Unlike
+    cut, the cast writes exponent notation for |edge| >= 1e16 or < 1e-5 and can
+    round a tied 17th significant digit the other way. NaN and null rows get no
+    bin. BinColumnTransformation.to_polars_code
+    emits the same expression.
+    """
+    if labels is None:
+        text = [pl.lit("-inf"), *(e.cast(pl.Utf8).str.replace(r"\.0$", "") for e in edges), pl.lit("inf")]
+        label_exprs = [pl.format("({}, {}]", a, b) for a, b in zip(text, text[1:], strict=False)]
+    else:
+        label_exprs = [pl.lit(label) for label in labels]
+    binned: Then | ChainedThen = pl.when(x.is_nan()).then(None)
+    for edge, label in zip(edges, label_exprs, strict=False):
+        binned = binned.when(x <= edge).then(label)
+    return binned.when(x.is_not_null()).then(label_exprs[-1])
 
 
 def _json_safe(v: Any) -> Any:
@@ -472,16 +501,17 @@ class PolarsEngine:
         bins: int,
         labels: list[str] | None,
     ) -> pl.DataFrame:
+        x = pl.col(column).cast(pl.Float64)
         if method == "quantile":
-            quantiles = [i / bins for i in range(1, bins)]
-            expr = pl.col(column).qcut(quantiles, labels=labels, allow_duplicates=True)
+            # The edges qcut used: linear quantiles of the sorted values, with NaN
+            # counted as missing (as in Polars 2's qcut and PandasEngine).
+            edges = [x.fill_nan(None).sort().quantile(i / bins, interpolation="linear") for i in range(1, bins)]
         else:
             lo = cast(float, df[column].min())
             hi = cast(float, df[column].max())
             step = (hi - lo) / bins
-            breaks = [lo + step * i for i in range(1, bins)]
-            expr = pl.col(column).cut(breaks, labels=labels)
-        return df.with_columns(expr.cast(pl.Utf8).alias(new_column))
+            edges = [pl.lit(lo + step * i) for i in range(1, bins)]
+        return df.with_columns(_right_closed_bins(x, edges, labels).alias(new_column))
 
     def extract_date_parts(self, df: pl.DataFrame, column: str, parts: list[str]) -> pl.DataFrame:
         dt = (
