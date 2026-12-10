@@ -106,14 +106,17 @@ def test_legacy_unicode_alias_cannot_be_replaced(src, tmp_path):
 def test_install_rejects_resolved_parent_alias(src, tmp_path, monkeypatch):
     (src / "LongDirectory").mkdir()
     (src / "LongDirectory" / "first.txt").write_text("first", encoding="utf-8")
-    (src / "LONGDI~1").mkdir()
-    (src / "LONGDI~1" / "second.txt").write_text("second", encoding="utf-8")
+    # The patched resolve below maps this directory onto LongDirectory, as an 8.3
+    # short name would. A literal "LONGDI~1" cannot be created here: on Windows
+    # volumes with 8.3 names it already exists as LongDirectory's real alias.
+    (src / "AliasDirectory").mkdir()
+    (src / "AliasDirectory" / "second.txt").write_text("second", encoding="utf-8")
     archive = package.pack_directory(src, tmp_path / "alias.ciarenplugin")
     original_resolve = Path.resolve
 
     def resolve_alias(path, *args, **kwargs):
         resolved = original_resolve(path, *args, **kwargs)
-        if resolved.parent.name == "LONGDI~1" and "payload" in resolved.parts:
+        if resolved.parent.name == "AliasDirectory" and "payload" in resolved.parts:
             return resolved.parent.with_name("LongDirectory") / resolved.name
         return resolved
 
