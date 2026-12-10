@@ -7,41 +7,18 @@ retention sweep) defers instead of raising, since there's no caller to refuse.""
 import asyncio
 import io
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pandas as pd
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.database import Base, enable_sqlite_foreign_keys, get_db
 from app.db.models.run import FlowRun
 from app.main import app
 from app.services import dataset_service, execution_service
 from app.services.dataset_service import DatasetService
-
-
-@pytest.fixture
-async def isolated_requests(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    # Separate connections expose transaction visibility; the default in-memory
-    # test fixture uses a single connection shared by all requests.
-    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'concurrent.db'}", connect_args={"timeout": 0.2})
-    enable_sqlite_foreign_keys(engine)
-    factory = async_sessionmaker(engine, expire_on_commit=False)
-
-    async def request_db():
-        async with factory() as session:
-            yield session
-
-    try:
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-        monkeypatch.setitem(app.dependency_overrides, get_db, request_db)
-        yield factory
-    finally:
-        await engine.dispose()
 
 
 async def _upload(client: AsyncClient, name: str = "d.csv") -> dict:

@@ -85,3 +85,24 @@ def structured_planner(monkeypatch):
 
     for name, profile in PROFILES.items():
         monkeypatch.setitem(PROFILES, name, replace(profile, tools=()))
+
+
+@pytest.fixture
+async def isolated_requests(monkeypatch: pytest.MonkeyPatch, tmp_path):
+    # Separate connections expose transaction visibility; the default in-memory
+    # test fixture uses a single connection shared by all requests.
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'concurrent.db'}", connect_args={"timeout": 0.2})
+    enable_sqlite_foreign_keys(engine)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def request_db():
+        async with factory() as session:
+            yield session
+
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        monkeypatch.setitem(app.dependency_overrides, get_db, request_db)
+        yield factory
+    finally:
+        await engine.dispose()
