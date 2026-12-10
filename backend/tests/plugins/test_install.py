@@ -444,7 +444,11 @@ def test_loader_cannot_interleave_with_install_publication(src, tmp_path, monkey
     from threading import current_thread
 
     from app.core.exceptions import ConflictError
+    from app.plugins import state as state_module
 
+    # A worker-thread loader waits _LOCK_WAIT_SECONDS for the lock before failing
+    # closed; shorten that wait so its ConflictError arrives within the timeout.
+    monkeypatch.setattr(state_module, "_LOCK_WAIT_SECONDS", 0.1)
     original = install_directory(src, install_dir=tmp_path / "installed")
     _approve("community.inst")
     save = PluginStateStore.save
