@@ -226,6 +226,12 @@ ROLLING_FUNCS: frozenset[str] = frozenset({"mean", "sum", "min", "max", "std", "
 # Filter/condition operators that compare text, so their value stays text on any column.
 TEXT_FILTER_OPERATORS: frozenset[str] = frozenset({"contains", "startswith", "endswith"})
 
+# binColumn failures the Polars engine and its export share; format with column=.
+BIN_QUANTILE_NAN_ERROR = (
+    "binColumn cannot place the quantile edges of {column!r}: its infinite values make an edge NaN."
+)
+BIN_EQUALWIDTH_INFINITE_ERROR = "binColumn cannot bin {column!r} by equal width: its values are not all finite."
+
 
 def numeric_filter_value(value: Any, column: str) -> Any:
     """A filterRows / conditionalColumn comparison value typed for a numeric column.

@@ -21,10 +21,13 @@ breaking changes may still happen between `0.x` releases.
   are removed. The Polars engine and export now build the same right-closed
   `(a, b]` bins from comparisons that work on every supported Polars version,
   with the same edges and labels. Default labels now write edges of magnitude
-  at least 1e16 or below 1e-5 in exponent notation. Polars NaN values are
-  treated as null and leave the quantile edges unchanged, as in Polars 2.x; on
-  Polars 1.x they counted as data. An equal-width bin of a column with a single
-  distinct value puts every row in the first bin instead of failing.
+  at least 1e16 or below 1e-5 in exponent notation, and a tied 17th
+  significant digit can round the other way. Polars NaN values are treated as
+  null and leave the quantile edges unchanged, as in Polars 2.x; Polars 1.x
+  counted them as data or failed. An equal-width bin of a column with a single
+  distinct value now widens the range by 0.1% like the pandas engine and lands
+  in the middle bin, instead of failing. Infinite values that leave an edge
+  undefined still fail, with a binColumn message.
 
 ## [0.6.0] - 2026-12-09
 

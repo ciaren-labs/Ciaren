@@ -62,6 +62,12 @@ df_2 = df_1.assign(amount_band=pd.cut(df_1['amount'], bins=4).astype('string'))
 ```python
 _x = pl.col('amount').cast(pl.Float64)
 _lo, _hi = df_1['amount'].min(), df_1['amount'].max()
+if not (abs(_lo) < float('inf') and abs(_hi) < float('inf')):
+    raise ValueError("binColumn cannot bin 'amount' by equal width: its values are not all finite.")
+if _lo == _hi:
+    # One distinct value: widen the range by 0.1% like pandas' cut
+    _lo -= 0.001 * abs(_lo) if _lo != 0 else 0.001
+    _hi += 0.001 * abs(_hi) if _hi != 0 else 0.001
 _edges = [pl.lit(_lo + (_hi - _lo) / 4 * i) for i in range(1, 4)]
 _text = [pl.lit('-inf'), *(_e.cast(pl.Utf8).str.replace(r'\.0$', '') for _e in _edges), pl.lit('inf')]
 _labels = [pl.format('({}, {}]', _a, _b) for _a, _b in zip(_text, _text[1:])]
@@ -80,8 +86,12 @@ df_2 = df_1.with_columns(_bins.when(_x.is_not_null()).then(_labels[-1]).alias('a
   ended. A value equal to an edge goes into the lower bin. When ties make two
   edges equal, the bin between them stays empty and the other bins keep their
   labels, so a label can go unused. A column whose values are all equal lands
-  in the first bin. Nulls stay null, and Polars treats NaN as null. Both engines and both exports put every
-  row in the same bin.
+  in the first bin. Nulls stay null, and Polars treats NaN as null. Both
+  engines and both exports put every row in the same bin.
+- **Infinite values:** equal-width binning fails on a column with an infinite
+  value. Quantile binning fails when an infinite value makes an edge undefined.
+- **A single repeated value** binned by equal width lands in the middle bin:
+  both engines widen the range by 0.1% first, like pandas' `cut`.
 - **Custom `labels` must match the bin count** (one label per bin); the node
   rejects any other count before it runs.
 - **Default labels show the bin edges** and each engine formats them its own

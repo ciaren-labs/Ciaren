@@ -622,22 +622,65 @@ def test_polars_bins_stay_right_closed_without_deprecated_cut(
     and in every export, without Polars' deprecated cut/qcut."""
     monkeypatch.setattr(pl.Expr, "cut", _deprecated_binning)
     monkeypatch.setattr(pl.Expr, "qcut", _deprecated_binning)
-    node = get_transformation("binColumn")
     config = {"column": "x", "new_column": "tier", "method": method, "bins": 3, "labels": labels}
     frame = pl.DataFrame({"x": [0.0, 1.0, 2.0, 3.0, float("nan"), None]})
+    for run in _polars_bin_runs(config, frame):
+        assert run() == expected
 
-    executed = node.execute(PolarsEngine(), {"in": frame}, config)["out"]
-    assert executed["tier"].to_list() == expected
 
+def _polars_bin_runs(config: dict[str, Any], frame: pl.DataFrame) -> list[Callable[[], list[Any]]]:
+    """The binColumn output column from the Polars engine and from each export:
+    eager, plus lazy for quantile (equal-width reads min/max eagerly)."""
+    node = get_transformation("binColumn")
     code = node.to_polars_code({"in": "source"}, {"out": "result"}, config)
-    # Only the quantile export is lazy-safe; equal-width reads min/max eagerly.
-    sources = [frame, frame.lazy()] if method == "quantile" else [frame]
-    for source in sources:
+
+    def engine() -> list[Any]:
+        return node.execute(PolarsEngine(), {"in": frame}, config)["out"][config["new_column"]].to_list()
+
+    def export(source: pl.DataFrame | pl.LazyFrame) -> list[Any]:
         scope: dict[str, Any] = {"pl": pl, "source": source}
         exec(compile(code, "<polars_bins>", "exec"), scope)  # noqa: S102 - exercising exported code
         result = scope["result"]
         exported = result.collect() if isinstance(result, pl.LazyFrame) else result
-        assert exported["tier"].to_list() == expected
+        return exported[config["new_column"]].to_list()
+
+    sources = [frame, frame.lazy()] if config["method"] == "quantile" else [frame]
+    return [engine, *(lambda s=s: export(s) for s in sources)]
+
+
+@pytest.mark.parametrize(
+    ("method", "values", "bins"),
+    [
+        # The 1/4 quantile interpolates between -inf and 0, which is NaN.
+        ("quantile", [-float("inf"), 0.0, 1.0, 2.0], 4),
+        ("equalwidth", [-float("inf"), 0.0, 1.0, 2.0], 3),
+        ("equalwidth", [0.0, 1.0, 2.0, float("inf")], 3),
+    ],
+    ids=["quantile-nan-edge", "equalwidth-neg-inf", "equalwidth-inf"],
+)
+def test_polars_bins_reject_infinite_values(method: str, values: list[float], bins: int) -> None:
+    """A NaN edge would put every row in the first bin; the engine and every
+    export fail instead, as Polars' cut/qcut did."""
+    config = {"column": "x", "new_column": "tier", "method": method, "bins": bins, "labels": None}
+    for run in _polars_bin_runs(config, pl.DataFrame({"x": values})):
+        # A lazy plan cannot raise ValueError; its strict cast carries the message.
+        with pytest.raises((ValueError, pl.exceptions.InvalidOperationError), match="binColumn cannot"):
+            run()
+
+
+@pytest.mark.parametrize("value", [5.0, 0.0, -2.0])
+@pytest.mark.parametrize("bins", [2, 3, 4])
+def test_polars_equalwidth_single_value_matches_pandas(value: float, bins: int) -> None:
+    """With one distinct value, pandas' cut widens the range by 0.1% before
+    splitting it; both Polars paths pick the same bin."""
+    labels = [f"b{i}" for i in range(bins)]
+    config = {"column": "x", "new_column": "tier", "method": "equalwidth", "bins": bins, "labels": labels}
+    source = pd.DataFrame({"x": [value, value, None]})
+    pandas_out = get_transformation("binColumn").execute(PandasEngine(), {"in": source}, config)["out"]
+    expected = [None if pd.isna(v) else v for v in pandas_out["tier"]]
+    assert expected[0] == f"b{(bins - 1) // 2}"
+    for run in _polars_bin_runs(config, pl.from_pandas(source)):
+        assert run() == expected
 
 
 def test_polars_fill_mode_all_null_column_is_left_untouched() -> None:

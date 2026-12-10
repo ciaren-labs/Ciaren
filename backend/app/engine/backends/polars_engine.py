@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import math
 from collections.abc import Callable
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -10,6 +11,8 @@ import pandas as pd
 import polars as pl
 
 from app.engine.backends.base import (
+    BIN_EQUALWIDTH_INFINITE_ERROR,
+    BIN_QUANTILE_NAN_ERROR,
     DATE_UNIT_SECONDS,
     TEXT_FILTER_OPERATORS,
     numeric_filter_value,
@@ -45,8 +48,8 @@ def _right_closed_bins(x: pl.Expr, edges: list[pl.Expr], labels: list[str] | Non
     cut's "(a, b]" text with each edge formatted by Polars' string cast. Unlike
     cut, the cast writes exponent notation for |edge| >= 1e16 or < 1e-5 and can
     round a tied 17th significant digit the other way. NaN and null rows get no
-    bin. BinColumnTransformation.to_polars_code
-    emits the same expression.
+    bin. Callers reject NaN edges, which would put every row in the first bin.
+    BinColumnTransformation.to_polars_code emits the same expression.
     """
     if labels is None:
         text = [pl.lit("-inf"), *(e.cast(pl.Utf8).str.replace(r"\.0$", "") for e in edges), pl.lit("inf")]
@@ -505,10 +508,22 @@ class PolarsEngine:
         if method == "quantile":
             # The edges qcut used: linear quantiles of the sorted values, with NaN
             # counted as missing (as in Polars 2's qcut and PandasEngine).
-            edges = [x.fill_nan(None).sort().quantile(i / bins, interpolation="linear") for i in range(1, bins)]
+            quantiles = [
+                x.fill_nan(None).sort().quantile(i / bins, interpolation="linear").alias(str(i)) for i in range(1, bins)
+            ]
+            values = df.select(quantiles).row(0)
+            if any(v is not None and math.isnan(v) for v in values):
+                raise ValueError(BIN_QUANTILE_NAN_ERROR.format(column=column))
+            edges = [pl.lit(v, dtype=pl.Float64) for v in values]
         else:
             lo = cast(float, df[column].min())
             hi = cast(float, df[column].max())
+            if not (math.isfinite(lo) and math.isfinite(hi)):
+                raise ValueError(BIN_EQUALWIDTH_INFINITE_ERROR.format(column=column))
+            if lo == hi:
+                # One distinct value: widen the range by 0.1% like pandas' cut.
+                lo -= 0.001 * abs(lo) if lo != 0 else 0.001
+                hi += 0.001 * abs(hi) if hi != 0 else 0.001
             step = (hi - lo) / bins
             edges = [pl.lit(lo + step * i) for i in range(1, bins)]
         return df.with_columns(_right_closed_bins(x, edges, labels).alias(new_column))

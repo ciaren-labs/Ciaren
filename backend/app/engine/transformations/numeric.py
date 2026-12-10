@@ -3,7 +3,12 @@
 
 from typing import Any, Callable
 
-from app.engine.backends.base import AnyFrame, EngineBackend
+from app.engine.backends.base import (
+    BIN_EQUALWIDTH_INFINITE_ERROR,
+    BIN_QUANTILE_NAN_ERROR,
+    AnyFrame,
+    EngineBackend,
+)
 from app.engine.transformations.base import BaseTransformation, pd_assign_args
 
 
@@ -250,14 +255,27 @@ class BinColumnTransformation(BaseTransformation):
         # do not exist in Polars 1.x.
         code = f"_x = pl.col({col!r}).cast(pl.Float64)\n"
         if config.get("method", "equalwidth") == "quantile":
+            # A lazy plan cannot raise directly: a strict cast of the message text
+            # fails the run where the engine raises ValueError.
+            nan_error = BIN_QUANTILE_NAN_ERROR.format(column=col)
             code += (
                 "# Linear quantiles of the sorted values, NaN counted as missing\n"
                 "_edges = [_x.fill_nan(None).sort().quantile(i / "
                 f"{bins!r}, interpolation='linear') for i in range(1, {bins!r})]\n"
+                "# Infinite values can make an edge NaN; fail instead of binning every row first\n"
+                "_edges = [pl.coalesce(pl.when(_e.is_nan())"
+                f".then(pl.lit({nan_error!r})).cast(pl.Float64, strict=True), _e) for _e in _edges]\n"
             )
         else:
+            infinite_error = BIN_EQUALWIDTH_INFINITE_ERROR.format(column=col)
             code += (
                 f"_lo, _hi = {src}[{col!r}].min(), {src}[{col!r}].max()\n"
+                "if not (abs(_lo) < float('inf') and abs(_hi) < float('inf')):\n"
+                f"    raise ValueError({infinite_error!r})\n"
+                "if _lo == _hi:\n"
+                "    # One distinct value: widen the range by 0.1% like pandas' cut\n"
+                "    _lo -= 0.001 * abs(_lo) if _lo != 0 else 0.001\n"
+                "    _hi += 0.001 * abs(_hi) if _hi != 0 else 0.001\n"
                 f"_edges = [pl.lit(_lo + (_hi - _lo) / {bins!r} * i) for i in range(1, {bins!r})]\n"
             )
         if labels:
