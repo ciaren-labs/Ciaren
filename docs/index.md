@@ -85,6 +85,39 @@ features:
   </div>
 </div>
 
+## Watch the Launch Film
+
+See how Ciaren joins order, customer and catalog data, turns a reviewed assistant
+proposal into a shipping-cost model, compares predictions with actual costs, and
+exports the workflow as standalone Polars code.
+
+<div style="margin: 1.5rem 0 2rem; border-radius: 14px; overflow: hidden; border: 1px solid var(--vp-c-divider);">
+  <video controls playsinline preload="none" width="1920" height="1080" aria-label="Ciaren launch film" poster="/screenshots/ciaren-launch-poster.jpg" style="display:block; width:100%; height:auto;">
+    <source src="/screenshots/ciaren-launch.mp4" type="video/mp4" />
+    <track src="/screenshots/ciaren-launch.en.vtt" kind="captions" srclang="en" label="English" />
+  </video>
+</div>
+
+[Open the launch film as an MP4](/screenshots/ciaren-launch.mp4)
+
+### Launch film transcript
+
+The film has an electronic score with sounds as nodes connect and the user
+applies the proposal, runs the flow and exports the code.
+
+- **0:00** The animated editor shows a shipping-cost example with synthetic data.
+- **0:03** The user joins orders and customers by `customer_id`.
+- **0:05** The user asks the assistant to join the catalog by SKU, fill missing
+  values with the median, standardize weight and distance, and train a linear
+  regression model. The flow reserves 20% of the orders for testing.
+- **0:09** The user reviews the proposal. At **0:12**, they select **Apply and save**. The
+  flow splits the data, trains the model, predicts costs and evaluates the result.
+- **0:16** After inspecting preprocessing, the user selects **Run**. A chart compares
+  actual and predicted costs for four of the 16 test orders.
+- **0:21** The user opens **Export**, switches from pandas to Polars and copies
+  the standalone script.
+- **0:27** The film shows `pip install ciaren` and the Ciaren GitHub repository.
+
 ## Choose Your Path
 
 <div class="ciaren-path-grid">
