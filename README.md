@@ -38,7 +38,16 @@
   <a href="https://github.com/ciaren-labs/Ciaren"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ciaren-labs/Ciaren?style=social"></a>
 </p>
 
-![Ciaren editor: a File Input (CSV) and a SQL Input joined, cleaned, and fed through Scale Features, Train/Test Split, a Random Forest classifier and Predict, previewed on real data, exported to clean Polars code, run end to end, and inspected through a Bar Chart node](docs/public/screenshots/hero-ml-pipeline.gif)
+<p align="center">
+  <a href="https://ciaren.com/#ciaren-launch-film">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/public/screenshots/ciaren-launch-poster.jpg">
+      <img src="docs/public/screenshots/ciaren-launch-preview.gif" alt="" width="800">
+    </picture>
+    <br>
+    Watch the 30-second Ciaren launch film
+  </a>
+</p>
 
 ```bash
 uvx ciaren serve        # or: python -m pip install ciaren && ciaren serve

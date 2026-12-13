@@ -67,6 +67,27 @@ if (fs.existsSync(indexPath)) {
   } else {
     console.log('  ✅ index.html has valid HTML');
   }
+
+  const launchFilm = indexContent.match(/<video\b[^>]*aria-label="Ciaren launch film"[^>]*>[\s\S]*?<\/video>/)?.[0];
+  if (!launchFilm || !/\scontrols(?:\s|>)/.test(launchFilm) || /\sautoplay(?:\s|>)/.test(launchFilm)) {
+    errors.push('❌ Docs home needs the Ciaren launch film with manual playback controls');
+  } else {
+    for (const [attribute, file] of [
+      ['src', 'ciaren-launch.mp4'],
+      ['poster', 'ciaren-launch-poster.jpg'],
+    ]) {
+      const url = launchFilm.match(new RegExp(`\\s${attribute}="([^"]+)"`))?.[1];
+      if (!url?.endsWith(`/screenshots/${file}`) ||
+          !fs.existsSync(path.join(DIST_DIR, 'screenshots', file))) {
+        errors.push(`❌ Docs launch film ${attribute} must resolve to ${file}`);
+      }
+    }
+    if (!launchFilm.includes('kind="captions"') ||
+        !launchFilm.includes('/screenshots/ciaren-launch.en.vtt') ||
+        !fs.existsSync(path.join(DIST_DIR, 'screenshots/ciaren-launch.en.vtt'))) {
+      errors.push('❌ Docs launch film needs a captions track');
+    }
+  }
 }
 
 // Count total files
