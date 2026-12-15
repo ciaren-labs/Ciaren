@@ -14,9 +14,8 @@ all submitted code, including generated tests.
   file, not copies of its rules. More specific `AGENTS.md` files, if present,
   apply within their directories; respect the host's instruction hierarchy.
 - Inspect `git status` and the relevant code, tests and issue/PR discussion.
-  Fetch the remote and check divergence before editing; fast-forward only when
-  safe. Never stash, reset or overwrite another contributor's work. If offline,
-  report that remote status could not be checked.
+  Check remote divergence before integration or when the task depends on upstream.
+  Never stash, reset or overwrite another contributor's work. Report unavailable remote checks.
 - Before material changes, state observable acceptance criteria and the checks
   that will prove them. Clarify ambiguity that affects compatibility, security
   or scope; make routine implementation decisions within the agreed task.
@@ -110,7 +109,7 @@ paths with existing affected files; check that the selected tests actually ran.
    errors. Use DOM assertions for behavior; screenshots alone are insufficient.
    Interactive mockups must expose all demonstrated states through visible controls.
 4. Review the final diff for correctness, duplication, dead code and scope creep.
-   Obtain an independent agent or human review for material changes; the
+   Obtain independent review for critical and cross-system changes; the
    implementer is not the sole reviewer. Fix material findings and rerun affected
    checks. If review or a required check is unavailable, report it as pending.
 5. Report what changed, acceptance evidence, exact checks and outcomes, checks
@@ -119,7 +118,7 @@ paths with existing affected files; check that the selected tests actually ran.
 
 If installed, use `verification-loop` for material changes, `autonomous-run`
 for multi-step unattended work, `security-domain-review` for sensitive boundaries,
-`preflight` before pushing, and the local `add-node` skill for transformations.
+`preflight` before pushing, and the optional local `add-node` guide for transformations.
 These tools are not shipped in a fresh clone: without them, follow the equivalent
 workflow above and the applicable CI/security checks. Never claim a missing skill
 ran. Personal model choices, subscriptions and absolute paths belong in local
