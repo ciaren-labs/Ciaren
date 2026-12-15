@@ -118,7 +118,7 @@ paths with existing affected files; check that the selected tests actually ran.
 
 If installed, use `verification-loop` for material changes, `autonomous-run`
 for multi-step unattended work, `security-domain-review` for sensitive boundaries,
-`preflight` before pushing, and the optional local `add-node` guide for transformations.
+and the optional local `add-node` guide for transformations.
 These tools are not shipped in a fresh clone: without them, follow the equivalent
 workflow above and the applicable CI/security checks. Never claim a missing skill
 ran. Personal model choices, subscriptions and absolute paths belong in local
@@ -151,8 +151,7 @@ configuration, not shared contribution requirements.
 - Local commits are the default. Stage explicit paths only, inspect
   `git diff --staged` before writing the message, respect hooks and inspect
   `git status` after committing for formatter changes. Use the configured Git
-  identity, no extra AI attribution trailers. Push only on explicit request
-  after local CI parity checks; CI is not the first test run.
+  identity, no extra AI attribution trailers. Push only on explicit request. Use focused local checks and reserve full validation for authorized CI.
 - Follow the contribution/PR template and link the relevant issue. Preserve
   active contributors' ownership; inactivity is not abandonment. GitHub issues
   and PRs are the public contribution record; do not require private Jira or
