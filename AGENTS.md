@@ -118,7 +118,7 @@ paths with existing affected files; check that the selected tests actually ran.
 
 If installed, use `verification-loop` for material changes, `autonomous-run`
 for multi-step unattended work, `security-domain-review` for sensitive boundaries,
-`preflight` before pushing, and the [add-node guide](.claude/skills/add-node/SKILL.md) for transformations.
+`preflight` before pushing, and the optional local `add-node` guide for transformations.
 These tools are not shipped in a fresh clone: without them, follow the equivalent
 workflow above and the applicable CI/security checks. Never claim a missing skill
 ran. Personal model choices, subscriptions and absolute paths belong in local
