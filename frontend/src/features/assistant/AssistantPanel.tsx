@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   BookOpen,
+  Check,
+  Copy,
   Database,
   GitPullRequest,
   History,
@@ -99,6 +101,76 @@ const TOAST_MS = 12000;
 const JOIN_HELP = "The first dataset is the left input. A left Join keeps every row from it.";
 /** A request held back because Build and Diagnose read the saved flow. */
 type Held = { text: string; mode: Mode; inputs: Inputs; server?: boolean };
+
+function CopyPromptButton({ text }: { text: string }) {
+  const [status, setStatus] = useState<{ kind: "idle" | "copied" | "failed"; count: number }>({
+    kind: "idle",
+    count: 0,
+  });
+  const timer = useRef<number | undefined>(undefined);
+  const seq = useRef(0);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  async function copy() {
+    window.clearTimeout(timer.current);
+    const id = ++seq.current;
+    try {
+      if (!navigator.clipboard?.writeText) {
+        setStatus((prev) => ({
+          kind: "failed",
+          count: prev.kind === "failed" ? prev.count + 1 : 1,
+        }));
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      if (seq.current !== id) return;
+      setStatus((prev) => ({
+        kind: "copied",
+        count: prev.kind === "copied" ? prev.count + 1 : 1,
+      }));
+      timer.current = window.setTimeout(() => setStatus({ kind: "idle", count: 0 }), 1500);
+    } catch {
+      if (seq.current !== id) return;
+      setStatus((prev) => ({
+        kind: "failed",
+        count: prev.kind === "failed" ? prev.count + 1 : 1,
+      }));
+    }
+  }
+
+  const statusText =
+    status.kind === "copied"
+      ? status.count > 1
+        ? `Prompt copied (${status.count})`
+        : "Prompt copied"
+      : status.kind === "failed"
+        ? status.count > 1
+          ? `Could not copy prompt (${status.count})`
+          : "Could not copy prompt"
+        : "";
+
+  return (
+    <span className="inline-flex shrink-0 items-center">
+      <button
+        type="button"
+        onClick={() => void copy()}
+        aria-label="Copy prompt"
+        title="Copy prompt"
+        className="rounded p-1 text-muted-foreground hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {status.kind === "copied" ? (
+          <Check aria-hidden className="size-3.5" />
+        ) : (
+          <Copy aria-hidden className="size-3.5" />
+        )}
+      </button>
+      <span role="status" className="sr-only">
+        {statusText}
+      </span>
+    </span>
+  );
+}
 
 export function AssistantPanel({
   flowId,
@@ -830,8 +902,13 @@ export function AssistantPanel({
               <ol aria-label="Conversation" className="grid gap-3">
                 {turns.flatMap((turn) => [
                   <li key={`${turn.id}-q`} className="assistant-request">
-                    <span className="sr-only">You asked: </span>
-                    {turn.question}
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="whitespace-pre-wrap">
+                        <span className="sr-only">You asked: </span>
+                        {turn.question}
+                      </span>
+                      <CopyPromptButton text={turn.question} />
+                    </div>
                     {turn.inputs.answers?.map((a, i) => (
                       <span key={i} className="assistant-request__answer">
                         <span className="sr-only">You chose: </span>

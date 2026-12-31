@@ -1136,3 +1136,57 @@ describe("request payload fixes (AC-U10)", () => {
     expect(turns()).toHaveLength(0);
   });
 });
+
+describe("copy prompt action", () => {
+  it("copies only the original prompt with line breaks and announces success", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const prompt = "Line one\nLine two";
+    routes["POST /api/assistant/flows/f1/turn"] = () => ({ message: "Done." });
+    setup();
+    await openPanel();
+    await ask(prompt);
+    await screen.findByText("Done.");
+
+    const copyBtn = screen.getByRole("button", { name: "Copy prompt" });
+    fireEvent.click(copyBtn);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(prompt));
+    expect(await within(copyBtn.parentElement!).findByText("Prompt copied")).toBeInTheDocument();
+  });
+
+  it("does not report success when clipboard access fails", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    routes["POST /api/assistant/flows/f1/turn"] = () => ({ message: "Done." });
+    setup();
+    await openPanel();
+    await ask("Keep this prompt");
+    await screen.findByText("Done.");
+
+    const copyBtn = screen.getByRole("button", { name: "Copy prompt" });
+    fireEvent.click(copyBtn);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Keep this prompt"));
+    expect(await within(copyBtn.parentElement!).findByText("Could not copy prompt")).toBeInTheDocument();
+    expect(within(copyBtn.parentElement!).queryByText("Prompt copied")).not.toBeInTheDocument();
+  });
+
+  it("announces each copy distinctly when clicked twice within 1.5 seconds", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    routes["POST /api/assistant/flows/f1/turn"] = () => ({ message: "Done." });
+    setup();
+    await openPanel();
+    await ask("Repeat prompt");
+    await screen.findByText("Done.");
+
+    const copyBtn = screen.getByRole("button", { name: "Copy prompt" });
+    const status = within(copyBtn.parentElement!).getByRole("status");
+
+    fireEvent.click(copyBtn);
+    await waitFor(() => expect(status).toHaveTextContent("Prompt copied"));
+
+    fireEvent.click(copyBtn);
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(status).toHaveTextContent("Prompt copied (2)"));
+  });
+});
