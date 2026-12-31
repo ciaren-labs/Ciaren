@@ -37,6 +37,15 @@ const kicker = {
   revert: "Reversal",
 };
 
+type ActivityFilter = "all" | ActivityEntry["source"];
+
+const FILTER_OPTIONS: Array<{ value: ActivityFilter; label: string }> = [
+  { value: "all", label: "All changes" },
+  { value: "build", label: "Proposals" },
+  { value: "diagnose", label: "Repairs" },
+  { value: "revert", label: "Reversals" },
+];
+
 const stepMark: Partial<
   Record<string, { label: string; Icon: LucideIcon; tone: string }>
 > = {
@@ -229,6 +238,7 @@ export function Activity({
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState<ActivityFilter>("all");
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -319,6 +329,7 @@ export function Activity({
     }
   }
   const rows = feed.data?.pages.flatMap((p) => p.entries) ?? [];
+  const visibleRows = filter === "all" ? rows : rows.filter((r) => r.source === filter);
   const reversed = (entry: ActivityEntry) => {
     const target = rows.find((r) => r.id === entry.reverses);
     return target
@@ -410,8 +421,40 @@ export function Activity({
               </p>
             </div>
           ) : (
-            <ol className="ml-2 space-y-4 border-l-2 border-primary/25 pl-4">
-              {rows.map((entry) => (
+            <>
+              <div
+                role="group"
+                aria-label="Filter saved changes"
+                className="flex flex-wrap gap-1.5"
+              >
+                {FILTER_OPTIONS.map((option) => (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    size="sm"
+                    variant={filter === option.value ? "default" : "outline"}
+                    aria-pressed={filter === option.value}
+                    onClick={() => setFilter(option.value)}
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </div>
+              {!visibleRows.length ? (
+                <div className="rounded-xl border border-dashed border-border p-6 text-center">
+                  <History
+                    aria-hidden
+                    className="mx-auto mb-2 size-6 text-muted-foreground"
+                  />
+                  <p className="font-medium">No matching changes loaded</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Try another filter
+                    {feed.hasNextPage ? " or load older changes." : "."}
+                  </p>
+                </div>
+              ) : (
+                <ol className="ml-2 space-y-4 border-l-2 border-primary/25 pl-4">
+                  {visibleRows.map((entry) => (
                 <li
                   key={entry.id}
                   className="assistant-event relative rounded-xl border border-border bg-card p-4 shadow-sm"
@@ -473,7 +516,9 @@ export function Activity({
                   )}
                 </li>
               ))}
-            </ol>
+                </ol>
+              )}
+            </>
           )}
           {feed.hasNextPage && (
             <Button
